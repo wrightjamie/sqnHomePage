@@ -5,7 +5,7 @@
   "scripts": {
     "test": "jest",
     "prepare": "git config core.hooksPath .githooks || true",
-    "version:bump": "php scripts/bump_version.php"
+    "release": "node scripts/bump-version.js"
   },
   "devDependencies": {
     "@babel/core": "^7.26.0",

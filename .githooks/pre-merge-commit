@@ -6,13 +6,9 @@ if [ "$BRANCH" != "master" ] && [ "$BRANCH" != "main" ]; then
     exit 0
 fi
 
-if command -v php >/dev/null 2>&1; then
-    PHP_BIN="php"
-elif [ -x "/c/xampp/php/php.exe" ]; then
-    PHP_BIN="/c/xampp/php/php.exe"
-else
-    echo "Error: PHP executable not found for version check." >&2
+if ! command -v node >/dev/null 2>&1; then
+    echo "Error: Node.js executable not found for version check." >&2
     exit 1
 fi
 
-"$PHP_BIN" scripts/check_version_bump.php --mode=staged
+node scripts/check-version-bump.js --mode=staged

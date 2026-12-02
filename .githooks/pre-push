@@ -1,12 +1,8 @@
 #!/bin/sh
 set -e
 
-if command -v php >/dev/null 2>&1; then
-    PHP_BIN="php"
-elif [ -x "/c/xampp/php/php.exe" ]; then
-    PHP_BIN="/c/xampp/php/php.exe"
-else
-    echo "Error: PHP executable not found for version check." >&2
+if ! command -v node >/dev/null 2>&1; then
+    echo "Error: Node.js executable not found for version check." >&2
     exit 1
 fi
 
@@ -25,27 +21,6 @@ printf '%s\n' "$REFS" | while IFS=' ' read -r local_ref local_sha remote_ref rem
             BASE_ARG="$remote_sha"
         fi
 
-        if "$PHP_BIN" scripts/check_version_bump.php --mode=range --base="$BASE_ARG" --head="$local_sha"; then
-            continue
-        fi
-
-        BRANCH=$(git symbolic-ref --short HEAD 2>/dev/null || true)
-        if { [ "$BRANCH" = "master" ] || [ "$BRANCH" = "main" ]; } && git diff --quiet && git diff --cached --quiet && [ -r /dev/tty ] && [ -w /dev/tty ]; then
-            printf "Would you like to bump the version and record a release narrative now? [Y/n]: " > /dev/tty
-            read -r REPLY < /dev/tty || REPLY="n"
-            case "$REPLY" in
-                ""|[yY]|[yY][eE][sS])
-                    "$PHP_BIN" scripts/bump_version.php --interactive --commit --tag < /dev/tty > /dev/tty 2>&1
-                    echo "" > /dev/tty
-                    echo "Release commit and tag created on ${BRANCH}." > /dev/tty
-                    echo "Re-run: git push origin ${BRANCH} --follow-tags" > /dev/tty
-                    exit 1
-                    ;;
-            esac
-        fi
-
-        echo "Push blocked: bump version and record a release narrative first:" >&2
-        echo "  php scripts/bump_version.php fix -m \"Summary of changes\" --commit --tag" >&2
-        exit 1
+        node scripts/check-version-bump.js --mode=range --base="$BASE_ARG" --head="$local_sha"
     fi
 done
