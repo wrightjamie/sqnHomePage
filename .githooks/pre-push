@@ -1,0 +1,26 @@
+#!/bin/sh
+set -e
+
+if command -v php >/dev/null 2>&1; then
+    PHP_BIN="php"
+elif [ -x "/c/xampp/php/php.exe" ]; then
+    PHP_BIN="/c/xampp/php/php.exe"
+else
+    echo "Error: PHP executable not found for version check." >&2
+    exit 1
+fi
+
+ZERO_SHA="0000000000000000000000000000000000000000"
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+    if [ "$remote_ref" = "refs/heads/master" ] || [ "$remote_ref" = "refs/heads/main" ]; then
+        if [ "$local_sha" = "$ZERO_SHA" ]; then
+            continue
+        fi
+        if [ "$remote_sha" = "$ZERO_SHA" ]; then
+            "$PHP_BIN" scripts/check_version_bump.php --mode=range --base="" --head="$local_sha"
+        else
+            "$PHP_BIN" scripts/check_version_bump.php --mode=range --base="$remote_sha" --head="$local_sha"
+        fi
+    fi
+done

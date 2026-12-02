@@ -4,6 +4,7 @@
 
 require_once 'api/config.php';
 require_once 'api/utils.php';
+require_once 'api/version_helpers.php';
 
 requirePagePermission($pdo, 'view_home');
 ?>
@@ -36,6 +37,8 @@ requirePagePermission($pdo, 'view_home');
   <div class="container">
     <div id="app-root"></div>
   </div>
+
+  <div class="app-version" aria-label="Application version">v<?= htmlspecialchars(getAppVersion(), ENT_QUOTES, 'UTF-8') ?></div>
 
   <!-- Interactive UI Layer -->
   <?php

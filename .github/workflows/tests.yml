@@ -7,6 +7,25 @@ on:
     branches: [ "master", "main", "dev" ]
 
 jobs:
+  check-version:
+    if: (github.event_name == 'pull_request' && (github.base_ref == 'master' || github.base_ref == 'main')) || (github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    - name: Setup PHP
+      uses: shivammathur/setup-php@v2
+      with:
+        php-version: '8.2'
+    - name: Verify Version Bump
+      run: |
+        if [ "${{ github.event_name }}" = "pull_request" ]; then
+          php scripts/check_version_bump.php --mode=range --base="origin/${{ github.base_ref }}" --head="HEAD"
+        else
+          php scripts/check_version_bump.php --mode=range --base="${{ github.event.before }}" --head="${{ github.sha }}"
+        fi
+
   test-backend:
     runs-on: ubuntu-latest
     steps:

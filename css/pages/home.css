@@ -515,3 +515,19 @@ body::before {
   width: 100%; 
 }
 .flex-inline { display: flex; }
+
+.app-version {
+  position: fixed;
+  bottom: 0.75rem;
+  left: 1rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.35);
+  z-index: var(--z-base);
+  transition: color 0.2s ease;
+  user-select: text;
+}
+
+.app-version:hover {
+  color: rgba(255, 255, 255, 0.75);
+}

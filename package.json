@@ -3,7 +3,9 @@
   "version": "1.0.0",
   "description": "Tests for Air Cadet Displayboard",
   "scripts": {
-    "test": "jest"
+    "test": "jest",
+    "prepare": "git config core.hooksPath .githooks || true",
+    "version:bump": "php scripts/bump_version.php"
   },
   "devDependencies": {
     "@babel/core": "^7.26.0",
