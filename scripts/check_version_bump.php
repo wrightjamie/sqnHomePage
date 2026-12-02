@@ -1,6 +1,7 @@
 <?php
 // scripts/check_version_bump.php
-// Validates that VERSION (and package.json) has been bumped when committing/merging/pushing to master/main.
+// Validates that VERSION, package.json, and CHANGELOG.md are bumped and documented
+// when committing, merging, or pushing to master/main, and extracts release notes for CI.
 
 if (php_sapi_name() !== 'cli') {
     http_response_code(403);
@@ -9,8 +10,9 @@ if (php_sapi_name() !== 'cli') {
 
 require_once __DIR__ . '/../api/version_helpers.php';
 
-$options = getopt('', ['mode:', 'base::', 'head::']);
+$options = getopt('', ['mode:', 'base::', 'head::', 'json']);
 $mode = $options['mode'] ?? 'staged';
+$asJson = array_key_exists('json', $options);
 
 /**
  * Reads a git object safely, returning null if it does not exist.
@@ -40,16 +42,43 @@ function extractPackageVersion(?string $jsonContent): ?string {
     return trim((string)$decoded['version']);
 }
 
+if ($mode === 'print-notes') {
+    $head = trim((string)($options['head'] ?? 'HEAD'));
+    $verRaw = gitShowObject("{$head}:VERSION");
+    $chgRaw = gitShowObject("{$head}:CHANGELOG.md");
+
+    if ($verRaw === null || $chgRaw === null) {
+        fwrite(STDERR, "Missing VERSION or CHANGELOG.md at {$head}.\n");
+        exit(1);
+    }
+
+    $ver = trim($verRaw);
+    $entry = extractChangelogEntry($chgRaw, $ver);
+    if ($entry === null) {
+        fwrite(STDERR, "No CHANGELOG.md entry found for version {$ver} at {$head}.\n");
+        exit(1);
+    }
+
+    if ($asJson) {
+        echo json_encode($entry, JSON_UNESCAPED_SLASHES) . "\n";
+    } else {
+        echo $entry['narrative'] . "\n";
+    }
+    exit(0);
+}
+
 $baseVersion = null;
 $newVersion = null;
 $pkgVersion = null;
+$changelogRaw = null;
 
 if ($mode === 'staged') {
     $newRaw = gitShowObject(':VERSION');
     $pkgRaw = gitShowObject(':package.json');
+    $changelogRaw = gitShowObject(':CHANGELOG.md');
     if ($newRaw === null) {
         fwrite(STDERR, "Version check failed: VERSION is missing from the staged index.\n");
-        fwrite(STDERR, "Run: php scripts/bump_version.php patch && git add VERSION package.json\n");
+        fwrite(STDERR, "Run: php scripts/bump_version.php fix -m \"Your release narrative\" && git add VERSION package.json CHANGELOG.md\n");
         exit(1);
     }
     $newVersion = trim($newRaw);
@@ -85,23 +114,31 @@ if ($mode === 'staged') {
     }
     $newVersion = trim($newRaw);
     $pkgVersion = extractPackageVersion(gitShowObject("{$head}:package.json"));
+    $changelogRaw = gitShowObject("{$head}:CHANGELOG.md");
 } else {
-    fwrite(STDERR, "Unknown mode '{$mode}'. Use --mode=staged or --mode=range.\n");
+    fwrite(STDERR, "Unknown mode '{$mode}'. Use --mode=staged, --mode=range, or --mode=print-notes.\n");
     exit(1);
 }
 
 $check = isValidVersionBump($baseVersion, (string)$newVersion);
 if (!$check['ok']) {
     fwrite(STDERR, "Version check failed: {$check['error']}\n");
-    fwrite(STDERR, "When committing or pushing to master/main, bump the version first:\n");
-    fwrite(STDERR, "  php scripts/bump_version.php patch   (or minor / major)\n");
-    fwrite(STDERR, "  git add VERSION package.json\n");
+    fwrite(STDERR, "When committing or pushing to master/main, bump the version and add a narrative first:\n");
+    fwrite(STDERR, "  php scripts/bump_version.php fix -m \"Summary of changes\"   (or minor / major)\n");
+    fwrite(STDERR, "  git add VERSION package.json CHANGELOG.md\n");
     exit(1);
 }
 
 if ($pkgVersion !== null && $pkgVersion !== $newVersion) {
     fwrite(STDERR, "Version check failed: VERSION ({$newVersion}) does not match package.json ({$pkgVersion}).\n");
-    fwrite(STDERR, "Run: php scripts/bump_version.php {$newVersion}\n");
+    fwrite(STDERR, "Run: php scripts/bump_version.php {$newVersion} -m \"Sync package version\"\n");
+    exit(1);
+}
+
+if ($changelogRaw === null || extractChangelogEntry($changelogRaw, $newVersion) === null) {
+    fwrite(STDERR, "Version check failed: CHANGELOG.md is missing an entry with a narrative for v{$newVersion}.\n");
+    fwrite(STDERR, "Expected heading format: ## [{$newVersion}] - YYYY-MM-DD (Fix|Minor|Major)\n");
+    fwrite(STDERR, "Or run: php scripts/bump_version.php fix -m \"Summary of changes\"\n");
     exit(1);
 }
 

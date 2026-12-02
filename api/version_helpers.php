@@ -47,7 +47,7 @@ function compareSemVer(string $a, string $b): int {
  * Computes the next SemVer string from a base version and bump target.
  *
  * @param string $version Current SemVer string.
- * @param string $part    'patch', 'minor', 'major', or an explicit strictly greater SemVer string.
+ * @param string $part    'fix', 'patch', 'minor', 'major', or an explicit strictly greater SemVer string.
  * @return string Bumped SemVer string.
  * @throws InvalidArgumentException On invalid base version, invalid part, or non-increasing explicit version.
  */
@@ -58,7 +58,7 @@ function bumpSemVer(string $version, string $part): string {
     }
 
     $target = strtolower(trim($part));
-    if ($target === 'patch') {
+    if ($target === 'fix' || $target === 'patch') {
         return "{$parsed['major']}.{$parsed['minor']}." . ($parsed['patch'] + 1);
     }
     if ($target === 'minor') {
@@ -76,7 +76,150 @@ function bumpSemVer(string $version, string $part): string {
         return $trimmed;
     }
 
-    throw new InvalidArgumentException("Invalid bump target '{$part}'. Use patch, minor, major, or X.Y.Z.");
+    throw new InvalidArgumentException("Invalid bump target '{$part}'. Use fix, minor, major, patch, or X.Y.Z.");
+}
+
+/**
+ * Normalizes a release type string ('fix'/'patch', 'minor', 'major') to canonical title case.
+ *
+ * @param string $type Raw release type string.
+ * @return string|null 'Fix', 'Minor', 'Major', or null if unrecognized.
+ */
+function normalizeReleaseType(string $type): ?string {
+    $t = strtolower(trim($type));
+    if ($t === 'fix' || $t === 'patch') {
+        return 'Fix';
+    }
+    if ($t === 'minor') {
+        return 'Minor';
+    }
+    if ($t === 'major') {
+        return 'Major';
+    }
+    return null;
+}
+
+/**
+ * Infers the release type ('Major', 'Minor', or 'Fix') from two SemVer strings.
+ *
+ * @param string|null $baseVersion Previous version, or null if initial version.
+ * @param string      $newVersion  New version.
+ * @return string 'Major', 'Minor', or 'Fix'.
+ */
+function inferReleaseType(?string $baseVersion, string $newVersion): string {
+    $newParsed = parseSemVer($newVersion);
+    if ($newParsed === null) {
+        return 'Fix';
+    }
+    if ($baseVersion === null || trim($baseVersion) === '') {
+        return ($newParsed['minor'] === 0 && $newParsed['patch'] === 0) ? 'Major' : 'Minor';
+    }
+    $baseParsed = parseSemVer($baseVersion);
+    if ($baseParsed === null) {
+        return 'Fix';
+    }
+
+    if ($newParsed['major'] > $baseParsed['major']) {
+        return 'Major';
+    }
+    if ($newParsed['minor'] > $baseParsed['minor']) {
+        return 'Minor';
+    }
+    return 'Fix';
+}
+
+/**
+ * Formats a single CHANGELOG.md release entry.
+ *
+ * @param string      $version     SemVer string.
+ * @param string      $releaseType 'Major', 'Minor', or 'Fix' (or 'patch').
+ * @param string      $narrative   Human-readable summary of changes.
+ * @param string|null $date        Optional ISO date (YYYY-MM-DD); defaults to today.
+ * @return string Formatted markdown section.
+ */
+function formatChangelogEntry(string $version, string $releaseType, string $narrative, ?string $date = null): string {
+    $typeLabel = normalizeReleaseType($releaseType) ?? 'Fix';
+    $effectiveDate = $date ?? date('Y-m-d');
+    $cleanNarrative = trim($narrative);
+
+    return "## [{$version}] - {$effectiveDate} ({$typeLabel})\n\n{$cleanNarrative}";
+}
+
+/**
+ * Prepends a new release entry to CHANGELOG.md content, preserving header text.
+ *
+ * @param string      $existingContent Current CHANGELOG.md contents.
+ * @param string      $version         SemVer string.
+ * @param string      $releaseType     'Major', 'Minor', or 'Fix'.
+ * @param string      $narrative       Non-empty release narrative.
+ * @param string|null $date            Optional ISO date override.
+ * @return string Updated CHANGELOG.md contents.
+ * @throws InvalidArgumentException If version is invalid or narrative is empty.
+ */
+function prependChangelogEntry(
+    string $existingContent,
+    string $version,
+    string $releaseType,
+    string $narrative,
+    ?string $date = null
+): string {
+    $cleanVersion = trim($version);
+    if (parseSemVer($cleanVersion) === null) {
+        throw new InvalidArgumentException("Invalid SemVer version: '{$version}'");
+    }
+    if (trim($narrative) === '') {
+        throw new InvalidArgumentException("Release narrative cannot be empty.");
+    }
+
+    $entry = formatChangelogEntry($cleanVersion, $releaseType, $narrative, $date);
+    $normalized = str_replace(["\r\n", "\r"], "\n", $existingContent);
+
+    if (trim($normalized) === '' || stripos($normalized, '# Changelog') === false) {
+        return "# Changelog\n\nAll notable changes to this project are documented in this file.\n\n{$entry}\n";
+    }
+
+    if (preg_match('/^## \[/m', $normalized, $matches, PREG_OFFSET_CAPTURE)) {
+        $pos = $matches[0][1];
+        $header = rtrim(substr($normalized, 0, $pos));
+        $rest = ltrim(substr($normalized, $pos));
+        return "{$header}\n\n{$entry}\n\n{$rest}\n";
+    }
+
+    return rtrim($normalized) . "\n\n{$entry}\n";
+}
+
+/**
+ * Extracts the release entry for a specific SemVer version from CHANGELOG.md content.
+ *
+ * @param string $changelogContent Raw CHANGELOG.md text.
+ * @param string $version          SemVer string to locate.
+ * @return array{version: string, date: string, type: string, narrative: string}|null
+ */
+function extractChangelogEntry(string $changelogContent, string $version): ?array {
+    $cleanVersion = trim($version);
+    if (parseSemVer($cleanVersion) === null) {
+        return null;
+    }
+
+    $normalized = str_replace(["\r\n", "\r"], "\n", $changelogContent);
+    $quotedVer = preg_quote($cleanVersion, '/');
+    $pattern = '/^## \[' . $quotedVer . '\] - (\d{4}-\d{2}-\d{2}) \((Major|Minor|Fix)\)[ \t]*\n(.*?)(?=^## \[|\z)/ims';
+
+    if (!preg_match($pattern, $normalized, $m)) {
+        return null;
+    }
+
+    $narrative = trim($m[3]);
+    if ($narrative === '') {
+        return null;
+    }
+
+    return [
+        'version' => $cleanVersion,
+        'date' => $m[1],
+        'type' => ucfirst(strtolower($m[2])),
+        'narrative' => $narrative,
+    ];
 }
 
 /**

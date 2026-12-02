@@ -18,7 +18,7 @@ jobs:
       uses: shivammathur/setup-php@v2
       with:
         php-version: '8.2'
-    - name: Verify Version Bump
+    - name: Verify Version Bump & Changelog Narrative
       run: |
         if [ "${{ github.event_name }}" = "pull_request" ]; then
           php scripts/check_version_bump.php --mode=range --base="origin/${{ github.base_ref }}" --head="HEAD"
@@ -52,3 +52,36 @@ jobs:
       run: npm ci
     - name: Run Jest
       run: npm test
+
+  publish-release:
+    needs: [check-version, test-backend, test-frontend]
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    - name: Setup PHP
+      uses: shivammathur/setup-php@v2
+      with:
+        php-version: '8.2'
+    - name: Create GitHub Release from CHANGELOG.md
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        NOTES_JSON=$(php scripts/check_version_bump.php --mode=print-notes --head=HEAD --json)
+        VERSION=$(php -r '$d=json_decode($argv[1],true); echo $d["version"];' "$NOTES_JSON")
+        TYPE=$(php -r '$d=json_decode($argv[1],true); echo $d["type"];' "$NOTES_JSON")
+        NARRATIVE=$(php -r '$d=json_decode($argv[1],true); echo $d["narrative"];' "$NOTES_JSON")
+        TAG="v${VERSION}"
+        if gh release view "$TAG" >/dev/null 2>&1; then
+          echo "Release $TAG already exists; skipping."
+          exit 0
+        fi
+        printf '%s\n' "$NARRATIVE" > /tmp/release_notes.md
+        gh release create "$TAG" \
+          --target "${{ github.sha }}" \
+          --title "${TAG} (${TYPE})" \
+          --notes-file /tmp/release_notes.md
