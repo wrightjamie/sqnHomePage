@@ -5,15 +5,6 @@ require_once 'programme_helpers.php';
 
 $method = $_SERVER['REQUEST_METHOD'];
 
-// Ensure users table check logic works (it was failing earlier because NCO management requires users or a new ncos table)
-// Wait, the prompt says "Create an `ncos` schema or add specific metadata fields to user profiles". Let's create an `ncos` table since it's simpler and decouple from user logins.
-$pdo->exec("CREATE TABLE IF NOT EXISTS ncos (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL,
-    rank TEXT NOT NULL,
-    sort_order INTEGER DEFAULT 0
-)");
-
 $action = $_GET['action'] ?? '';
 
 if ($method === 'GET') {

@@ -46,7 +46,20 @@ try {
 
     if ($currentVersion < 4) {
         // Version 4: NCO Ordering
-        $pdo->exec("ALTER TABLE ncos ADD COLUMN sort_order INTEGER DEFAULT 0");
+        $ncosTableExists = $pdo->query("SELECT name FROM sqlite_master WHERE type='table' AND name='ncos'")->fetch();
+        if (!$ncosTableExists) {
+            $pdo->exec("CREATE TABLE IF NOT EXISTS ncos (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                rank TEXT NOT NULL,
+                sort_order INTEGER DEFAULT 0
+            )");
+        } else {
+            $ncoCols = array_column($pdo->query("PRAGMA table_info(ncos)")->fetchAll(PDO::FETCH_ASSOC), 'name');
+            if (!in_array('sort_order', $ncoCols, true)) {
+                $pdo->exec("ALTER TABLE ncos ADD COLUMN sort_order INTEGER DEFAULT 0");
+            }
+        }
         
         $pdo->exec("UPDATE settings SET value = '4' WHERE key = 'db_version'");
         $currentVersion = 4;
@@ -78,6 +91,45 @@ try {
         $currentVersion = 6;
     }
 
+    if ($currentVersion < 7) {
+        // Version 7: Document role-based access, canonical images.created_at, and edit_home permission
+        $docsTableExists = $pdo->query("SELECT name FROM sqlite_master WHERE type='table' AND name='documents'")->fetch();
+        if (!$docsTableExists) {
+            $pdo->exec("CREATE TABLE IF NOT EXISTS documents (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL,
+                content TEXT NOT NULL,
+                issue_number TEXT DEFAULT '1.0',
+                issue_date DATE,
+                history TEXT DEFAULT '[]',
+                slug TEXT UNIQUE,
+                access_roles TEXT DEFAULT '{}'
+            )");
+        } else {
+            $docCols = array_column($pdo->query("PRAGMA table_info(documents)")->fetchAll(PDO::FETCH_ASSOC), 'name');
+            if (!in_array('access_roles', $docCols, true)) {
+                $pdo->exec("ALTER TABLE documents ADD COLUMN access_roles TEXT DEFAULT '{}'");
+            }
+        }
+
+        $imgCols = array_column($pdo->query("PRAGMA table_info(images)")->fetchAll(PDO::FETCH_ASSOC), 'name');
+        if (!in_array('created_at', $imgCols, true)) {
+            $pdo->exec("ALTER TABLE images ADD COLUMN created_at DATETIME");
+            if (in_array('uploaded_at', $imgCols, true)) {
+                $pdo->exec("UPDATE images SET created_at = uploaded_at WHERE created_at IS NULL");
+            }
+        }
+
+        $pdo->exec("INSERT OR IGNORE INTO permissions (name) VALUES ('edit_home')");
+        $pdo->exec("INSERT OR IGNORE INTO role_permissions (role_id, permission_id)
+            SELECT r.id, p.id FROM roles r, permissions p
+            WHERE p.name = 'edit_home' AND r.name IN ('Admin', 'Staff')");
+
+        $pdo->exec("UPDATE settings SET value = '7' WHERE key = 'db_version'");
+        $currentVersion = 7;
+    }
+
 } catch (PDOException $e) {
-    die("Database Update Error: " . $e->getMessage());
+    error_log("Database Update Error: " . $e->getMessage());
+    die(IS_DEBUG ? "Database Update Error: " . $e->getMessage() : "Database Update Error.");
 }

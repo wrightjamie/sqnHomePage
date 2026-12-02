@@ -24,57 +24,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isInstalled) {
     $adminPass = $_POST['admin_password'] ?? 'admin';
     
     try {
-        // Create slide_sets table
-        $pdo->exec("CREATE TABLE IF NOT EXISTS slide_sets (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL,
-            icon TEXT DEFAULT 'folder',
-            is_active INTEGER DEFAULT 0,
-            display_order INTEGER DEFAULT 0
-        )");
-
-        // Create slides table
-        $pdo->exec("CREATE TABLE IF NOT EXISTS slides (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            slide_set_id INTEGER NOT NULL,
-            type TEXT NOT NULL,
-            content TEXT NOT NULL,
-            display_order INTEGER DEFAULT 0,
-            FOREIGN KEY (slide_set_id) REFERENCES slide_sets(id) ON DELETE CASCADE
-        )");
-
-        // Create images table
-        $pdo->exec("CREATE TABLE IF NOT EXISTS images (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            filename TEXT NOT NULL,
-            title TEXT DEFAULT '',
-            description TEXT DEFAULT '',
-            tags TEXT DEFAULT '[]',
-            focus_x INTEGER DEFAULT 50,
-            focus_y INTEGER DEFAULT 50,
-            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-        )");
-
-        // Create settings table
-        $pdo->exec("CREATE TABLE IF NOT EXISTS settings (
-            `key` TEXT PRIMARY KEY,
-            `value` TEXT NOT NULL
-        )");
-
-        // Create documents table
-        $pdo->exec("CREATE TABLE IF NOT EXISTS documents (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            title TEXT NOT NULL,
-            content TEXT NOT NULL,
-            issue_number TEXT DEFAULT '1.0',
-            issue_date DATE,
-            history TEXT DEFAULT '[]',
-            slug TEXT UNIQUE
-        )");
-        
-        // Admin User is created in init_db.php or we can create it explicitly here
-        // The init_db.php script handles base schema and users. Let's include it to make sure the schema is created correctly.
-        require_once 'api/init_db.php';
+        define('IN_INSTALLER', true);
+        require_once __DIR__ . '/api/init_db.php';
+        require_once __DIR__ . '/api/utils.php';
 
         // Update the admin user password if needed, or create the requested admin user if it doesn't exist
         $hash = password_hash($adminPass, PASSWORD_DEFAULT);
@@ -91,20 +43,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isInstalled) {
 
         // Seed Dummy Data if requested
         if (isset($_POST['seed_data'])) {
-            require_once 'api/utils.php';
-
             // Add dummy users (Staff, NCO, and Pending)
             $stmt = $pdo->query("SELECT id FROM roles WHERE name = 'Staff'");
             $staffRoleId = $stmt->fetchColumn();
             $stmt = $pdo->query("SELECT id FROM roles WHERE name = 'NCO'");
             $ncoRoleId = $stmt->fetchColumn();
 
-            $pdo->exec("INSERT OR IGNORE INTO users (username, password_hash, display_name, status, role_id) VALUES
-                ('staff_user', '" . password_hash('password', PASSWORD_DEFAULT) . "', 'CI Smith', 'active', $staffRoleId),
-                ('nco_user', '" . password_hash('password', PASSWORD_DEFAULT) . "', 'Sgt Jones', 'active', $ncoRoleId),
-                ('pending_user', '" . password_hash('password', PASSWORD_DEFAULT) . "', 'Cdt Davies', 'pending', NULL)
-            ");
-            require_once 'api/utils.php';
+            $insertDummyStmt = $pdo->prepare("INSERT OR IGNORE INTO users (username, password_hash, display_name, status, role_id) VALUES (?, ?, ?, ?, ?)");
+            $insertDummyStmt->execute(['staff_user', password_hash('password', PASSWORD_DEFAULT), 'CI Smith', 'active', $staffRoleId]);
+            $insertDummyStmt->execute(['nco_user', password_hash('password', PASSWORD_DEFAULT), 'Sgt Jones', 'active', $ncoRoleId]);
+            $insertDummyStmt->execute(['pending_user', password_hash('password', PASSWORD_DEFAULT), 'Cdt Davies', 'pending', null]);
             
             // Create a slide set
             $pdo->exec("INSERT INTO slide_sets (name, icon, is_active) VALUES ('Welcome to the Squadron', 'star', 1)");
@@ -179,7 +127,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isInstalled) {
         $backgrounds = [];
         
         if (is_dir($startAssetsDir)) {
-            require_once 'api/utils.php';
             $files = glob($startAssetsDir . '*.{jpg,jpeg,png,gif,webp,svg}', GLOB_BRACE);
             foreach ($files as $file) {
                 $filename = basename($file);
@@ -344,15 +291,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isInstalled) {
         $stmt = $pdo->prepare("INSERT OR REPLACE INTO settings (`key`, `value`) VALUES ('programme_config', ?)");
         $stmt->execute([json_encode($defaultProgrammeConfig)]);
         
-        // Establish initial database version
-        $pdo->exec("INSERT OR IGNORE INTO settings (`key`, `value`) VALUES ('db_version', '1')");
+        // Establish initial database version matching current schema
+        $verStmt = $pdo->prepare("INSERT OR REPLACE INTO settings (`key`, `value`) VALUES ('db_version', ?)");
+        $verStmt->execute([(string)($target_db_version ?? 7)]);
         // ----------------------------------------
 
         $isInstalled = true;
         $message = "Installation successful! <a href='index.php?page=admin'>Login to Admin</a>";
         
     } catch (PDOException $e) {
-        $message = "Error during installation: " . $e->getMessage();
+        $message = IS_DEBUG ? ("Error during installation: " . htmlspecialchars($e->getMessage())) : "Error during installation.";
     }
 }
 ?>
@@ -383,8 +331,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isInstalled) {
                 <input type="password" name="admin_password" required>
                 
                 <div class="checkbox-row">
-                    <input type="checkbox" id="seed_data" name="seed_data" checked>
-                    <label for="seed_data">Seed database with dummy slides</label>
+                    <input type="checkbox" id="seed_data" name="seed_data">
+                    <label for="seed_data">Seed database with sample slides &amp; demo accounts (password: 'password')</label>
                 </div>
                 
                 <button type="submit">Install & Setup</button>

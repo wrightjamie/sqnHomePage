@@ -4,17 +4,6 @@ require_once 'utils.php';
 
 $method = $_SERVER['REQUEST_METHOD'];
 
-// Ensure documents schema
-$pdo->exec("CREATE TABLE IF NOT EXISTS documents (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    title TEXT NOT NULL,
-    content TEXT NOT NULL,
-    issue_number TEXT DEFAULT '1.0',
-    issue_date DATE,
-    history TEXT DEFAULT '[]',
-    slug TEXT UNIQUE
-)");
-
 if ($method === 'GET') {
     if (isset($_GET['id'])) {
         $stmt = $pdo->prepare("SELECT * FROM documents WHERE id = ?");

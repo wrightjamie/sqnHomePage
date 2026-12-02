@@ -1,6 +1,11 @@
 <?php
 // api/init_db.php
-require_once 'config.php';
+if (!defined('IN_INSTALLER')) {
+    http_response_code(403);
+    die('Direct access not permitted');
+}
+
+require_once __DIR__ . '/config.php';
 
 try {
     // Create roles table
@@ -25,7 +30,6 @@ try {
     )");
 
     // Create users table
-    // Note: We use SQLite, so we recreate the users table with new columns or assume it's fresh.
     $pdo->exec("CREATE TABLE IF NOT EXISTS users (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         username TEXT UNIQUE NOT NULL,
@@ -36,18 +40,17 @@ try {
         FOREIGN KEY (role_id) REFERENCES roles(id) ON DELETE SET NULL
     )");
 
-    // Handle existing users migration (if users table had the old schema)
-    // Add columns if they don't exist
+    // Handle existing users migration (if users table had an older schema)
     $columns = $pdo->query("PRAGMA table_info(users)")->fetchAll(PDO::FETCH_ASSOC);
     $colNames = array_column($columns, 'name');
 
-    if (!in_array('display_name', $colNames)) {
+    if (!in_array('display_name', $colNames, true)) {
         $pdo->exec("ALTER TABLE users ADD COLUMN display_name TEXT DEFAULT ''");
     }
-    if (!in_array('status', $colNames)) {
+    if (!in_array('status', $colNames, true)) {
         $pdo->exec("ALTER TABLE users ADD COLUMN status TEXT DEFAULT 'active'");
     }
-    if (!in_array('role_id', $colNames)) {
+    if (!in_array('role_id', $colNames, true)) {
         $pdo->exec("ALTER TABLE users ADD COLUMN role_id INTEGER DEFAULT NULL");
     }
 
@@ -60,18 +63,6 @@ try {
         display_order INTEGER DEFAULT 0
     )");
 
-    // Create images table
-    $pdo->exec("CREATE TABLE IF NOT EXISTS images (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        filename TEXT UNIQUE NOT NULL,
-        title TEXT DEFAULT '',
-        description TEXT DEFAULT '',
-        tags TEXT DEFAULT '[]',
-        focus_x INTEGER DEFAULT 50,
-        focus_y INTEGER DEFAULT 50,
-        uploaded_at DATETIME DEFAULT CURRENT_TIMESTAMP
-    )");
-
     // Create slides table
     $pdo->exec("CREATE TABLE IF NOT EXISTS slides (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -82,6 +73,44 @@ try {
         FOREIGN KEY (slide_set_id) REFERENCES slide_sets(id) ON DELETE CASCADE
     )");
 
+    // Create images table (canonical schema uses created_at)
+    $pdo->exec("CREATE TABLE IF NOT EXISTS images (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        filename TEXT UNIQUE NOT NULL,
+        title TEXT DEFAULT '',
+        description TEXT DEFAULT '',
+        tags TEXT DEFAULT '[]',
+        focus_x INTEGER DEFAULT 50,
+        focus_y INTEGER DEFAULT 50,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )");
+
+    // Create settings table
+    $pdo->exec("CREATE TABLE IF NOT EXISTS settings (
+        `key` TEXT PRIMARY KEY,
+        `value` TEXT NOT NULL
+    )");
+
+    // Create documents table
+    $pdo->exec("CREATE TABLE IF NOT EXISTS documents (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL,
+        content TEXT NOT NULL,
+        issue_number TEXT DEFAULT '1.0',
+        issue_date DATE,
+        history TEXT DEFAULT '[]',
+        slug TEXT UNIQUE,
+        access_roles TEXT DEFAULT '{}'
+    )");
+
+    // Create ncos table
+    $pdo->exec("CREATE TABLE IF NOT EXISTS ncos (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        rank TEXT NOT NULL,
+        sort_order INTEGER DEFAULT 0
+    )");
+
     // Seed default roles and permissions if they don't exist
     $stmt = $pdo->query("SELECT COUNT(*) FROM roles");
     if ($stmt->fetchColumn() == 0) {
@@ -89,8 +118,10 @@ try {
 
         $pdo->exec("INSERT INTO permissions (name) VALUES
             ('manage_users'),
+            ('manage_roles'),
             ('manage_settings'),
             ('edit_slides'),
+            ('edit_home'),
             ('edit_programme'),
             ('edit_duties'),
             ('view_home'),
@@ -99,14 +130,14 @@ try {
             ('view_documents')
         ");
 
-        // Admin gets all
+        // Admin gets all permissions
         $pdo->exec("INSERT INTO role_permissions (role_id, permission_id)
             SELECT r.id, p.id FROM roles r, permissions p WHERE r.name = 'Admin'");
 
-        // Staff gets edit_slides, edit_programme, edit_duties and views
+        // Staff gets edit_slides, edit_home, edit_programme, edit_duties and views
         $pdo->exec("INSERT INTO role_permissions (role_id, permission_id)
             SELECT r.id, p.id FROM roles r, permissions p
-            WHERE r.name = 'Staff' AND p.name IN ('edit_slides', 'edit_programme', 'edit_duties', 'view_home', 'view_displayboard', 'view_programme', 'view_documents')");
+            WHERE r.name = 'Staff' AND p.name IN ('edit_slides', 'edit_home', 'edit_programme', 'edit_duties', 'view_home', 'view_displayboard', 'view_programme', 'view_documents')");
 
         // NCO gets edit_duties and views
         $pdo->exec("INSERT INTO role_permissions (role_id, permission_id)
@@ -125,26 +156,23 @@ try {
 
     if ($count == 0) {
         $username = 'admin';
-        $password = 'admin'; // Change this later
+        $password = 'admin'; // Updated by install.php when submitted
         $hash = password_hash($password, PASSWORD_DEFAULT);
-        
+
         $stmt = $pdo->query("SELECT id FROM roles WHERE name = 'Admin'");
         $adminRoleId = $stmt->fetchColumn();
 
         $stmt = $pdo->prepare("INSERT INTO users (username, password_hash, display_name, status, role_id) VALUES (?, ?, ?, 'active', ?)");
         $stmt->execute([$username, $hash, 'Administrator', $adminRoleId]);
-        // echo "Database initialized. Default user created (admin/admin).<br>";
     } else {
-        // Migration: If admin user doesn't have a role, assign it
+        // Ensure default admin user has Admin role if unassigned
         $stmt = $pdo->query("SELECT id FROM roles WHERE name = 'Admin'");
         $adminRoleId = $stmt->fetchColumn();
         if ($adminRoleId) {
-            $pdo->prepare("UPDATE users SET role_id = ? WHERE role_id IS NULL AND (role = 'admin' OR username = 'admin')")->execute([$adminRoleId]);
+            $pdo->prepare("UPDATE users SET role_id = ? WHERE role_id IS NULL AND username = 'admin'")->execute([$adminRoleId]);
         }
-        // echo "Database already initialized.<br>";
     }
-    
 } catch (PDOException $e) {
-    die("DB Init Error: " . $e->getMessage());
+    error_log("DB Init Error: " . $e->getMessage());
+    die(IS_DEBUG ? "DB Init Error: " . $e->getMessage() : "DB Init Error.");
 }
-?>
