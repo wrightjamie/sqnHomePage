@@ -3,6 +3,7 @@ import { Auth } from "./auth.js";
 import { Toast } from "./components/Toast.js";
 import { Pagination } from "./components/Pagination.js";
 import { setupDragAndDrop } from "./utils/dragDrop.js";
+import { escapeHtml, sanitizeUrl } from "./utils/sanitize.js";
 
 // Configuration
 const DISPLAY_CONFIG = {
@@ -85,10 +86,10 @@ function renderDummySlide() {
  * @returns {string} The HTML string for the slide title.
  */
 function renderSlideTitle(slide, data) {
-    let titleHtml = data.title ? `<h1>${data.title}</h1>` : '';
+    let titleHtml = data.title ? `<h1>${escapeHtml(data.title)}</h1>` : '';
     if (editMode) {
         titleHtml = `
-            <div class="editable-container" data-action="startEdit" data-id="${slide.id}" data-field="title">
+            <div class="editable-container" data-action="startEdit" data-id="${escapeHtml(slide.id)}" data-field="title">
                 ${titleHtml || '<h1 class="slide-placeholder">[No Title]</h1>'}
                 <span class="material-symbols-outlined edit-marker">edit</span>
             </div>`;
@@ -146,10 +147,10 @@ function renderTextSlide(slide, data, titleHtml) {
 function renderImageSlide(slide, data, titleHtml) {
     let descriptionHtml = '';
     if (data.description || editMode) {
-        let innerDesc = data.description || (editMode ? 'Click to add a description...' : '');
+        let innerDesc = data.description ? escapeHtml(data.description) : (editMode ? 'Click to add a description...' : '');
         if (innerDesc) {
             if (editMode) {
-                descriptionHtml = `<div class="editable-container slide-description-banner editable-desc" data-action="startEdit" data-id="${slide.id}" data-field="description">
+                descriptionHtml = `<div class="editable-container slide-description-banner editable-desc" data-action="startEdit" data-id="${escapeHtml(slide.id)}" data-field="description">
                     ${innerDesc}
                     <span class="material-symbols-outlined edit-marker">edit</span>
                 </div>`;
@@ -161,16 +162,17 @@ function renderImageSlide(slide, data, titleHtml) {
         }
     }
 
+    const safeImageUrl = sanitizeUrl(data.imageUrl);
     let imgHtml = `
         <div class="slide-image-container">
-            <img src="${data.imageUrl || ''}" alt="${data.title || 'Slide Image'}" style="object-position: ${data.focusX ?? 50}% ${data.focusY ?? 50}%;">
+            <img src="${escapeHtml(safeImageUrl)}" alt="${escapeHtml(data.title || 'Slide Image')}" style="object-position: ${Number(data.focusX ?? 50)}% ${Number(data.focusY ?? 50)}%;">
             ${descriptionHtml}
         </div>`;
     
     let imageActionHtml = '';
     if (editMode) {
         imageActionHtml = `
-            <div class="editable-container editable-image-action flex-center" data-action="startEdit" data-id="${slide.id}" data-field="image">
+            <div class="editable-container editable-image-action flex-center" data-action="startEdit" data-id="${escapeHtml(slide.id)}" data-field="image">
                 ${imgHtml}
                 <span class="material-symbols-outlined edit-marker">image</span>
             </div>`;
@@ -180,7 +182,7 @@ function renderImageSlide(slide, data, titleHtml) {
     
     return `
         <div class="slide-content slide-content-image">
-            <div class="gallery-slide-bg" style="background-image: url('${data.imageUrl || ''}'); background-position: ${data.focusX ?? 50}% ${data.focusY ?? 50}%;"></div>
+            <div class="gallery-slide-bg" style="background-image: url('${escapeHtml(encodeURI(safeImageUrl).replace(/'/g, '%27'))}'); background-position: ${Number(data.focusX ?? 50)}% ${Number(data.focusY ?? 50)}%;"></div>
             ${titleHtml}
             ${imageActionHtml}
         </div>`;
@@ -215,10 +217,10 @@ function renderProgrammeSlide(slide, data, titleHtml) {
 function renderQRSlide(slide, data, titleHtml) {
     let descriptionHtml = '';
     if (data.description || editMode) {
-        let innerDesc = data.description || (editMode ? 'Click to add a description...' : '');
+        let innerDesc = data.description ? escapeHtml(data.description) : (editMode ? 'Click to add a description...' : '');
         if (innerDesc) {
             if (editMode) {
-                descriptionHtml = `<div class="editable-container slide-description-banner editable-desc mt-sm" data-action="startEdit" data-id="${slide.id}" data-field="description">
+                descriptionHtml = `<div class="editable-container slide-description-banner editable-desc mt-sm" data-action="startEdit" data-id="${escapeHtml(slide.id)}" data-field="description">
                     ${innerDesc}
                     <span class="material-symbols-outlined edit-marker">edit</span>
                 </div>`;
@@ -357,9 +359,9 @@ function renderSlideshowMenu() {
     
     menu.classList.remove('hidden');
     menu.innerHTML = allActiveSets.map(set => `
-        <button class="slideshow-tab" id="tab-set-${set.id}" data-action="switchToSet" data-id="${set.id}">
-            <span class="material-symbols-outlined">${set.icon || 'folder'}</span>
-            ${set.name}
+        <button class="slideshow-tab" id="tab-set-${escapeHtml(set.id)}" data-action="switchToSet" data-id="${escapeHtml(set.id)}">
+            <span class="material-symbols-outlined">${escapeHtml(set.icon || 'folder')}</span>
+            ${escapeHtml(set.name)}
         </button>
     `).join('');
 }
@@ -591,9 +593,9 @@ function startEdit(container, slideId, field) {
     
     let inputHtml = '';
     if (field === 'title' || field === 'qrData') {
-        inputHtml = `<input type="text" id="inline-edit-input" class="inline-edit-text" value="${value.replace(/"/g, '&quot;')}" autofocus onkeydown="if(event.key === 'Enter') { saveEdit(event); }">`;
+        inputHtml = `<input type="text" id="inline-edit-input" class="inline-edit-text" value="${escapeHtml(value)}" autofocus>`;
     } else if (field === 'description') {
-        inputHtml = `<textarea id="inline-edit-input" class="inline-edit-textarea" autofocus>${value}</textarea>`;
+        inputHtml = `<textarea id="inline-edit-input" class="inline-edit-textarea" autofocus>${escapeHtml(value)}</textarea>`;
     } else {
         inputHtml = `<div id="inline-edit-editor" class="inline-edit-div">${value}</div>`;
     }
@@ -608,6 +610,15 @@ function startEdit(container, slideId, field) {
         </div>
     `;
     container.onclick = null; // Disable click while editing
+
+    if (field === 'title' || field === 'qrData') {
+        const inlineInput = document.getElementById('inline-edit-input');
+        if (inlineInput) {
+            inlineInput.addEventListener('keydown', (ev) => {
+                if (ev.key === 'Enter') saveEdit(ev);
+            });
+        }
+    }
     
     if (field === 'body') {
         window.inlineQuill = new Quill('#inline-edit-editor', {
@@ -707,10 +718,10 @@ function openReorderModal() {
         const title = JSON.parse(s.content).title || 'Untitled Slide';
         const typeIcon = s.type === 'image' ? 'image' : (s.type === 'text' ? 'article' : 'feed');
         return `
-        <div class="set-item reorder-item reorder-item-flex-start" draggable="true" data-id="${s.id}">
+        <div class="set-item reorder-item reorder-item-flex-start" draggable="true" data-id="${escapeHtml(s.id)}">
             <span class="material-symbols-outlined drag-handle mr-sm">drag_indicator</span>
-            <span class="material-symbols-outlined mr-sm icon-muted" title="${s.type}">${typeIcon}</span>
-            <span>${title}</span>
+            <span class="material-symbols-outlined mr-sm icon-muted" title="${escapeHtml(s.type)}">${escapeHtml(typeIcon)}</span>
+            <span>${escapeHtml(title)}</span>
         </div>`;
     }).join('');
     
@@ -765,8 +776,8 @@ async function fetchGallery() {
         galleryImagesCache = data.images;
         grid.innerHTML = data.images.map(img => `
             <div class="gallery-img-container position-relative">
-                <img src="${img.thumb_url}" class="gallery-img-item" title="${img.filename}" data-action="selectGalleryImage" data-url="${img.url}" data-focusx="${img.focus_x || 50}" data-focusy="${img.focus_y || 50}">
-                <button class="focus-target-btn" data-action="openFocusSelector" data-imgid="${img.id}" title="Set Focus Point">
+                <img src="${escapeHtml(sanitizeUrl(img.thumb_url))}" class="gallery-img-item" title="${escapeHtml(img.filename)}" data-action="selectGalleryImage" data-url="${escapeHtml(sanitizeUrl(img.url))}" data-focusx="${escapeHtml(img.focus_x ?? 50)}" data-focusy="${escapeHtml(img.focus_y ?? 50)}">
+                <button class="focus-target-btn" data-action="openFocusSelector" data-imgid="${escapeHtml(img.id)}" title="Set Focus Point">
                     <span class="material-symbols-outlined font-size-20">center_focus_strong</span>
                 </button>
             </div>
@@ -927,7 +938,7 @@ async function loadProgrammeSlidesData() {
             if (data && data.night) {
                 renderProgrammeNight(container, data);
             } else {
-                container.innerHTML = `<div class="prog-empty-msg"><h2>No Programme Found</h2><p>For date: ${data ? data.date : 'Unknown'}</p></div>`;
+                container.innerHTML = `<div class="prog-empty-msg"><h2>No Programme Found</h2><p>For date: ${escapeHtml(data ? data.date : 'Unknown')}</p></div>`;
             }
         } catch (e) {
             console.error("loadProgrammeSlidesData error:", e);
@@ -1018,25 +1029,25 @@ function renderProgrammeNight(container, data) {
         if (PROGRAMME_CONFIG && PROGRAMME_CONFIG.uniforms) {
             let unifObj = PROGRAMME_CONFIG.uniforms.find(u => u.name === night.uniform);
             if (unifObj && unifObj.color) {
-                unifStyleStr = ` style="background-color: ${unifObj.color}; color: ${isLight(unifObj.color) ? '#000' : '#fff'}; display: inline-block; padding: 0.25rem 0.75rem; border-radius: 0.5rem;"`;
+                unifStyleStr = ` style="background-color: ${escapeHtml(unifObj.color)}; color: ${isLight(unifObj.color) ? '#000' : '#fff'}; display: inline-block; padding: 0.25rem 0.75rem; border-radius: 0.5rem;"`;
             }
         }
         
         html += `
         <div class="prog-info-card prog-uniform-card">
             <h3><span class="material-symbols-outlined vertical-align-middle">checkroom</span> Uniform</h3>
-            <div class="prog-uniform-text"><span${unifStyleStr}>${night.uniform}</span></div>
+            <div class="prog-uniform-text"><span${unifStyleStr}>${escapeHtml(night.uniform)}</span></div>
         </div>`;
     }
     
     if ((night.notes && night.notes.length > 0) || (monthNotes && monthNotes.length > 0)) {
         let notesHtml = '';
         if (night.notes && night.notes.length > 0) {
-            notesHtml += night.notes.map(n => typeof n === "string" ? n.trim() : n).filter(n => n).map(n => `<li>${n}</li>`).join("");
+            notesHtml += night.notes.map(n => typeof n === "string" ? n.trim() : n).filter(n => n).map(n => `<li>${escapeHtml(n)}</li>`).join("");
         }
         if (monthNotes && monthNotes.length > 0) {
             if (notesHtml) notesHtml += `<hr class="prog-notes-divider">`;
-            notesHtml += monthNotes.map(n => typeof n === "string" ? n.trim() : n).filter(n => n).map(n => `<li class="italic">${n}</li>`).join("");
+            notesHtml += monthNotes.map(n => typeof n === "string" ? n.trim() : n).filter(n => n).map(n => `<li class="italic">${escapeHtml(n)}</li>`).join("");
         }
 
         if (notesHtml) {
@@ -1054,8 +1065,8 @@ function renderProgrammeNight(container, data) {
         <div class="prog-info-card prog-duties-card">
             <h3><span class="material-symbols-outlined vertical-align-middle">assignment_ind</span> Duties</h3>
             <div class="prog-duties-grid">
-                ${night.duty_nco ? `<div class="prog-duty-item"><span class="prog-duty-label">Duty NCO:</span> <strong>${night.duty_nco}</strong></div>` : ""}
-                ${night.duty_cadet ? `<div class="prog-duty-item"><span class="prog-duty-label">Duty Cadet:</span> <strong>${night.duty_cadet}</strong></div>` : ""}
+                ${night.duty_nco ? `<div class="prog-duty-item"><span class="prog-duty-label">Duty NCO:</span> <strong>${escapeHtml(night.duty_nco)}</strong></div>` : ""}
+                ${night.duty_cadet ? `<div class="prog-duty-item"><span class="prog-duty-label">Duty Cadet:</span> <strong>${escapeHtml(night.duty_cadet)}</strong></div>` : ""}
             </div>
         </div>`;
     }
@@ -1088,18 +1099,18 @@ function renderProgrammeNight(container, data) {
                 if (PROGRAMME_CONFIG && PROGRAMME_CONFIG.activity_types && act.activity_type) {
                     let typeObj = PROGRAMME_CONFIG.activity_types.find(t => t.name === act.activity_type);
                     if (typeObj && typeObj.color) {
-                        actStyleStr = ` style="background-color: ${typeObj.color}; color: ${isLight(typeObj.color) ? '#000' : '#fff'};"`;
+                        actStyleStr = ` style="background-color: ${escapeHtml(typeObj.color)}; color: ${isLight(typeObj.color) ? '#000' : '#fff'};"`;
                     }
                 }
                 
                 html += `
                     <tr style="background:${bg};">
-                        <td class="class-col">${cls}</td>
+                        <td class="class-col">${escapeHtml(cls)}</td>
                         <td class="act-col">
-                            ${act.activity_type ? `<span class="prog-act-type-tag"${actStyleStr}>${act.activity_type}</span>` : ''}
-                            ${act.name}
+                            ${act.activity_type ? `<span class="prog-act-type-tag"${actStyleStr}>${escapeHtml(act.activity_type)}</span>` : ''}
+                            ${escapeHtml(act.name)}
                         </td>
-                        <td class="inst-col">${act.instructor || '-'}</td>
+                        <td class="inst-col">${escapeHtml(act.instructor || '-')}</td>
                     </tr>
                 `;
                 rowIndex++;

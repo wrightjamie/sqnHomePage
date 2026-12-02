@@ -1,5 +1,6 @@
 import { apiFetch } from '../api.js';
 import { Toast } from '../components/Toast.js';
+import { escapeHtml } from './sanitize.js';
 
 /**
  * ImageEditor - Unified UI for uploading and editing images.
@@ -92,7 +93,7 @@ export class ImageEditor {
                 if (data.tags) {
                     const matches = data.tags.filter(t => t.toLowerCase().includes(val) && !this.currentTags.includes(t.toLowerCase()));
                     if (matches.length > 0) {
-                        this.tagAutocomplete.innerHTML = matches.map(t => `<div class="tag-autocomplete-item p-xs cursor-pointer hover-bg-gray">${t}</div>`).join('');
+                        this.tagAutocomplete.innerHTML = matches.map(t => `<div class="tag-autocomplete-item p-xs cursor-pointer hover-bg-gray">${escapeHtml(t)}</div>`).join('');
                         this.tagAutocomplete.classList.remove('hidden');
                         this.tagAutocomplete.querySelectorAll('.tag-autocomplete-item').forEach(item => {
                             item.addEventListener('click', () => {
@@ -131,7 +132,7 @@ export class ImageEditor {
         this.currentTags.forEach(tag => {
             const chip = document.createElement('div');
             chip.className = 'tag-chip';
-            chip.innerHTML = `${tag} <span class="tag-chip-remove material-symbols-outlined text-sm ml-xs cursor-pointer">close</span>`;
+            chip.innerHTML = `${escapeHtml(tag)} <span class="tag-chip-remove material-symbols-outlined text-sm ml-xs cursor-pointer">close</span>`;
             chip.querySelector('.tag-chip-remove').addEventListener('click', () => {
                 this.currentTags = this.currentTags.filter(t => t !== tag);
                 this.renderTags();

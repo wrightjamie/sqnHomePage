@@ -2,6 +2,7 @@ import { apiFetch } from "./api.js";
 import { Auth } from "./auth.js";
 import { Toast } from "./components/Toast.js";
 import { Pagination } from "./components/Pagination.js";
+import { escapeHtml, sanitizeUrl } from "./utils/sanitize.js";
 
 let isSlugView = false;
 
@@ -66,8 +67,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
                 div.innerHTML = `
                     <div style="flex:1;">
-                        <div style="font-size:1.2rem; font-weight:bold; color:var(--raf-deep-blue);">${doc.title}</div>
-                        <div class="doc-meta mt-xs">Issue ${doc.issue_number} | ${doc.issue_date}</div>
+                        <div style="font-size:1.2rem; font-weight:bold; color:var(--raf-deep-blue);">${escapeHtml(doc.title)}</div>
+                        <div class="doc-meta mt-xs">Issue ${escapeHtml(doc.issue_number)} | ${escapeHtml(doc.issue_date)}</div>
                     </div>
                     ${controlsHtml}
                     <span class="material-symbols-outlined text-muted" style="pointer-events:none;">chevron_right</span>
@@ -125,9 +126,9 @@ document.addEventListener('DOMContentLoaded', async () => {
                             <tbody>
                                 ${doc.history.map(h => `
                                     <tr>
-                                        <td>${h.issue_number}</td>
-                                        <td>${h.issue_date}</td>
-                                        <td>${h.summary}</td>
+                                        <td>${escapeHtml(h.issue_number)}</td>
+                                        <td>${escapeHtml(h.issue_date)}</td>
+                                        <td>${escapeHtml(h.summary)}</td>
                                     </tr>
                                 `).join('')}
                             </tbody>
@@ -145,11 +146,11 @@ document.addEventListener('DOMContentLoaded', async () => {
                     </div>
                 </div>
                 <div class="doc-view">
-                    <div class="doc-meta mb-lg no-print" style="border-bottom: 2px solid var(--raf-deep-blue); padding-bottom: 0.5rem;">Issue ${doc.issue_number} | ${doc.issue_date}</div>
+                    <div class="doc-meta mb-lg no-print" style="border-bottom: 2px solid var(--raf-deep-blue); padding-bottom: 0.5rem;">Issue ${escapeHtml(doc.issue_number)} | ${escapeHtml(doc.issue_date)}</div>
                     <div class="ql-editor" style="padding:0;">${doc.content}</div>
                     ${historyHtml}
                 </div>
-                <div class="print-only-footer">Issue ${doc.issue_number} | ${formatPrintDate(doc.issue_date)}</div>
+                <div class="print-only-footer">Issue ${escapeHtml(doc.issue_number)} | ${escapeHtml(formatPrintDate(doc.issue_date))}</div>
             `;
 
             document.getElementById('btn-back-to-list').onclick = () => {
@@ -184,15 +185,15 @@ document.addEventListener('DOMContentLoaded', async () => {
                 </div>
             </div>
 
-            <input type="text" id="doc-title" class="form-control mb-md" style="font-size:1.5rem; font-weight:bold;" placeholder="Document Title" value="${currentDoc.title}">
+            <input type="text" id="doc-title" class="form-control mb-md" style="font-size:1.5rem; font-weight:bold;" placeholder="Document Title" value="${escapeHtml(currentDoc.title)}">
 
             <div class="flex-row align-center mb-md" style="font-size: 1.2rem;">
-                <span class="text-muted" style="margin-right: 4px;">index.php?page=documents/</span>
-                <input type="text" id="doc-slug" class="form-control" style="flex:1; font-family:monospace;" placeholder="auto-generated-slug" value="${currentDoc.slug || ''}">
+                <span class="text-muted" style="margin-right: 4px;">index.php?page=documents&amp;d=</span>
+                <input type="text" id="doc-slug" class="form-control" style="flex:1; font-family:monospace;" placeholder="auto-generated-slug" value="${escapeHtml(currentDoc.slug || '')}">
             </div>
 
             <div class="mb-md flex-row justify-between align-center">
-                <span class="text-muted">Current Issue: <strong>${currentDoc.issue_number}</strong></span>
+                <span class="text-muted">Current Issue: <strong>${escapeHtml(currentDoc.issue_number)}</strong></span>
             </div>
 
             <div id="editor-container"></div>
@@ -213,8 +214,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const data = await apiFetch(`api/images.php?action=list&page=${page}`);
                 const grid = document.getElementById('gallery-grid');
                 grid.innerHTML = data.images.map(img => `
-                    <div class="gallery-item" style="position:relative; cursor:pointer;" data-url="${img.url}">
-                        <img src="${img.thumb_url || img.url}" alt="${img.title || ''}" style="width:100%; height:7.5rem; object-fit:cover; border-radius:0.25rem; box-shadow:0 0.125rem 0.25rem rgba(0,0,0,0.2);">
+                    <div class="gallery-item" style="position:relative; cursor:pointer;" data-url="${escapeHtml(sanitizeUrl(img.url))}">
+                        <img src="${escapeHtml(sanitizeUrl(img.thumb_url || img.url))}" alt="${escapeHtml(img.title || '')}" style="width:100%; height:7.5rem; object-fit:cover; border-radius:0.25rem; box-shadow:0 0.125rem 0.25rem rgba(0,0,0,0.2);">
                     </div>
                 `).join('');
 
@@ -345,11 +346,11 @@ document.addEventListener('DOMContentLoaded', async () => {
                     const rAccess = accessRoles[r.id] || defaultAccess;
                     
                     rolesHtml += `
-                        <div class="role-access-radios mb-sm" data-role="${r.id}" data-rolename="${r.name}" style="display: grid; grid-template-columns: 1fr 90px 80px 80px; align-items: center; gap: 0.5rem; border-bottom: 1px solid #eee; padding-bottom: 0.5rem;">
-                            <strong>${r.name}</strong>
-                            <label style="cursor: pointer; margin: 0;"><input type="radio" name="access_${r.id}" value="hidden" ${rAccess === 'hidden' ? 'checked' : ''}> Hidden</label>
-                            <label style="cursor: pointer; margin: 0;"><input type="radio" name="access_${r.id}" value="view" ${rAccess === 'view' ? 'checked' : ''}> View</label>
-                            <label style="cursor: pointer; margin: 0;"><input type="radio" name="access_${r.id}" value="edit" ${rAccess === 'edit' ? 'checked' : ''}> Edit</label>
+                        <div class="role-access-radios mb-sm" data-role="${escapeHtml(r.id)}" data-rolename="${escapeHtml(r.name)}" style="display: grid; grid-template-columns: 1fr 90px 80px 80px; align-items: center; gap: 0.5rem; border-bottom: 1px solid #eee; padding-bottom: 0.5rem;">
+                            <strong>${escapeHtml(r.name)}</strong>
+                            <label style="cursor: pointer; margin: 0;"><input type="radio" name="access_${escapeHtml(r.id)}" value="hidden" ${rAccess === 'hidden' ? 'checked' : ''}> Hidden</label>
+                            <label style="cursor: pointer; margin: 0;"><input type="radio" name="access_${escapeHtml(r.id)}" value="view" ${rAccess === 'view' ? 'checked' : ''}> View</label>
+                            <label style="cursor: pointer; margin: 0;"><input type="radio" name="access_${escapeHtml(r.id)}" value="edit" ${rAccess === 'edit' ? 'checked' : ''}> Edit</label>
                         </div>
                     `;
                 });
@@ -410,7 +411,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 <dialog id="version-modal" style="padding:0; border:none; border-radius:var(--space-md); max-width:550px; width:100%; box-shadow: 0 10px 25px rgba(0,0,0,0.2); margin: auto !important;">
                     <div style="padding: 2rem; background:white;">
                         <h2 style="margin-top:0; color:var(--raf-deep-blue); font-size: 2rem; border-bottom: 2px solid var(--colour-primary); padding-bottom: 0.5rem; margin-bottom: 1rem;">Save Document</h2>
-                        <p class="mb-lg" style="font-size: 1.1rem;">Current Version: <strong>${currentDoc.issue_number}</strong></p>
+                        <p class="mb-lg" style="font-size: 1.1rem;">Current Version: <strong>${escapeHtml(currentDoc.issue_number)}</strong></p>
                         
                         <div class="flex-col gap-sm" style="margin-bottom: 1.5rem;">
                             <label style="display:flex; align-items:center; padding: 0.75rem; background:#f9f9f9; border:1px solid #ddd; border-radius:var(--space-sm); cursor:pointer;">

@@ -3,6 +3,7 @@ import { Auth } from "./auth.js";
 import { Toast } from "./components/Toast.js";
 import { Pagination } from "./components/Pagination.js";
 import { setupDragAndDrop } from "./utils/dragDrop.js";
+import { escapeHtml as sanitizeEscapeHtml, sanitizeUrl } from "./utils/sanitize.js";
 import {
     DEFAULT_STAFF_RANKS,
     escapeHtml,
@@ -186,8 +187,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 const div = document.createElement('div');
                 div.className = 'set-item';
                 div.innerHTML = `
-                    <span><span class="material-symbols-outlined list-icon">${set.icon || 'folder'}</span><strong>${set.name}</strong> ${set.is_active ? '(ACTIVE)' : ''}</span>
-                    <button class="btn" data-action="setActive" data-id="${set.id}" title="Set Active"><span class="material-symbols-outlined">check_circle</span></button>
+                    <span><span class="material-symbols-outlined list-icon">${sanitizeEscapeHtml(set.icon || 'folder')}</span><strong>${sanitizeEscapeHtml(set.name)}</strong> ${set.is_active ? '(ACTIVE)' : ''}</span>
+                    <button class="btn" data-action="setActive" data-id="${sanitizeEscapeHtml(set.id)}" title="Set Active"><span class="material-symbols-outlined">check_circle</span></button>
                 `;
                 setsList.appendChild(div);
             });
@@ -341,10 +342,10 @@ document.addEventListener('DOMContentLoaded', () => {
             
             reorderSetsIds = sets.map(s => s.id);
             reorderSetsList.innerHTML = sets.map(s => `
-                <div class="reorder-item reorder-list-item" draggable="true" data-id="${s.id}">
+                <div class="reorder-item reorder-list-item" draggable="true" data-id="${sanitizeEscapeHtml(s.id)}">
                     <span class="material-symbols-outlined drag-handle">drag_indicator</span>
-                    <span class="material-symbols-outlined list-icon">${s.icon || 'folder'}</span>
-                    ${s.name} ${s.is_active ? '(ACTIVE)' : ''}
+                    <span class="material-symbols-outlined list-icon">${sanitizeEscapeHtml(s.icon || 'folder')}</span>
+                    ${sanitizeEscapeHtml(s.name)} ${s.is_active ? '(ACTIVE)' : ''}
                 </div>
             `).join('');
             
@@ -400,14 +401,14 @@ document.addEventListener('DOMContentLoaded', () => {
         
         adminGalleryGrid.innerHTML = data.images.map(img => `
             <div class="admin-gallery-item-container">
-                <img src="${img.thumb_url}" class="admin-gallery-item" title="${img.filename}">
-                <button class="admin-edit-overlay-btn" data-action="openMetadata" data-id="${img.id}" title="Edit Metadata">
+                <img src="${sanitizeEscapeHtml(sanitizeUrl(img.thumb_url))}" class="admin-gallery-item" title="${sanitizeEscapeHtml(img.filename)}">
+                <button class="admin-edit-overlay-btn" data-action="openMetadata" data-id="${sanitizeEscapeHtml(img.id)}" title="Edit Metadata">
                     <span class="material-symbols-outlined">edit</span>
                 </button>
-                <button class="admin-delete-overlay" data-action="deleteImage" data-filename="${img.filename}" title="Delete Image">
+                <button class="admin-delete-overlay" data-action="deleteImage" data-filename="${sanitizeEscapeHtml(img.filename)}" title="Delete Image">
                     <span class="material-symbols-outlined">delete</span>
                 </button>
-                ${img.tags && img.tags.length > 0 ? `<div class="admin-img-tags">${[...img.tags].sort().join(', ')}</div>` : ''}
+                ${img.tags && img.tags.length > 0 ? `<div class="admin-img-tags">${sanitizeEscapeHtml([...img.tags].sort().join(', '))}</div>` : ''}
             </div>
         `).join('');
         
@@ -438,7 +439,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!filterContainer) return;
         filterContainer.innerHTML = `
             <div class="filter-tag ${currentAdminTagFilter.length === 0 ? 'active' : ''}" data-action="setTagFilter" data-tag="">All Tags</div>
-            ${allAvailableTags.map(t => `<div class="filter-tag ${currentAdminTagFilter.includes(t) ? 'active' : ''}" data-action="setTagFilter" data-tag="${t}">${t}</div>`).join('')}
+            ${allAvailableTags.map(t => `<div class="filter-tag ${currentAdminTagFilter.includes(t) ? 'active' : ''}" data-action="setTagFilter" data-tag="${sanitizeEscapeHtml(t)}">${sanitizeEscapeHtml(t)}</div>`).join('')}
         `;
     }
     
@@ -702,29 +703,29 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 // Role select
                 const roleOptions = `<option value="">(No Role)</option>` + rolesData.map(r =>
-                    `<option value="${r.id}" ${user.role_id == r.id ? 'selected' : ''}>${r.name}</option>`
+                    `<option value="${sanitizeEscapeHtml(r.id)}" ${user.role_id == r.id ? 'selected' : ''}>${sanitizeEscapeHtml(r.name)}</option>`
                 ).join('');
 
                 tr.innerHTML = `
-                    <td class="p-sm">${user.id}</td>
-                    <td class="p-sm"><strong>${user.username}</strong></td>
-                    <td class="p-sm">${user.display_name || ''}</td>
+                    <td class="p-sm">${sanitizeEscapeHtml(user.id)}</td>
+                    <td class="p-sm"><strong>${sanitizeEscapeHtml(user.username)}</strong></td>
+                    <td class="p-sm">${sanitizeEscapeHtml(user.display_name || '')}</td>
                     <td class="p-sm">
-                        <select class="form-control admin-select-status w-auto" data-id="${user.id}">
+                        <select class="form-control admin-select-status w-auto" data-id="${sanitizeEscapeHtml(user.id)}">
                             ${statusOptions}
                         </select>
                     </td>
                     <td class="p-sm">
-                        <select class="form-control admin-select-role w-auto" data-id="${user.id}">
+                        <select class="form-control admin-select-role w-auto" data-id="${sanitizeEscapeHtml(user.id)}">
                             ${roleOptions}
                         </select>
                     </td>
                     <td class="p-sm">
                         <div class="flex-row gap-xs">
-                            <button class="btn btn-secondary btn-change-user-pwd" data-id="${user.id}" data-username="${user.username}" title="Change Password">
+                            <button class="btn btn-secondary btn-change-user-pwd" data-id="${sanitizeEscapeHtml(user.id)}" data-username="${sanitizeEscapeHtml(user.username)}" title="Change Password">
                                 <span class="material-symbols-outlined">key</span>
                             </button>
-                            <button class="btn btn-primary btn-delete-user" data-id="${user.id}" title="Delete User">
+                            <button class="btn btn-primary btn-delete-user" data-id="${sanitizeEscapeHtml(user.id)}" title="Delete User">
                                 <span class="material-symbols-outlined">delete</span>
                             </button>
                         </div>
@@ -906,7 +907,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (btnAddUser) {
         btnAddUser.addEventListener('click', () => {
             addUserRoleSelect.innerHTML = `<option value="">(No Role)</option>` + rolesData.map(r => 
-                `<option value="${r.id}">${r.name}</option>`
+                `<option value="${sanitizeEscapeHtml(r.id)}">${sanitizeEscapeHtml(r.name)}</option>`
             ).join('');
             document.getElementById('add-user-username').value = '';
             document.getElementById('add-user-display').value = '';

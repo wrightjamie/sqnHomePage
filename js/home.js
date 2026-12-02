@@ -2,6 +2,7 @@ import { apiFetch } from "./api.js";
 import { Auth } from "./auth.js";
 import { Toast } from "./components/Toast.js";
 import { Pagination } from "./components/Pagination.js";
+import { escapeHtml, sanitizeUrl } from "./utils/sanitize.js";
 
 
 let isEditMode = false;
@@ -48,7 +49,10 @@ let bgTimer = null;
 
 function applyBackground() {
   if (CONFIG.backgrounds && CONFIG.backgrounds.length > 0) {
-    document.body.style.backgroundImage = `url('${CONFIG.backgrounds[bgIndex]}')`;
+    const safeBg = sanitizeUrl(CONFIG.backgrounds[bgIndex]);
+    if (safeBg) {
+      document.body.style.backgroundImage = `url('${encodeURI(safeBg).replace(/'/g, '%27')}')`;
+    }
     bgIndex = (bgIndex + 1) % CONFIG.backgrounds.length;
   }
 }
@@ -362,11 +366,12 @@ function renderGrid(node, parentArray, index) {
 
           a.appendChild(controls);
         } else {
-          if (link.url === '#') {
+          const safeLinkUrl = sanitizeUrl(link.url);
+          if (!safeLinkUrl || safeLinkUrl === '#') {
             a.href = '#';
             a.addEventListener('click', (e) => e.preventDefault());
           } else {
-            a.href = link.url;
+            a.href = safeLinkUrl;
             a.target = '_blank';
             a.rel = 'noopener noreferrer';
           }
@@ -434,8 +439,9 @@ function renderTitleContent(panel, node) {
   panel.classList.remove('glass-panel'); 
   
   let logoHTML = '';
-  if (CONFIG.logoUrl) {
-    logoHTML = `<img src="${CONFIG.logoUrl}" class="raf-roundel home-logo" alt="Logo">`;
+  const safeLogoUrl = sanitizeUrl(CONFIG.logoUrl);
+  if (safeLogoUrl) {
+    logoHTML = `<img src="${escapeHtml(safeLogoUrl)}" class="raf-roundel home-logo" alt="Logo">`;
   }
   
   const h1 = document.createElement('h1');
@@ -568,11 +574,11 @@ function renderWeatherContent(panel, node) {
 
       currentEl.innerHTML = `
         <div class="weather-temp">
-          <i class="ph ph-${info.icon}"></i> ${Math.round(cw.temperature)}°C
+          <i class="ph ph-${escapeHtml(info.icon)}"></i> ${Math.round(cw.temperature)}°C
         </div>
-        <div class="weather-desc">${info.desc}</div>
+        <div class="weather-desc">${escapeHtml(info.desc)}</div>
         <div class="weather-location">
-          ${node.locationName.toUpperCase()}
+          ${escapeHtml((node.locationName || '').toUpperCase())}
           ${isEditMode ? `
             <button class="inline-edit-btn weather-edit-btn flex-inline" title="Edit Location"><i class="ph ph-pencil-simple"></i></button>
             <button class="inline-edit-btn weather-minus-btn flex-inline" title="Fewer Days"><i class="ph ph-minus"></i></button>
@@ -660,7 +666,7 @@ function renderNotesContent(panel, node) {
   title.style.display = 'flex';
   title.style.alignItems = 'center';
   title.style.gap = '0.5rem';
-  title.innerHTML = `<i class="ph ph-notepad"></i> ${node.title || 'Notes'}`;
+  title.innerHTML = `<i class="ph ph-notepad"></i> ${escapeHtml(node.title || 'Notes')}`;
   
   if (isEditMode) {
     const editTitleBtn = document.createElement('button');
@@ -726,7 +732,7 @@ function renderRssContent(panel, node) {
   title.style.display = 'flex';
   title.style.alignItems = 'center';
   title.style.gap = '0.5rem';
-  title.innerHTML = `<i class="ph ph-rss"></i> ${node.title || 'News Feed'}`;
+  title.innerHTML = `<i class="ph ph-rss"></i> ${escapeHtml(node.title || 'News Feed')}`;
   
   if (isEditMode) {
     const editTitleBtn = document.createElement('button');
@@ -785,9 +791,10 @@ function renderRssContent(panel, node) {
       }
       
       items.forEach(item => {
+        const safeHref = isEditMode ? '#' : (sanitizeUrl(item.link, { allowRelative: false }) || '#');
         const a = document.createElement('a');
-        a.href = isEditMode ? '#' : item.link;
-        if(!isEditMode) {
+        a.href = safeHref;
+        if(!isEditMode && safeHref !== '#') {
             a.target = '_blank';
             a.rel = 'noopener noreferrer';
         }
@@ -805,8 +812,8 @@ function renderRssContent(panel, node) {
         const dateStr = dt.toLocaleDateString('en-GB', {day:'numeric', month:'short'});
         
         a.innerHTML = `
-          <div class="rss-item-title">${item.title}</div>
-          <div class="rss-item-date">${dateStr}</div>
+          <div class="rss-item-title">${escapeHtml(item.title)}</div>
+          <div class="rss-item-date">${escapeHtml(dateStr)}</div>
         `;
         feedContainer.appendChild(a);
       });
@@ -948,19 +955,19 @@ function buildEditorDOM() {
       <div class="settings-form settings-form-wrapper">
         <div class="form-group flex-shrink-0">
           <label>Page Title</label>
-          <input type="text" id="setting-title" value="${CONFIG.title || ''}" />
+          <input type="text" id="setting-title" value="${escapeHtml(CONFIG.title || '')}" />
         </div>
         <div class="form-group flex-shrink-0">
           <label>Logo URL</label>
-          <input type="text" id="setting-logo" value="${CONFIG.logoUrl || ''}" placeholder="uploads/roundel.svg" />
+          <input type="text" id="setting-logo" value="${escapeHtml(CONFIG.logoUrl || '')}" placeholder="uploads/roundel.svg" />
         </div>
         <div class="form-group flex-shrink-0">
           <label>Max Width</label>
-          <input type="text" id="setting-width" value="${CONFIG.maxWidth || '1400px'}" />
+          <input type="text" id="setting-width" value="${escapeHtml(CONFIG.maxWidth || '1400px')}" />
         </div>
         <div class="form-group flex-shrink-0">
           <label>Background Cycle (mins)</label>
-          <input type="number" id="setting-bg-int" value="${CONFIG.bgInterval || 0}" min="0" />
+          <input type="number" id="setting-bg-int" value="${escapeHtml(CONFIG.bgInterval || 0)}" min="0" />
         </div>
         <div class="form-group flex-grow-1-col">
           <div class="flex-space-between-center mb-xs flex-shrink-0">
@@ -1033,7 +1040,10 @@ function renderBgList() {
     item.style.paddingTop = '56.25%'; // 16:9 aspect ratio
     item.style.borderRadius = '4px';
     item.style.overflow = 'hidden';
-    item.style.backgroundImage = `url('${bgUrl}')`;
+    const safeBg = sanitizeUrl(bgUrl);
+    if (safeBg) {
+      item.style.backgroundImage = `url('${encodeURI(safeBg).replace(/'/g, '%27')}')`;
+    }
     item.style.backgroundSize = 'cover';
     item.style.backgroundPosition = 'center';
     item.style.boxShadow = '0 2px 4px rgba(0,0,0,0.5)';
@@ -1129,8 +1139,8 @@ function bindGalleryModal() {
           const data = await apiFetch(`api/images.php?action=list&page=${page}`);
           const grid = document.getElementById('gallery-grid');
           grid.innerHTML = data.images.map(img => `
-              <div class="gallery-item gallery-item-wrapper" data-url="${img.url}">
-                  <img src="${img.thumbnail_url || img.url}" alt="${img.title || ''}" class="gallery-item-img">
+              <div class="gallery-item gallery-item-wrapper" data-url="${escapeHtml(sanitizeUrl(img.url))}">
+                  <img src="${escapeHtml(sanitizeUrl(img.thumb_url || img.thumbnail_url || img.url))}" alt="${escapeHtml(img.title || '')}" class="gallery-item-img">
               </div>
           `).join('');
 
