@@ -17,6 +17,9 @@ if ($method === 'POST') {
 }
 
 if ($method === 'GET' && $action === 'config') {
+    if (!hasPermission($pdo, 'view_programme') && !hasPermission($pdo, 'view_displayboard')) {
+        jsonError('Forbidden: You do not have permission to perform this action.', 403);
+    }
     $stmt = $pdo->prepare("SELECT value FROM settings WHERE key = 'programme_config'");
     $stmt->execute();
     $result = $stmt->fetchColumn();
@@ -38,6 +41,7 @@ if ($method === 'GET' && $action === 'config') {
 }
 
 if ($method === 'GET' && $action === 'month') {
+    requirePermission($pdo, 'view_programme');
     $year = $_GET['year'] ?? '';
     $month = $_GET['month'] ?? '';
     $key = "programme_{$year}_{$month}";
@@ -54,6 +58,9 @@ if ($method === 'GET' && $action === 'month') {
 }
 
 if ($method === 'GET' && $action === 'night') {
+    if (!hasPermission($pdo, 'view_programme') && !hasPermission($pdo, 'view_displayboard')) {
+        jsonError('Forbidden: You do not have permission to perform this action.', 403);
+    }
     $mode = $_GET['mode'] ?? 'next';
     $targetDate = '';
     
@@ -133,6 +140,7 @@ if ($method === 'GET' && $action === 'night') {
 }
 
 if ($method === 'GET' && $action === 'autocomplete') {
+    requirePermission($pdo, 'view_programme');
     $stmt = $pdo->prepare("SELECT value FROM settings WHERE key = 'programme_autocomplete_cache'");
     $stmt->execute();
     $result = $stmt->fetchColumn();

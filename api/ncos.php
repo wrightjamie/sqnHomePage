@@ -8,6 +8,7 @@ $method = $_SERVER['REQUEST_METHOD'];
 $action = $_GET['action'] ?? '';
 
 if ($method === 'GET') {
+    requirePermission($pdo, 'view_programme');
     $stmt = $pdo->query("SELECT * FROM ncos ORDER BY sort_order ASC, rank, name");
     jsonResponse($stmt->fetchAll(PDO::FETCH_ASSOC));
 }

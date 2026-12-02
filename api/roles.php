@@ -26,6 +26,9 @@ const DEFAULT_ROLE_VIEW_PERMISSIONS = [
 ];
 
 if ($method === 'GET' && $action === 'basic_list') {
+    if (!isset($_SESSION['user_id'])) {
+        jsonError('Unauthorized', 401);
+    }
     // Basic list doesn't require manage_roles permission
     $roles = $pdo->query("SELECT id, name FROM roles WHERE name != 'Guest' ORDER BY id ASC")->fetchAll(PDO::FETCH_ASSOC);
     jsonResponse(['roles' => $roles]);
@@ -121,7 +124,8 @@ if ($method === 'POST' && $action === 'create') {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
         }
-        jsonError('Database error: ' . $e->getMessage(), 500);
+        error_log('Role create error: ' . $e->getMessage());
+        jsonError(IS_DEBUG ? ('Database error: ' . $e->getMessage()) : 'Database error', 500);
     }
 }
 
@@ -160,7 +164,8 @@ if ($method === 'POST' && $action === 'rename') {
             'name' => $newName
         ]);
     } catch (PDOException $e) {
-        jsonError('Database error: ' . $e->getMessage(), 500);
+        error_log('Role rename error: ' . $e->getMessage());
+        jsonError(IS_DEBUG ? ('Database error: ' . $e->getMessage()) : 'Database error', 500);
     }
 }
 
@@ -205,24 +210,28 @@ if ($method === 'POST' && $action === 'delete') {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
         }
-        jsonError('Database error: ' . $e->getMessage(), 500);
+        error_log('Role create error: ' . $e->getMessage());
+        jsonError(IS_DEBUG ? ('Database error: ' . $e->getMessage()) : 'Database error', 500);
     }
 }
 
 if ($method === 'POST' && $action === 'update') {
     $data = json_decode(file_get_contents('php://input'), true) ?? [];
-    $roleId = $data['role_id'] ?? null;
-    $permIds = $data['permission_ids'] ?? [];
+    $roleId = isset($data['role_id']) ? (int)$data['role_id'] : 0;
+    $rawPermIds = $data['permission_ids'] ?? [];
+    $permIds = is_array($rawPermIds)
+        ? array_values(array_unique(array_filter(array_map('intval', $rawPermIds), static fn($id) => $id > 0)))
+        : [];
     
-    if ($roleId) {
+    if ($roleId > 0) {
         // Safety check: Do not allow removing manage_roles from Admin role to prevent lockout
         $stmt = $pdo->prepare("SELECT name FROM roles WHERE id = ?");
         $stmt->execute([$roleId]);
         if ($stmt->fetchColumn() === 'Admin') {
             $stmt = $pdo->prepare("SELECT id FROM permissions WHERE name = 'manage_roles'");
             $stmt->execute();
-            $manageRolesId = $stmt->fetchColumn();
-            if ($manageRolesId && !in_array($manageRolesId, $permIds)) {
+            $manageRolesId = (int)$stmt->fetchColumn();
+            if ($manageRolesId && !in_array($manageRolesId, $permIds, true)) {
                 $permIds[] = $manageRolesId; // Force it back in
             }
         }
@@ -237,7 +246,7 @@ if ($method === 'POST' && $action === 'update') {
             // Insert new mappings
             if (!empty($permIds)) {
                 $stmt = $pdo->prepare("INSERT INTO role_permissions (role_id, permission_id) VALUES (?, ?)");
-                foreach($permIds as $pid) {
+                foreach ($permIds as $pid) {
                     $stmt->execute([$roleId, $pid]);
                 }
             }
@@ -245,8 +254,11 @@ if ($method === 'POST' && $action === 'update') {
             $pdo->commit();
             jsonResponse(['success' => true]);
         } catch (PDOException $e) {
-            $pdo->rollBack();
-            jsonError('Database error: ' . $e->getMessage());
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            error_log('Role update error: ' . $e->getMessage());
+            jsonError(IS_DEBUG ? ('Database error: ' . $e->getMessage()) : 'Database error', 500);
         }
     }
     jsonError('Invalid request data');

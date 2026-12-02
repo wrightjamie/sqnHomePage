@@ -16,6 +16,7 @@ if ($method === 'POST') {
 }
 
 if ($method === 'GET' && $action === 'config') {
+    requirePermission($pdo, 'view_home');
     $stmt = $pdo->prepare("SELECT value FROM settings WHERE key = 'home_config'");
     $stmt->execute();
     $result = $stmt->fetchColumn();
@@ -28,10 +29,8 @@ if ($method === 'GET' && $action === 'config') {
     exit;
 }
 
-// POST actions require authentication
-if (!$isLoggedIn) {
-    jsonError('Unauthorized', 401);
-}
+// POST actions require edit_home permission
+requirePermission($pdo, 'edit_home');
 
 if ($method === 'POST' && $action === 'config') {
     $jsonConfig = json_encode($data);

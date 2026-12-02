@@ -34,8 +34,47 @@ function injectFocusCoordinates($pdo, &$slides) {
     }
 }
 
+/**
+ * Builds the JSON content payload for a slide from request data.
+ *
+ * @param PDO    $pdo  Database connection.
+ * @param string $type Slide type ('text', 'image', 'programme', 'qr').
+ * @param array  $data Request payload.
+ * @return string JSON-encoded slide content.
+ */
+function buildSlideContent(PDO $pdo, string $type, array $data): string {
+    $contentObj = ['title' => (string)($data['title'] ?? '')];
+    if ($type === 'text') {
+        $contentObj['body'] = sanitizeRichHtml((string)($data['body'] ?? ''));
+    } elseif ($type === 'image') {
+        $uploadedUrl = handleImageUpload($pdo);
+        if ($uploadedUrl) {
+            $contentObj['imageUrl'] = $uploadedUrl;
+        } elseif (!empty($data['existing_image_url'])) {
+            $contentObj['imageUrl'] = $data['existing_image_url'];
+        } elseif (!empty($data['imageUrl'])) {
+            $contentObj['imageUrl'] = $data['imageUrl'];
+        }
+        if (isset($data['focusX'])) {
+            $contentObj['focusX'] = $data['focusX'];
+            $contentObj['focusY'] = $data['focusY'];
+        }
+        if (isset($data['description'])) {
+            $contentObj['description'] = $data['description'];
+        }
+    } elseif ($type === 'programme') {
+        $contentObj['mode'] = $data['mode'] ?? 'next';
+        $contentObj['specificDate'] = $data['specificDate'] ?? '';
+    } elseif ($type === 'qr') {
+        $contentObj['qrData'] = $data['qr_data'] ?? $data['qrData'] ?? '';
+        $contentObj['description'] = $data['description'] ?? '';
+    }
+    return (string)json_encode($contentObj);
+}
+
 // Check if it's a public request (fetching active slide set)
 if ($method === 'GET' && $action === 'active_set') {
+    requirePermission($pdo, 'view_displayboard');
     $stmt = $pdo->query("SELECT * FROM slide_sets WHERE is_active = 1 ORDER BY display_order ASC");
     $activeSets = $stmt->fetchAll();
     
@@ -54,7 +93,7 @@ if ($method === 'GET' && $action === 'active_set') {
         
         jsonResponse(['sets' => $allSets]);
     } else {
-        jsonError('No active slide sets', 404);
+        jsonResponse(['sets' => []]);
     }
     exit;
 }
@@ -74,8 +113,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $data = $_GET;
 }
 
-require_once 'utils.php';
-
 if ($method === 'GET') {
     if ($action === 'list_sets') {
         $stmt = $pdo->query("SELECT * FROM slide_sets ORDER BY display_order ASC, id ASC");
@@ -90,42 +127,19 @@ if ($method === 'GET') {
     }
 } elseif ($method === 'POST') {
     if ($action === 'create_set') {
-        $name = $data['name'] ?? 'New Set';
-        $icon = $data['icon'] ?? 'folder';
+        $name = trim((string)($data['name'] ?? 'New Set'));
+        $icon = trim((string)($data['icon'] ?? 'folder'));
+        if ($name === '') $name = 'New Set';
         $stmt = $pdo->prepare("INSERT INTO slide_sets (name, icon) VALUES (?, ?)");
         $stmt->execute([$name, $icon]);
         jsonResponse(['id' => $pdo->lastInsertId()]);
     } elseif ($action === 'create_slide') {
-        $setId = $data['slide_set_id'];
-        $type = $data['type'];
-        
-        $contentObj = ['title' => $data['title'] ?? ''];
-        if ($type === 'text') {
-            $contentObj['body'] = $data['body'] ?? '';
-        } elseif ($type === 'image') {
-            $uploadedUrl = handleImageUpload($pdo);
-            if ($uploadedUrl) {
-                $contentObj['imageUrl'] = $uploadedUrl;
-            } elseif (!empty($data['existing_image_url'])) {
-                $contentObj['imageUrl'] = $data['existing_image_url'];
-            } elseif (!empty($data['imageUrl'])) {
-                $contentObj['imageUrl'] = $data['imageUrl'];
-            }
-            if (isset($data['focusX'])) {
-                $contentObj['focusX'] = $data['focusX'];
-                $contentObj['focusY'] = $data['focusY'];
-            }
-            if (isset($data['description'])) {
-                $contentObj['description'] = $data['description'];
-            }
-        } elseif ($type === 'programme') {
-            $contentObj['mode'] = $data['mode'] ?? 'next';
-            $contentObj['specificDate'] = $data['specificDate'] ?? '';
-        } elseif ($type === 'qr') {
-            $contentObj['qrData'] = $data['qr_data'] ?? $data['qrData'] ?? '';
-            $contentObj['description'] = $data['description'] ?? '';
+        $setId = $data['slide_set_id'] ?? null;
+        $type = $data['type'] ?? '';
+        if (!$setId || !in_array($type, ['text', 'image', 'programme', 'qr'], true)) {
+            jsonError('Valid slide_set_id and type required', 400);
         }
-        $content = json_encode($contentObj);
+        $content = buildSlideContent($pdo, $type, $data);
 
         $stmt = $pdo->prepare("SELECT MAX(display_order) FROM slides WHERE slide_set_id = ?");
         $stmt->execute([$setId]);
@@ -135,42 +149,21 @@ if ($method === 'GET') {
         $stmt->execute([$setId, $type, $content, $order]);
         jsonResponse(['id' => $pdo->lastInsertId()]);
     } elseif ($action === 'update_slide') {
-        $slideId = $data['slide_id'];
-        $type = $data['type'];
-        
-        $contentObj = ['title' => $data['title'] ?? ''];
-        if ($type === 'text') {
-            $contentObj['body'] = $data['body'] ?? '';
-        } elseif ($type === 'image') {
-            $uploadedUrl = handleImageUpload($pdo);
-            if ($uploadedUrl) {
-                $contentObj['imageUrl'] = $uploadedUrl;
-            } elseif (!empty($data['existing_image_url'])) {
-                $contentObj['imageUrl'] = $data['existing_image_url'];
-            } elseif (!empty($data['imageUrl'])) {
-                $contentObj['imageUrl'] = $data['imageUrl'];
-            }
-            if (isset($data['focusX'])) {
-                $contentObj['focusX'] = $data['focusX'];
-                $contentObj['focusY'] = $data['focusY'];
-            }
-            if (isset($data['description'])) {
-                $contentObj['description'] = $data['description'];
-            }
-        } elseif ($type === 'programme') {
-            $contentObj['mode'] = $data['mode'] ?? 'next';
-            $contentObj['specificDate'] = $data['specificDate'] ?? '';
-        } elseif ($type === 'qr') {
-            $contentObj['qrData'] = $data['qr_data'] ?? $data['qrData'] ?? '';
-            $contentObj['description'] = $data['description'] ?? '';
+        $slideId = $data['slide_id'] ?? null;
+        $type = $data['type'] ?? '';
+        if (!$slideId || !in_array($type, ['text', 'image', 'programme', 'qr'], true)) {
+            jsonError('Valid slide_id and type required', 400);
         }
-        $content = json_encode($contentObj);
+        $content = buildSlideContent($pdo, $type, $data);
 
         $stmt = $pdo->prepare("UPDATE slides SET type = ?, content = ? WHERE id = ?");
         $stmt->execute([$type, $content, $slideId]);
         jsonResponse(['message' => 'Success']);
     } elseif ($action === 'set_active') {
-        $setId = $data['set_id'];
+        $setId = $data['set_id'] ?? null;
+        if (!$setId) {
+            jsonError('set_id required', 400);
+        }
         
         // Toggle the active status instead of making it the only active set
         $stmt = $pdo->prepare("SELECT is_active FROM slide_sets WHERE id = ?");
@@ -195,7 +188,7 @@ if ($method === 'GET') {
             jsonResponse(['message' => 'Success']);
         } catch (PDOException $e) {
             $pdo->rollBack();
-            jsonError($e->getMessage());
+            jsonError(IS_DEBUG ? $e->getMessage() : 'Database error', 500);
         }
     } elseif ($action === 'reorder_sets') {
         $orderedIds = $data['ordered_ids'] ?? [];
@@ -211,7 +204,7 @@ if ($method === 'GET') {
             jsonResponse(['message' => 'Success']);
         } catch (PDOException $e) {
             $pdo->rollBack();
-            jsonError($e->getMessage());
+            jsonError(IS_DEBUG ? $e->getMessage() : 'Database error', 500);
         }
     }
 } elseif ($method === 'DELETE') {

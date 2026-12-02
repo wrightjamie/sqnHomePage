@@ -59,7 +59,13 @@ if ($action === 'list') {
     
     // Fetch images
     $stmt = $pdo->prepare("SELECT * FROM images $whereClause ORDER BY created_at DESC LIMIT ? OFFSET ?");
-    $stmt->execute(array_merge($params, [$limit, $offset]));
+    $idx = 1;
+    foreach ($params as $p) {
+        $stmt->bindValue($idx++, $p);
+    }
+    $stmt->bindValue($idx++, $limit, PDO::PARAM_INT);
+    $stmt->bindValue($idx, $offset, PDO::PARAM_INT);
+    $stmt->execute();
     $rows = $stmt->fetchAll();
     
     $images = [];
@@ -90,8 +96,12 @@ if ($action === 'list') {
         'page' => $page
     ]);
 } elseif ($action === 'delete') {
-    $filename = $_GET['filename'] ?? '';
-    if (empty($filename) || strpos($filename, '..') !== false || strpos($filename, '/') !== false) {
+    $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+    if ($method !== 'POST' && $method !== 'DELETE') {
+        jsonError('Method not allowed', 405);
+    }
+    $filename = (string)($data['filename'] ?? $_GET['filename'] ?? '');
+    if ($filename === '' || basename($filename) !== $filename || strpos($filename, '..') !== false || strpos($filename, '/') !== false || strpos($filename, '\\') !== false) {
         jsonError('Invalid filename');
     }
     $uploadDir = '../uploads/';
@@ -169,11 +179,11 @@ if ($action === 'list') {
     $description = $data['description'] ?? '';
     $tags = $data['tags'] ?? '[]'; // Expecting JSON array of tags as string
     
-    $uploadedUrl = handleImageUpload($pdo, 'image_file', $title, $description, $tags);
-    if ($uploadedUrl) {
-        jsonResponse(['url' => $uploadedUrl]);
+    $record = handleImageUploadWithRecord($pdo, 'image_file', $title, $description, $tags);
+    if ($record) {
+        jsonResponse(['url' => $record['url'], 'image' => $record]);
     } else {
-        jsonError('Upload failed');
+        jsonError('Upload failed: invalid or unsupported image file.', 400);
     }
 } elseif ($action === 'regenerate_all') {
     $uploadDir = '../uploads/';
@@ -183,8 +193,8 @@ if ($action === 'list') {
     
     $files = scandir($uploadDir);
     $generatedCount = 0;
-    $debug = [];
-    $debug['gd_loaded'] = extension_loaded('gd');
+    $gdLoaded = extension_loaded('gd');
+    $debug = ['gd_loaded' => $gdLoaded];
     
     foreach ($files as $file) {
         if ($file === '.' || $file === '..') continue;
@@ -206,20 +216,11 @@ if ($action === 'list') {
         }
     }
     
-    jsonResponse(['count' => $generatedCount, 'debug' => $debug]);
-}
-
-if ($action === 'set_focus') {
-    $id = $data['id'] ?? null;
-    $focusX = $data['focus_x'] ?? 50;
-    $focusY = $data['focus_y'] ?? 50;
-    
-    if (!$id) jsonError('Missing id');
-    
-    $stmt = $pdo->prepare("UPDATE images SET focus_x = ?, focus_y = ? WHERE id = ?");
-    $stmt->execute([$focusX, $focusY, $id]);
-    
-    jsonResponse(['updated' => true]);
+    $payload = ['count' => $generatedCount, 'gd_loaded' => $gdLoaded];
+    if (IS_DEBUG) {
+        $payload['debug'] = $debug;
+    }
+    jsonResponse($payload);
 }
 
 jsonError('Invalid action');

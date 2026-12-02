@@ -36,8 +36,7 @@ if ($method === 'POST' && $action === 'global_config') {
     if ($stmt->execute([$json_value])) {
         jsonResponse(['success' => true]);
     } else {
-        http_response_code(500);
-        jsonResponse(['success' => false, 'error' => 'Database error']);
+        jsonError('Database error', 500);
     }
 }
 
@@ -74,11 +73,9 @@ if ($method === 'POST' && $action === 'menu_order') {
         $_SESSION['menu_order'] = $menu_order; // Update current user's session cache
         jsonResponse(['success' => true]);
     } else {
-        http_response_code(500);
-        jsonResponse(['success' => false, 'error' => 'Database error']);
+        jsonError('Database error', 500);
     }
 }
 
-http_response_code(400);
-jsonResponse(['success' => false, 'error' => 'Invalid action']);
+jsonError('Invalid action', 400);
 ?>

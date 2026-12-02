@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__ . '/../api/utils.php';
-$currentPage = isset($_GET['page']) ? $_GET['page'] : 'displayboard';
+$currentPage = $page ?? ($_GET['page'] ?? 'displayboard');
 
 if (!isset($_SESSION['menu_order'])) {
     $stmt = $pdo->prepare("SELECT value FROM settings WHERE key = 'menu_order'");
@@ -86,7 +86,7 @@ $menuOrder = $_SESSION['menu_order'];
                     <button id="btn-edit-mode" class="user-dropdown-btn" title="Edit Slides"><span class="material-symbols-outlined">edit</span> Edit</button>
                 <?php elseif ($currentPage === 'documents'): ?>
                     <!-- Edit Mode for documents is moving to inline buttons per feedback, so no toggle here -->
-                <?php elseif (hasPermission($pdo, 'edit_slides')): ?>
+                <?php elseif ($currentPage === 'home' && hasPermission($pdo, 'edit_home')): ?>
                     <button id="btn-edit-mode" class="user-dropdown-btn" title="Edit Mode"><span class="material-symbols-outlined">edit</span> Edit</button>
                 <?php endif; ?>
 
