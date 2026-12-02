@@ -56,8 +56,12 @@ if (!file_exists($session_dir)) {
     mkdir($session_dir, 0755, true);
 }
 session_save_path($session_dir);
+$isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+    || (($_SERVER['SERVER_PORT'] ?? null) == 443);
 session_set_cookie_params([
     'path' => '/',
+    'httponly' => true,
+    'secure' => $isHttps,
     'samesite' => 'Lax'
 ]);
 if (session_status() === PHP_SESSION_NONE) {
@@ -85,9 +89,11 @@ if (!isset($_SESSION['db_version_checked']) || $_SESSION['db_version_checked'] <
         
         $_SESSION['db_version_checked'] = $target_db_version;
     } else {
-        $isInstallPage = basename($_SERVER['SCRIPT_NAME']) === 'install.php';
-        if (!$isInstallPage) {
-            $isApiRequest = strpos($_SERVER['REQUEST_URI'], '/api/') !== false;
+        $scriptName = $_SERVER['SCRIPT_NAME'] ?? '';
+        $requestUri = $_SERVER['REQUEST_URI'] ?? '';
+        $isInstallPage = basename($scriptName) === 'install.php';
+        if (!$isInstallPage && php_sapi_name() !== 'cli') {
+            $isApiRequest = strpos($requestUri, '/api/') !== false;
             if ($isApiRequest) {
                 http_response_code(503);
                 header('Content-Type: application/json');

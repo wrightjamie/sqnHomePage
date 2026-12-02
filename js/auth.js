@@ -71,7 +71,7 @@ export const Auth = {
     },
 
     async logout() {
-        const result = await apiFetch('api/auth.php?action=logout');
+        const result = await apiFetch('api/auth.php?action=logout', 'POST');
         window.location.reload();
         return result;
     }

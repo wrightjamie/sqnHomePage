@@ -394,7 +394,7 @@ function hasPermission($pdo, $permissionName) {
         FROM users u
         JOIN role_permissions rp ON u.role_id = rp.role_id
         JOIN permissions p ON rp.permission_id = p.id
-        WHERE u.id = ? AND p.name = ?
+        WHERE u.id = ? AND u.status = 'active' AND p.name = ?
     ");
     $stmt->execute([$_SESSION['user_id'], $permissionName]);
 
@@ -417,9 +417,9 @@ function requirePagePermission($pdo, $permissionName) {
         } else {
             $currentPage = $_SERVER['REQUEST_URI'] ?? 'index.php?page=displayboard';
             // Strip any leading slashes or directories to keep it relative to root for safety
-            $currentPage = ltrim(str_replace(dirname($_SERVER['PHP_SELF']), '', $currentPage), '/');
-            if (empty($currentPage)) $currentPage = 'index.php?page=displayboard';
-            header("Location: index.php?page=login?redirect=" . urlencode($currentPage));
+            $currentPage = ltrim(str_replace(dirname($_SERVER['PHP_SELF'] ?? ''), '', $currentPage), '/');
+            if (empty($currentPage) || !isSafeRedirectUrl($currentPage)) $currentPage = 'index.php?page=displayboard';
+            header("Location: index.php?page=login&redirect=" . urlencode($currentPage));
             die();
         }
     }

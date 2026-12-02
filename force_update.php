@@ -3,6 +3,9 @@
 // A utility script for development to force a check and update of the database schema.
 
 require_once 'api/config.php';
+require_once 'api/utils.php';
+
+requirePagePermission($pdo, 'manage_settings');
 
 // 1. Clear the session cache so future requests will re-check naturally.
 if (isset($_SESSION['db_version_checked'])) {

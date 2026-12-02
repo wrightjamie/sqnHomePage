@@ -3,7 +3,8 @@
 require_once 'api/config.php';
 require_once 'api/utils.php';
 
-$redirect = $_GET['redirect'] ?? 'index.php?page=displayboard';
+$rawRedirect = (string)($_GET['redirect'] ?? 'index.php?page=displayboard');
+$redirect = isSafeRedirectUrl($rawRedirect) ? ltrim($rawRedirect, '/') : 'index.php?page=displayboard';
 
 // If they are already logged in, just send them to the redirect destination
 if ($isLoggedIn) {
@@ -87,11 +88,13 @@ import { apiFetch } from "./js/api.js";
         let redirectUrl = 'index.php?page=displayboard'; // Default safe fallback
 
         try {
-            // Check if it's a valid relative path by ensuring it can't be parsed as a full URL
-            if (!rawRedirect.startsWith('http') && !rawRedirect.startsWith('//') && !rawRedirect.startsWith('javascript:')) {
-                // Remove leading slashes just to be absolutely sure it doesn't jump to root inappropriately if nested
-                redirectUrl = rawRedirect.replace(/^\/+/, '');
-                if (!redirectUrl) redirectUrl = 'index.php?page=displayboard';
+            const candidate = String(rawRedirect || '').trim();
+            const lower = candidate.toLowerCase();
+            if (candidate && !lower.startsWith('http') && !candidate.startsWith('//') && !lower.startsWith('javascript:') && !lower.startsWith('data:')) {
+                const normalized = candidate.replace(/^\/+/, '');
+                if (/^index\.php(\?.*)?$/.test(normalized)) {
+                    redirectUrl = normalized;
+                }
             }
         } catch(e) {
             console.error('Invalid redirect URL', e);

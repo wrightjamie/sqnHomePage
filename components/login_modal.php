@@ -10,7 +10,7 @@
             </div>
         </form>
         <div class="mt-sm text-center">
-            <a href="register.php" style="color: var(--raf-nav-2); text-decoration: none;">Create an account</a>
+            <a href="index.php?page=register" style="color: var(--raf-nav-2); text-decoration: none;">Create an account</a>
         </div>
         <p id="login-error" class="text-error mt-sm"></p>
     </div>

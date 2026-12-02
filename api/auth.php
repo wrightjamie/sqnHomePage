@@ -22,6 +22,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } elseif ($user['status'] !== 'active') {
                 jsonError('Account is disabled.', 403);
             }
+            if (session_status() === PHP_SESSION_ACTIVE) {
+                session_regenerate_id(true);
+            }
             $_SESSION['user_id'] = $user['id'];
             $_SESSION['username'] = $user['username'];
             $_SESSION['display_name'] = $user['display_name'];
@@ -77,8 +80,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!isset($_SESSION['user_id'])) {
             jsonError('Unauthorized', 401);
         }
-        $old_password = $data['old_password'] ?? '';
-        $new_password = $data['new_password'] ?? '';
+        $old_password = (string)($data['old_password'] ?? '');
+        $new_password = (string)($data['new_password'] ?? '');
+
+        if ($old_password === '' || $new_password === '') {
+            jsonError('Current and new passwords are required', 400);
+        }
         
         $stmt = $pdo->prepare("SELECT * FROM users WHERE id = ?");
         $stmt->execute([$_SESSION['user_id']]);
@@ -90,13 +97,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $updateStmt->execute([$new_hash, $_SESSION['user_id']]);
             jsonResponse(['success' => true]);
         } else {
-            jsonResponse(['success' => false, 'error' => 'Incorrect current password']);
+            jsonError('Incorrect current password', 400);
         }
     }
 }
 
 if ($action === 'logout') {
-    session_destroy();
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+        jsonError('Method not allowed', 405);
+    }
+    $_SESSION = [];
+    if (ini_get('session.use_cookies')) {
+        $params = session_get_cookie_params();
+        setcookie(session_name(), '', time() - 42000, $params['path'], $params['domain'] ?? '', $params['secure'] ?? false, $params['httponly'] ?? true);
+    }
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_destroy();
+    }
     jsonResponse(['message' => 'Logged out']);
 }
 
@@ -108,13 +125,14 @@ if ($action === 'status') {
 
     if ($loggedIn) {
         $stmt = $pdo->prepare("
-            SELECT u.display_name, r.name as role_name
+            SELECT u.display_name, u.status, r.name as role_name
             FROM users u
             LEFT JOIN roles r ON u.role_id = r.id
             WHERE u.id = ?
         ");
         $stmt->execute([$_SESSION['user_id']]);
-        if ($user = $stmt->fetch()) {
+        $user = $stmt->fetch();
+        if ($user && $user['status'] === 'active') {
             $role = $user['role_name'];
             $displayName = $user['display_name'];
 
@@ -128,8 +146,11 @@ if ($action === 'status') {
             $permStmt->execute([$_SESSION['user_id']]);
             $permissions = $permStmt->fetchAll(PDO::FETCH_COLUMN);
         } else {
-            // User not found in db anymore
-            session_destroy();
+            // User not found or no longer active
+            $_SESSION = [];
+            if (session_status() === PHP_SESSION_ACTIVE) {
+                session_destroy();
+            }
             $loggedIn = false;
         }
     }
