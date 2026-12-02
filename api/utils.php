@@ -76,33 +76,297 @@ function generateThumbnail($source, $dest, $maxWidth = 300, $maxHeight = 300) {
 }
 
 /**
+ * Validates an uploaded image file by size, finfo MIME type, and getimagesize header check.
+ *
+ * @param string $tmpPath  Path to the uploaded temporary file.
+ * @param int    $fileSize File size in bytes.
+ * @param int    $maxBytes Maximum allowed file size in bytes (default 10 MB).
+ * @return string|null Canonical file extension ('jpg', 'png', 'gif', 'webp') or null if invalid.
+ */
+function validateImageFile(string $tmpPath, int $fileSize, int $maxBytes = 10485760): ?string {
+    if ($fileSize <= 0 || $fileSize > $maxBytes || !is_file($tmpPath)) {
+        return null;
+    }
+
+    $allowedMimes = [
+        'image/jpeg' => 'jpg',
+        'image/png' => 'png',
+        'image/gif' => 'gif',
+        'image/webp' => 'webp',
+    ];
+
+    $detectedMime = null;
+    if (function_exists('finfo_open')) {
+        $finfo = finfo_open(FILEINFO_MIME_TYPE);
+        if ($finfo !== false) {
+            $detectedMime = finfo_file($finfo, $tmpPath) ?: null;
+            finfo_close($finfo);
+        }
+    }
+
+    $info = @getimagesize($tmpPath);
+    if (!$info || empty($info['mime'])) {
+        return null;
+    }
+
+    $headerMime = $info['mime'];
+    if ($detectedMime !== null && $detectedMime !== $headerMime) {
+        return null;
+    }
+
+    return $allowedMimes[$headerMime] ?? null;
+}
+
+/**
+ * Handles image upload, validates MIME/content, saves to disk with a safe generated filename,
+ * generates a thumbnail, inserts into DB, and returns the created image record.
+ *
+ * @param PDO          $pdo         The database connection.
+ * @param string       $fileField   The name of the file input field (default 'image_file').
+ * @param string       $title       The title of the image.
+ * @param string       $description The description of the image.
+ * @param string|array $tags        JSON encoded array of tags or array of tag strings.
+ * @return array|null Image record array on success, or null on failure/validation error.
+ */
+function handleImageUploadWithRecord($pdo, $fileField = 'image_file', $title = '', $description = '', $tags = '[]'): ?array {
+    if (!isset($_FILES[$fileField]) || $_FILES[$fileField]['error'] !== UPLOAD_ERR_OK) {
+        return null;
+    }
+
+    $tmpName = $_FILES[$fileField]['tmp_name'] ?? '';
+    $fileSize = (int)($_FILES[$fileField]['size'] ?? 0);
+
+    if (!is_uploaded_file($tmpName)) {
+        return null;
+    }
+
+    $ext = validateImageFile($tmpName, $fileSize);
+    if ($ext === null) {
+        return null;
+    }
+
+    $uploadDir = __DIR__ . '/../uploads/';
+    if (!is_dir($uploadDir)) {
+        mkdir($uploadDir, 0755, true);
+    }
+
+    $filename = time() . '_' . bin2hex(random_bytes(8)) . '.' . $ext;
+    $targetPath = $uploadDir . $filename;
+    if (!move_uploaded_file($tmpName, $targetPath)) {
+        return null;
+    }
+
+    $thumbDest = $uploadDir . 'thumb_' . $filename;
+    $thumbOk = generateThumbnail($targetPath, $thumbDest);
+
+    if (is_array($tags)) {
+        $tagsArr = array_values(array_filter(array_map('strval', $tags), static fn($t) => trim($t) !== ''));
+        $tagsJson = json_encode($tagsArr);
+    } else {
+        $decodedTags = json_decode((string)$tags, true);
+        $tagsArr = is_array($decodedTags) ? $decodedTags : [];
+        $tagsJson = json_encode($tagsArr);
+    }
+
+    $stmt = $pdo->prepare("INSERT INTO images (filename, title, description, tags) VALUES (?, ?, ?, ?)");
+    $stmt->execute([$filename, (string)$title, (string)$description, $tagsJson]);
+
+    return [
+        'id' => (int)$pdo->lastInsertId(),
+        'filename' => $filename,
+        'url' => 'uploads/' . $filename,
+        'thumb_url' => ($thumbOk && file_exists($thumbDest)) ? 'uploads/thumb_' . $filename : 'uploads/' . $filename,
+        'title' => (string)$title,
+        'description' => (string)$description,
+        'tags' => $tagsArr,
+        'focus_x' => 50,
+        'focus_y' => 50,
+    ];
+}
+
+/**
  * Handles image upload, saves to disk, generates thumbnail, and inserts into DB.
  *
- * @param PDO    $pdo         The database connection.
- * @param string $fileField   The name of the file input field (default 'image_file').
- * @param string $title       The title of the image.
- * @param string $description The description of the image.
- * @param string $tags        JSON encoded array of tags.
+ * @param PDO          $pdo         The database connection.
+ * @param string       $fileField   The name of the file input field (default 'image_file').
+ * @param string       $title       The title of the image.
+ * @param string       $description The description of the image.
+ * @param string|array $tags        JSON encoded array of tags.
  * @return string|null The URL of the uploaded image on success, or null on failure.
  */
 function handleImageUpload($pdo, $fileField = 'image_file', $title = '', $description = '', $tags = '[]') {
-    if (isset($_FILES[$fileField]) && $_FILES[$fileField]['error'] === UPLOAD_ERR_OK) {
-        $uploadDir = __DIR__ . '/../uploads/';
-        if (!is_dir($uploadDir)) mkdir($uploadDir, 0755, true);
-        
-        $filename = time() . '_' . basename($_FILES[$fileField]['name']);
-        $targetPath = $uploadDir . $filename;
-        if (move_uploaded_file($_FILES[$fileField]['tmp_name'], $targetPath)) {
-            generateThumbnail($targetPath, $uploadDir . 'thumb_' . $filename);
-            
-            // Insert into database
-            $stmt = $pdo->prepare("INSERT INTO images (filename, title, description, tags) VALUES (?, ?, ?, ?)");
-            $stmt->execute([$filename, $title, $description, $tags]);
-            
-            return 'uploads/' . $filename;
+    $record = handleImageUploadWithRecord($pdo, $fileField, $title, $description, $tags);
+    return $record ? $record['url'] : null;
+}
+
+/**
+ * Checks whether a redirect target is a safe local index.php relative URL.
+ *
+ * @param string $url Candidate redirect URL.
+ * @return bool True if safe relative redirect, false otherwise.
+ */
+function isSafeRedirectUrl(string $url): bool {
+    $trimmed = trim($url);
+    if ($trimmed === '' || preg_match('/[\x00-\x1F\x7F\\\\]/', $trimmed)) {
+        return false;
+    }
+    if (strpos($trimmed, '//') === 0) {
+        return false;
+    }
+    if (preg_match('/^[a-zA-Z][a-zA-Z0-9+.-]*:/', $trimmed)) {
+        return false;
+    }
+    $normalized = ltrim($trimmed, '/');
+    return preg_match('/^index\.php(?:\?[^\r\n]*)?$/', $normalized) === 1;
+}
+
+/**
+ * Sanitizes rich HTML content (e.g., from Quill) against XSS using DOMDocument allowlisting.
+ *
+ * Strips dangerous elements/subtrees (<script>, <style>, <iframe>, <svg>, etc.),
+ * event-handler attributes, inline styles, and unsafe URI schemes.
+ *
+ * @param string $html Raw HTML input.
+ * @return string Sanitized HTML safe for rendering.
+ */
+function sanitizeRichHtml(string $html): string {
+    if (trim($html) === '') {
+        return '';
+    }
+
+    $stripSubtreeTags = ['script', 'style', 'iframe', 'object', 'embed', 'form', 'input', 'button', 'textarea', 'select', 'svg', 'math', 'meta', 'link', 'base'];
+    $allowedTags = [
+        'p', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'strike', 'sub', 'sup',
+        'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'li', 'blockquote',
+        'pre', 'code', 'hr', 'a', 'img', 'span', 'div', 'table', 'thead',
+        'tbody', 'tr', 'th', 'td'
+    ];
+    $classAllowedTags = ['span', 'div', 'p', 'li', 'ol', 'ul', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'pre', 'code', 'blockquote'];
+
+    $prevUseErrors = libxml_use_internal_errors(true);
+    $doc = new DOMDocument('1.0', 'UTF-8');
+    $wrapped = '<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body><div id="__sanitize_root__">' . $html . '</div></body></html>';
+    $doc->loadHTML('<?xml encoding="UTF-8">' . $wrapped, LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
+
+    $root = null;
+    foreach ($doc->getElementsByTagName('div') as $div) {
+        if ($div->getAttribute('id') === '__sanitize_root__') {
+            $root = $div;
+            break;
         }
     }
-    return null;
+
+    if (!$root) {
+        libxml_clear_errors();
+        libxml_use_internal_errors($prevUseErrors);
+        return '';
+    }
+
+    $sanitizeNode = static function (DOMNode $node) use (&$sanitizeNode, $stripSubtreeTags, $allowedTags, $classAllowedTags): void {
+        $children = [];
+        foreach ($node->childNodes as $child) {
+            $children[] = $child;
+        }
+
+        foreach ($children as $child) {
+            if ($child->nodeType !== XML_ELEMENT_NODE) {
+                if ($child->nodeType === XML_COMMENT_NODE) {
+                    $node->removeChild($child);
+                }
+                continue;
+            }
+
+            /** @var DOMElement $child */
+            $tag = strtolower($child->tagName);
+
+            if (in_array($tag, $stripSubtreeTags, true)) {
+                $node->removeChild($child);
+                continue;
+            }
+
+            $sanitizeNode($child);
+
+            if (!in_array($tag, $allowedTags, true)) {
+                while ($child->firstChild) {
+                    $node->insertBefore($child->firstChild, $child);
+                }
+                $node->removeChild($child);
+                continue;
+            }
+
+            $attrNames = [];
+            foreach ($child->attributes as $attr) {
+                $attrNames[] = $attr->nodeName;
+            }
+
+            foreach ($attrNames as $attrName) {
+                $lowerAttr = strtolower($attrName);
+                $val = $child->getAttribute($attrName);
+
+                if ($tag === 'a' && $lowerAttr === 'href') {
+                    $cleanHref = trim($val);
+                    if (preg_match('/[\x00-\x1F\x7F]/', $cleanHref) || !preg_match('/^(?:https?:\/\/|mailto:|uploads\/|index\.php|#)/i', $cleanHref)) {
+                        $child->removeAttribute($attrName);
+                    }
+                    continue;
+                }
+
+                if ($tag === 'a' && $lowerAttr === 'target') {
+                    if (strtolower(trim($val)) === '_blank') {
+                        $child->setAttribute('target', '_blank');
+                        $child->setAttribute('rel', 'noopener noreferrer');
+                    } else {
+                        $child->removeAttribute($attrName);
+                    }
+                    continue;
+                }
+
+                if ($tag === 'a' && $lowerAttr === 'rel') {
+                    // Only keep safe rel tokens; target=_blank enforces noopener noreferrer above
+                    if ($child->getAttribute('target') === '_blank') {
+                        $child->setAttribute('rel', 'noopener noreferrer');
+                    } else {
+                        $child->removeAttribute($attrName);
+                    }
+                    continue;
+                }
+
+                if ($tag === 'img' && $lowerAttr === 'src') {
+                    $cleanSrc = trim($val);
+                    if (preg_match('/[\x00-\x1F\x7F]/', $cleanSrc) || !preg_match('/^(?:https?:\/\/|uploads\/|images\/|assets\/)/i', $cleanSrc)) {
+                        $child->removeAttribute($attrName);
+                    }
+                    continue;
+                }
+
+                if ($tag === 'img' && $lowerAttr === 'alt') {
+                    continue;
+                }
+
+                if (in_array($tag, $classAllowedTags, true) && $lowerAttr === 'class') {
+                    if (preg_match('/^(?:ql-[a-z0-9-]+|\s)+$/i', $val)) {
+                        continue;
+                    }
+                    $child->removeAttribute($attrName);
+                    continue;
+                }
+
+                $child->removeAttribute($attrName);
+            }
+        }
+    };
+
+    $sanitizeNode($root);
+
+    $output = '';
+    foreach ($root->childNodes as $child) {
+        $output .= $doc->saveHTML($child);
+    }
+
+    libxml_clear_errors();
+    libxml_use_internal_errors($prevUseErrors);
+
+    return $output;
 }
 /**
  * Checks if the currently logged in user (or Guest) has a specific permission.

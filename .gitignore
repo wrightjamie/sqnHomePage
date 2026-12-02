@@ -38,4 +38,6 @@ data/*.sqlite-shm
 data/*.db
 uploads/*
 !uploads/.gitkeep
+!uploads/.htaccess
 data/sessions/
+data/reset_token.json
