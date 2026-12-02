@@ -110,7 +110,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const loginSection = document.getElementById('login-section');
     const adminSection = document.getElementById('admin-section');
     const loginForm = document.getElementById('login-form');
-    const btnLogout = document.getElementById('btn-logout');
+    const btnLogout = document.getElementById('btn-admin-logout');
 
     const setsList = document.getElementById('sets-list');
     const createSetForm = document.getElementById('create-set-form');
@@ -120,15 +120,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
     async function checkAuth() {
         try {
-            const data = await fetch('api/auth.php?action=status');
-            const res = await data.json();
+            const res = await apiFetch('api/auth.php?action=status');
             const headerTitle = document.getElementById('header-title');
-            if (res.data && res.data.logged_in) {
-                currentUserPermissions = res.data.permissions || [];
+            if (res && res.logged_in) {
+                currentUserPermissions = res.permissions || [];
                 loginSection.classList.add('hidden');
                 adminSection.classList.remove('hidden');
                 if (headerTitle) headerTitle.textContent = 'Admin';
                 loadSets();
+                window.dispatchEvent(new CustomEvent('admin:authenticated'));
                 if (window.checkUrlTab) window.checkUrlTab();
 
                 if (currentUserPermissions.includes('manage_users')) {
@@ -171,27 +171,31 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     // Logout
-    btnLogout.addEventListener('click', async () => {
-        await apiFetch('api/auth.php?action=logout');
+    btnLogout?.addEventListener('click', async () => {
+        await apiFetch('api/auth.php?action=logout', 'POST');
         checkAuth();
     });
 
     // Load Slide Sets
     async function loadSets() {
-        const data = await apiFetch('api/slides.php?action=list_sets');
-        
-        setsList.innerHTML = '';
-        if (data.success && data.sets) {
-            data.sets.forEach(set => {
-                // Add to list
-                const div = document.createElement('div');
-                div.className = 'set-item';
-                div.innerHTML = `
-                    <span><span class="material-symbols-outlined list-icon">${sanitizeEscapeHtml(set.icon || 'folder')}</span><strong>${sanitizeEscapeHtml(set.name)}</strong> ${set.is_active ? '(ACTIVE)' : ''}</span>
-                    <button class="btn" data-action="setActive" data-id="${sanitizeEscapeHtml(set.id)}" title="Set Active"><span class="material-symbols-outlined">check_circle</span></button>
-                `;
-                setsList.appendChild(div);
-            });
+        try {
+            const data = await apiFetch('api/slides.php?action=list_sets');
+            
+            setsList.innerHTML = '';
+            if (data && data.sets) {
+                data.sets.forEach(set => {
+                    // Add to list
+                    const div = document.createElement('div');
+                    div.className = 'set-item';
+                    div.innerHTML = `
+                        <span><span class="material-symbols-outlined list-icon">${sanitizeEscapeHtml(set.icon || 'folder')}</span><strong>${sanitizeEscapeHtml(set.name)}</strong> ${set.is_active ? '(ACTIVE)' : ''}</span>
+                        <button class="btn" data-action="setActive" data-id="${sanitizeEscapeHtml(set.id)}" title="Set Active"><span class="material-symbols-outlined">check_circle</span></button>
+                    `;
+                    setsList.appendChild(div);
+                });
+            }
+        } catch (e) {
+            console.error('Failed to load sets', e);
         }
     }
 
@@ -332,28 +336,29 @@ document.addEventListener('DOMContentLoaded', () => {
     let reorderSetsIds = [];
 
     document.getElementById('btn-reorder-sets').addEventListener('click', async () => {
-        const data = await apiFetch('api/slides.php?action=list_sets');
-        
-        if (data.success && data.sets) {
-            // Only reorder active sets? Actually, it's easier to order all sets or just active ones.
-            // Let's order all sets, but they are returned sorted by display_order automatically if we update the query.
-            // Wait, list_sets is not ordered by display_order. I should sort it in JS or update list_sets.
-            let sets = data.sets.sort((a,b) => a.display_order - b.display_order);
+        try {
+            const data = await apiFetch('api/slides.php?action=list_sets');
             
-            reorderSetsIds = sets.map(s => s.id);
-            reorderSetsList.innerHTML = sets.map(s => `
-                <div class="reorder-item reorder-list-item" draggable="true" data-id="${sanitizeEscapeHtml(s.id)}">
-                    <span class="material-symbols-outlined drag-handle">drag_indicator</span>
-                    <span class="material-symbols-outlined list-icon">${sanitizeEscapeHtml(s.icon || 'folder')}</span>
-                    ${sanitizeEscapeHtml(s.name)} ${s.is_active ? '(ACTIVE)' : ''}
-                </div>
-            `).join('');
-            
-            setupDragAndDrop(reorderSetsList, (newOrder) => {
-                reorderSetsIds = newOrder;
-            });
-            
-            reorderSetsModal.classList.remove('hidden');
+            if (data && data.sets) {
+                let sets = data.sets.sort((a,b) => a.display_order - b.display_order);
+                
+                reorderSetsIds = sets.map(s => s.id);
+                reorderSetsList.innerHTML = sets.map(s => `
+                    <div class="reorder-item reorder-list-item" draggable="true" data-id="${sanitizeEscapeHtml(s.id)}">
+                        <span class="material-symbols-outlined drag-handle">drag_indicator</span>
+                        <span class="material-symbols-outlined list-icon">${sanitizeEscapeHtml(s.icon || 'folder')}</span>
+                        ${sanitizeEscapeHtml(s.name)} ${s.is_active ? '(ACTIVE)' : ''}
+                    </div>
+                `).join('');
+                
+                setupDragAndDrop(reorderSetsList, (newOrder) => {
+                    reorderSetsIds = newOrder;
+                });
+                
+                reorderSetsModal.classList.remove('hidden');
+            }
+        } catch (e) {
+            console.error('Failed to load sets for reorder', e);
         }
     });
 
@@ -362,10 +367,13 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     document.getElementById('btn-save-reorder-sets').addEventListener('click', async () => {
-        const data = await apiFetch('api/slides.php?action=reorder_sets', 'POST', { ordered_ids: reorderSetsIds });
-        if (data.success) {
+        try {
+            await apiFetch('api/slides.php?action=reorder_sets', 'POST', { ordered_ids: reorderSetsIds });
             reorderSetsModal.classList.add('hidden');
-            loadSets(); // Refresh sets list
+            Toast.show('Slide set order saved', 'success');
+            loadSets();
+        } catch (e) {
+            console.error('Failed to reorder sets', e);
         }
     });
 
@@ -392,27 +400,30 @@ document.addEventListener('DOMContentLoaded', () => {
             tag: tagFilter
         });
         
-        const data = await apiFetch(`api/images.php?${params.toString()}`);
-        
-        if (!data.success) return;
-        
-        // Store globally to use when editing
-        window.currentAdminImages = data.images;
-        
-        adminGalleryGrid.innerHTML = data.images.map(img => `
-            <div class="admin-gallery-item-container">
-                <img src="${sanitizeEscapeHtml(sanitizeUrl(img.thumb_url))}" class="admin-gallery-item" title="${sanitizeEscapeHtml(img.filename)}">
-                <button class="admin-edit-overlay-btn" data-action="openMetadata" data-id="${sanitizeEscapeHtml(img.id)}" title="Edit Metadata">
-                    <span class="material-symbols-outlined">edit</span>
-                </button>
-                <button class="admin-delete-overlay" data-action="deleteImage" data-filename="${sanitizeEscapeHtml(img.filename)}" title="Delete Image">
-                    <span class="material-symbols-outlined">delete</span>
-                </button>
-                ${img.tags && img.tags.length > 0 ? `<div class="admin-img-tags">${sanitizeEscapeHtml([...img.tags].sort().join(', '))}</div>` : ''}
-            </div>
-        `).join('');
-        
-        adminPagination.render(data.page, data.pages);
+        try {
+            const data = await apiFetch(`api/images.php?${params.toString()}`);
+            if (!data || !data.images) return;
+            
+            // Store globally to use when editing
+            window.currentAdminImages = data.images;
+            
+            adminGalleryGrid.innerHTML = data.images.map(img => `
+                <div class="admin-gallery-item-container">
+                    <img src="${sanitizeEscapeHtml(sanitizeUrl(img.thumb_url))}" class="admin-gallery-item" title="${sanitizeEscapeHtml(img.filename)}">
+                    <button class="admin-edit-overlay-btn" data-action="openMetadata" data-id="${sanitizeEscapeHtml(img.id)}" title="Edit Metadata">
+                        <span class="material-symbols-outlined">edit</span>
+                    </button>
+                    <button class="admin-delete-overlay" data-action="deleteImage" data-filename="${sanitizeEscapeHtml(img.filename)}" title="Delete Image">
+                        <span class="material-symbols-outlined">delete</span>
+                    </button>
+                    ${img.tags && img.tags.length > 0 ? `<div class="admin-img-tags">${sanitizeEscapeHtml([...img.tags].sort().join(', '))}</div>` : ''}
+                </div>
+            `).join('');
+            
+            adminPagination.render(data.page, data.pages);
+        } catch (e) {
+            console.error('Failed to load admin gallery', e);
+        }
     }
     
     document.getElementById('btn-admin-gallery-search').addEventListener('click', () => loadAdminGallery(1));
@@ -427,10 +438,14 @@ document.addEventListener('DOMContentLoaded', () => {
     let allAvailableTags = [];
     
     async function loadTags() {
-        const data = await apiFetch('api/images.php?action=get_tags');
-        if (data.success) {
-            allAvailableTags = data.tags;
-            renderAdminTagFilter();
+        try {
+            const data = await apiFetch('api/images.php?action=get_tags');
+            if (data && data.tags) {
+                allAvailableTags = data.tags;
+                renderAdminTagFilter();
+            }
+        } catch (e) {
+            console.error('Failed to load tags', e);
         }
     }
     
@@ -496,11 +511,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const deleteAdminImage = async (filename) => {
         if (!confirm(`Are you sure you want to permanently delete ${filename}?`)) return;
         
-        const data = await apiFetch(`api/images.php?action=delete&filename=${encodeURIComponent(filename)}`);
-        if (data.success) {
+        try {
+            await apiFetch('api/images.php?action=delete', 'POST', { filename });
+            Toast.show('Image deleted', 'success');
             loadAdminGallery(adminPagination.currentPage);
-        } else {
-            Toast.show('Failed to delete image: ' + (data.message || 'Unknown error'), 'error');
+        } catch (e) {
+            console.error('Failed to delete image', e);
         }
     };
     
@@ -512,18 +528,15 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
             const data = await apiFetch('api/images.php?action=regenerate_all');
             
-            if (data.success) {
-                if (data.debug && !data.debug.gd_loaded) {
-                    Toast.show('Warning: The PHP GD library is STILL NOT loaded by the web server. Please ensure you edited the correct php.ini and fully restarted Apache in XAMPP.', 'error');
-                } else {
-                    Toast.show(`Successfully generated ${data.count} new thumbnails!`, 'success');
-                }
-                loadAdminGallery(adminPagination.currentPage); // refresh grid to show new thumbs
+            const gdLoaded = data.gd_loaded !== undefined ? data.gd_loaded : (data.debug ? data.debug.gd_loaded : true);
+            if (!gdLoaded) {
+                Toast.show('Warning: The PHP GD library is STILL NOT loaded by the web server. Please ensure you edited the correct php.ini and fully restarted Apache in XAMPP.', 'error');
             } else {
-                Toast.show('Failed: ' + data.message, 'error');
+                Toast.show(`Successfully generated ${data.count} new thumbnails!`, 'success');
             }
+            loadAdminGallery(adminPagination.currentPage); // refresh grid to show new thumbs
         } catch (e) {
-            Toast.show('Error during regeneration.', 'error');
+            console.error('Error during regeneration', e);
         }
         
         btnRegenThumbs.innerHTML = originalText;
@@ -641,6 +654,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     radioInput.addEventListener('change', (e) => {
                         if (e.target.checked) {
                             currentDefaultPage = e.target.value;
+                            renderMenuOrderManager();
                         }
                     });
                 }
@@ -1410,12 +1424,17 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    const checkLoginInterval = setInterval(() => {
+    let programmeConfigLoaded = false;
+    const ensureProgrammeConfigLoaded = () => {
+        if (programmeConfigLoaded) return;
         const adminSection = document.getElementById('admin-section');
         if (adminSection && !adminSection.classList.contains('hidden')) {
-            clearInterval(checkLoginInterval);
+            programmeConfigLoaded = true;
             loadConfig();
         }
-    }, 500);
+    };
+
+    window.addEventListener('admin:authenticated', ensureProgrammeConfigLoaded);
+    ensureProgrammeConfigLoaded();
 
 });

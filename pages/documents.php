@@ -234,7 +234,7 @@ $basePath = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'])), '/')
 
 
 
-    <script type="module" src="js/utils/image-editor.js?v=<?= time() ?>"></script>
+    <script type="module" src="js/utils/image-editor.js?v=<?= file_exists(__DIR__ . '/../js/utils/image-editor.js') ? filemtime(__DIR__ . '/../js/utils/image-editor.js') : '1' ?>"></script>
     <script type="module" src="js/documents.js"></script>
 </body>
 </html>

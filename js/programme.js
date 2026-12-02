@@ -733,7 +733,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Drag and Drop is now in programme-editor.js
     
     // Auto Save
-    let saveTimeout = null;
+    const saveTimeouts = {};
     
     /**
      * Automatically saves the programme data for a given month to the API, using a debounce mechanism.
@@ -749,12 +749,12 @@ document.addEventListener('DOMContentLoaded', () => {
         
         Toast.show('Saving...', 'info', 'sync');
         
-        // Debounce slightly if many events fire (like multiple merges)
-        if (saveTimeout) clearTimeout(saveTimeout);
-        saveTimeout = setTimeout(async () => {
+        // Debounce per month so rapid cross-month edits don't cancel each other
+        if (saveTimeouts[monthType]) clearTimeout(saveTimeouts[monthType]);
+        saveTimeouts[monthType] = setTimeout(async () => {
             try {
                 const result = await apiFetch('api/programme.php?action=month', 'POST', { year, month, programme: data });
-                if (result.success) {
+                if (result && result.success) {
                     Toast.show('Saved', 'success');
                 }
             } catch (e) {

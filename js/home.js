@@ -46,6 +46,7 @@ function parseSimpleMarkdown(text) {
 
 let bgIndex = 0;
 let bgTimer = null;
+let timeIntervals = [];
 
 function applyBackground() {
   if (CONFIG.backgrounds && CONFIG.backgrounds.length > 0) {
@@ -82,6 +83,9 @@ function updateApp() {
 
 
 function initApp(config) {
+  timeIntervals.forEach(id => clearInterval(id));
+  timeIntervals = [];
+
   if (config.backgrounds && config.backgrounds.length > 0) {
     applyBackground();
     clearInterval(bgTimer);
@@ -478,7 +482,9 @@ function renderTimeContent(panel, node) {
   };
 
   updateTime();
-  if(!isEditMode) setInterval(updateTime, 1000);
+  if (!isEditMode) {
+    timeIntervals.push(setInterval(updateTime, 1000));
+  }
 
   panel.appendChild(timeEl);
   panel.appendChild(dateEl);
@@ -684,7 +690,8 @@ function renderNotesContent(panel, node) {
 
   const ta = document.createElement('textarea');
   ta.value = node.content || '';
-  ta.placeholder = 'Type your notes here... (Auto-saves)';
+  ta.placeholder = isEditMode ? 'Type your notes here... (Save configuration to persist)' : 'No notes.';
+  ta.readOnly = !isEditMode;
   ta.style.width = '100%';
   ta.style.height = 'calc(100% - 3rem)';
   ta.style.minHeight = '150px';
@@ -698,11 +705,9 @@ function renderNotesContent(panel, node) {
   ta.style.outline = 'none';
   
   ta.addEventListener('input', (e) => {
-    node.content = e.target.value;
-  });
-  
-  ta.addEventListener('blur', () => {
-    if (!isEditMode) updateApp(); 
+    if (isEditMode) {
+      node.content = e.target.value;
+    }
   });
 
   if (isEditMode) {
@@ -860,9 +865,6 @@ function initEditorUI() {
       }
     }
   });
-
-  Auth.onLogout(() => window.location.reload());
-  Auth.onLogin(() => window.location.reload());
 
   const nextBgBtn = document.getElementById('btn-next-bg');
   if (nextBgBtn) {
@@ -1162,7 +1164,7 @@ function bindGalleryModal() {
           });
 
           const pag = new Pagination('gallery-pagination', loadGallery);
-          pag.render(data.current_page, data.total_pages);
+          pag.render(data.page, data.pages);
       } catch(e) {
           console.error("Gallery load error", e);
       }

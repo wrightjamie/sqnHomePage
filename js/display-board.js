@@ -324,11 +324,10 @@ let allActiveSets = [];
  */
 async function loadActiveSet() {
     try {
-        const response = await fetch('api/slides.php?action=active_set');
-        const data = await response.json();
+        const data = await apiFetch('api/slides.php?action=active_set');
         
-        if (data.success && data.data && data.data.sets && data.data.sets.length > 0) {
-            allActiveSets = data.data.sets;
+        if (data && data.sets && data.sets.length > 0) {
+            allActiveSets = data.sets;
             renderSlideshowMenu();
             if (currentSetId && allActiveSets.find(s => s.id == currentSetId)) {
                 switchToSet(currentSetId, true);

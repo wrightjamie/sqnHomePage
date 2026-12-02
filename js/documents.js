@@ -374,6 +374,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
                 document.body.insertAdjacentHTML('beforeend', accessModalHtml);
                 const modal = document.getElementById('access-modal');
+                modal.addEventListener('close', () => {
+                    document.body.style.overflow = '';
+                    modal.remove();
+                }, { once: true });
                 modal.showModal();
                 document.body.style.overflow = 'hidden';
 
@@ -396,9 +400,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                         }
                     });
 
-                    document.body.style.overflow = '';
                     modal.close();
-                    modal.remove();
                 };
             };
         }
@@ -443,6 +445,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
             document.body.insertAdjacentHTML('beforeend', popupHtml);
             const modal = document.getElementById('version-modal');
+            modal.addEventListener('close', () => {
+                document.body.style.overflow = '';
+                modal.remove();
+            }, { once: true });
             modal.showModal();
             document.body.style.overflow = 'hidden';
 
@@ -462,9 +468,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             });
 
             document.getElementById('btn-modal-cancel').onclick = () => {
-                document.body.style.overflow = '';
                 modal.close();
-                modal.remove();
             };
 
             document.getElementById('btn-modal-save').onclick = () => {
@@ -500,12 +504,10 @@ document.addEventListener('DOMContentLoaded', async () => {
                 if (currentDoc.id) payload.id = currentDoc.id;
 
                 apiFetch('api/documents.php', method, payload).then((res) => {
-                    document.body.style.overflow = '';
                     modal.close();
-                    modal.remove();
                     Toast.show('Saved', 'success');
 
-                    const savedSlug = slugInput.value || res.slug;
+                    const savedSlug = slugInput.value.trim() || res?.slug || currentDoc.slug;
                     window.history.pushState({}, '', `index.php?page=documents&d=${savedSlug}`);
                     renderView(savedSlug, true);
                 });

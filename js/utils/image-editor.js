@@ -40,6 +40,8 @@ export class ImageEditor {
         this.btnSave = document.getElementById('uie-btn-save');
 
         this.currentTags = [];
+        this.availableTags = null;
+        this.tagFetchDebounce = null;
         this.currentFocusX = 50;
         this.currentFocusY = 50;
         
@@ -81,17 +83,26 @@ export class ImageEditor {
             }
         });
         
-        // Use existing tag autocomplete API
-        this.tagInput.addEventListener('input', async () => {
+        // Use existing tag autocomplete API (debounced and cached)
+        this.tagInput.addEventListener('input', () => {
             const val = this.tagInput.value.trim().toLowerCase();
             if (val.length < 1) {
                 this.tagAutocomplete.classList.add('hidden');
                 return;
             }
-            try {
-                const data = await apiFetch('api/images.php?action=get_tags');
-                if (data.tags) {
-                    const matches = data.tags.filter(t => t.toLowerCase().includes(val) && !this.currentTags.includes(t.toLowerCase()));
+            if (this.tagFetchDebounce) clearTimeout(this.tagFetchDebounce);
+            this.tagFetchDebounce = setTimeout(async () => {
+                try {
+                    if (!this.availableTags) {
+                        const data = await apiFetch('api/images.php?action=get_tags');
+                        this.availableTags = Array.isArray(data?.tags) ? data.tags : [];
+                    }
+                    const currentVal = this.tagInput.value.trim().toLowerCase();
+                    if (!currentVal) {
+                        this.tagAutocomplete.classList.add('hidden');
+                        return;
+                    }
+                    const matches = this.availableTags.filter(t => t.toLowerCase().includes(currentVal) && !this.currentTags.includes(t.toLowerCase()));
                     if (matches.length > 0) {
                         this.tagAutocomplete.innerHTML = matches.map(t => `<div class="tag-autocomplete-item p-xs cursor-pointer hover-bg-gray">${escapeHtml(t)}</div>`).join('');
                         this.tagAutocomplete.classList.remove('hidden');
@@ -105,10 +116,10 @@ export class ImageEditor {
                     } else {
                         this.tagAutocomplete.classList.add('hidden');
                     }
+                } catch (e) {
+                    console.error('Failed to fetch tags for autocomplete', e);
                 }
-            } catch (e) {
-                console.error('Failed to fetch tags for autocomplete', e);
-            }
+            }, 200);
         });
         
         // Hide autocomplete on click outside
@@ -159,13 +170,13 @@ export class ImageEditor {
             // Default upload sets some basic metadata
             formData.append('title', file.name.split('.')[0]);
             const res = await apiFetch('api/images.php?action=upload', 'POST', formData);
-            if (res && res.url) {
-                // Fetch the newly uploaded image details from the list (to get ID)
-                // Upload currently only returns url. Let's fetch the latest image.
+            this.availableTags = null;
+            if (res && res.image) {
+                this.loadEditState(res.image);
+            } else if (res && res.url) {
                 const listData = await apiFetch('api/images.php?action=list&limit=1');
                 if (listData && listData.images && listData.images.length > 0) {
-                    const newImage = listData.images[0];
-                    this.loadEditState(newImage);
+                    this.loadEditState(listData.images[0]);
                 }
             }
         } catch (err) {
@@ -189,8 +200,8 @@ export class ImageEditor {
         this.currentTags = Array.isArray(imgData.tags) ? [...imgData.tags] : [];
         this.renderTags();
         
-        this.currentFocusX = imgData.focus_x || 50;
-        this.currentFocusY = imgData.focus_y || 50;
+        this.currentFocusX = imgData.focus_x ?? 50;
+        this.currentFocusY = imgData.focus_y ?? 50;
         this.updateFocusReticle();
         
         this.previewImg.src = imgData.url;
@@ -252,6 +263,7 @@ export class ImageEditor {
 
         try {
             await apiFetch('api/images.php?action=update_metadata', 'POST', payload);
+            this.availableTags = null;
             
             // Build the final image data object to pass back
             const updatedImage = {

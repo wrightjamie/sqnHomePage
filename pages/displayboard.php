@@ -89,7 +89,7 @@ requirePagePermission($pdo, 'view_displayboard');
 
     <script src="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.js"></script>
     <script src="js/qrcode.min.js"></script>
-    <script type="module" src="js/utils/image-editor.js?v=<?= time() ?>"></script>
-    <script type="module" src="js/display-board.js?v=<?= time() ?>"></script>
+    <script type="module" src="js/utils/image-editor.js?v=<?= file_exists(__DIR__ . '/../js/utils/image-editor.js') ? filemtime(__DIR__ . '/../js/utils/image-editor.js') : '1' ?>"></script>
+    <script type="module" src="js/display-board.js?v=<?= file_exists(__DIR__ . '/../js/display-board.js') ? filemtime(__DIR__ . '/../js/display-board.js') : '1' ?>"></script>
 </body>
 </html>

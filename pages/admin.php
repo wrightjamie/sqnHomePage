@@ -34,7 +34,7 @@ require_once 'api/config.php';
         <div id="admin-section" class="hidden">
             <div class="flex-row justify-between align-center mb-md">
                 <h2 class="m-0">Dashboard</h2>
-                <button class="btn w-auto" id="btn-logout" title="Logout"><span class="material-symbols-outlined">logout</span> Logout</button>
+                <button class="btn w-auto" id="btn-admin-logout" title="Logout"><span class="material-symbols-outlined">logout</span> Logout</button>
             </div>
             
             <div class="tabs">
@@ -391,7 +391,7 @@ require_once 'api/config.php';
     <?php include 'components/menu.php'; ?>
 
     <script src="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.js"></script>
-    <script type="module" src="js/utils/image-editor.js?v=<?= time() ?>"></script>
-    <script type="module" src="js/admin.js?v=<?= time() ?>"></script>
+    <script type="module" src="js/utils/image-editor.js?v=<?= file_exists(__DIR__ . '/../js/utils/image-editor.js') ? filemtime(__DIR__ . '/../js/utils/image-editor.js') : '1' ?>"></script>
+    <script type="module" src="js/admin.js?v=<?= file_exists(__DIR__ . '/../js/admin.js') ? filemtime(__DIR__ . '/../js/admin.js') : '1' ?>"></script>
 </body>
 </html>

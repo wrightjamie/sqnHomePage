@@ -76,6 +76,6 @@ if (!$isLoggedIn) {
 
     <?php include 'components/menu.php'; ?>
 
-    <script type="module" src="js/profile.js?v=<?= time() ?>"></script>
+    <script type="module" src="js/profile.js?v=<?= file_exists(__DIR__ . '/../js/profile.js') ? filemtime(__DIR__ . '/../js/profile.js') : '1' ?>"></script>
 </body>
 </html>

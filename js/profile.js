@@ -69,13 +69,13 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (result && result.success) {
                 msg.textContent = 'Profile updated successfully.';
                 msg.style.color = 'green';
-                new Toast('Profile updated successfully!', 'success');
+                Toast.show('Profile updated successfully!', 'success');
             } else {
                 msg.textContent = result?.error || 'Failed to update profile.';
                 msg.style.color = 'red';
             }
         } catch (e) {
-            msg.textContent = 'An error occurred.';
+            msg.textContent = e.message || 'An error occurred.';
             msg.style.color = 'red';
         }
 
@@ -115,13 +115,13 @@ document.addEventListener('DOMContentLoaded', async () => {
                 document.getElementById('pwd-current').value = '';
                 document.getElementById('pwd-new').value = '';
                 document.getElementById('pwd-confirm').value = '';
-                new Toast('Password changed successfully!', 'success');
+                Toast.show('Password changed successfully!', 'success');
             } else {
                 msg.textContent = result?.error || 'Failed to change password.';
                 msg.style.color = 'red';
             }
         } catch (e) {
-            msg.textContent = 'An error occurred.';
+            msg.textContent = e.message || 'An error occurred.';
             msg.style.color = 'red';
         }
 

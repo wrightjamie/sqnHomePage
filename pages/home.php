@@ -52,7 +52,7 @@ requirePagePermission($pdo, 'view_home');
 
 
 
-  <script type="module" src="js/utils/image-editor.js?v=<?= time() ?>"></script>
+  <script type="module" src="js/utils/image-editor.js?v=<?= file_exists(__DIR__ . '/../js/utils/image-editor.js') ? filemtime(__DIR__ . '/../js/utils/image-editor.js') : '1' ?>"></script>
   <script type="module" src="js/home.js"></script>
 </body>
 </html>
