@@ -1,0 +1,3 @@
+{
+  "install": "composer install --no-interaction --no-progress --prefer-dist && npm ci --no-audit --no-fund"
+}
