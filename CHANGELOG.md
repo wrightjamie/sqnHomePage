@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.2.0] - 2026-12-05 (Minor)
+
+Add device-local kiosk mode (set_kiosk permission, DB v8-v9), 5-tap logo exclusive accordion dialog with QR code phone approval (index.php?page=kiosk_approve), updated README, and expanded frontend/backend test coverage
+
 ## [1.1.0] - 2026-12-05 (Minor)
 
 Add URL kiosk mode (?kiosk=1) for slideshow-only display boards while retaining slideshow playback controls, swipe navigation, programme date-shift controls, and RAF brand swoosh
