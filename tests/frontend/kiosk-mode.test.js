@@ -49,10 +49,12 @@ describe('Display Board Kiosk (Slideshow-Only) Mode', () => {
         const kioskSection = css.slice(css.indexOf('/* Kiosk (slideshow-only) mode */'));
         expect(kioskSection).toContain('dialog.kiosk-exit-dialog');
         expect(kioskSection).toContain('overscroll-behavior: contain');
+        expect(kioskSection).toContain('::details-content');
+        expect(kioskSection).toContain('interpolate-size: allow-keywords');
         expect(kioskSection).not.toMatch(/#[0-9a-fA-F]{3,8}/);
     });
 
-    it('registers phone approval route and QR pairing markup cleanly without hex colors', () => {
+    it('registers phone approval route and exclusive details accordion markup cleanly without hex colors', () => {
         const routerPhp = fs.readFileSync(path.join(root, 'index.php'), 'utf8');
         const approvePhp = fs.readFileSync(path.join(root, 'pages/kiosk_approve.php'), 'utf8');
         const approveCss = fs.readFileSync(path.join(root, 'css/pages/kiosk-approve.css'), 'utf8');
@@ -62,8 +64,10 @@ describe('Display Board Kiosk (Slideshow-Only) Mode', () => {
         expect(approvePhp).toContain('js/kiosk-approve.js');
         expect(approveCss).not.toMatch(/#[0-9a-fA-F]{3,8}/);
 
+        expect(phpTemplate).toContain('id="kiosk-qr-details"');
         expect(phpTemplate).toContain('id="kiosk-qr-code"');
         expect(phpTemplate).toContain('id="kiosk-manual-login"');
+        expect(phpTemplate.match(/name="kiosk-auth-method"/g)).toHaveLength(2);
         expect(css).toMatch(/#logo-container\s*\{[^}]*pointer-events:\s*auto/);
     });
 
@@ -130,6 +134,7 @@ describe('Kiosk Utility & 5-Tap Logo Exit Gesture', () => {
         let dialogEl;
         let titleEl;
         let descEl;
+        let qrDetailsEl;
         let qrCodeEl;
         let qrStatusEl;
         let qrHintEl;
@@ -149,21 +154,26 @@ describe('Kiosk Utility & 5-Tap Logo Exit Gesture', () => {
                     <div class="kiosk-dialog-body">
                         <h2 id="kiosk-exit-dialog-title">Kiosk Mode</h2>
                         <p id="kiosk-dialog-desc"></p>
-                        <div id="kiosk-qr-section">
-                            <div id="kiosk-qr-code"></div>
-                            <p id="kiosk-qr-status"></p>
-                            <p id="kiosk-qr-localhost-hint" class="hidden"></p>
-                            <button type="button" id="btn-refresh-kiosk-qr" class="hidden">Generate New QR Code</button>
+                        <div class="kiosk-accordion">
+                            <details id="kiosk-qr-details" name="kiosk-auth-method" open>
+                                <summary>Approve with phone (QR code)</summary>
+                                <div id="kiosk-qr-section">
+                                    <div id="kiosk-qr-code"></div>
+                                    <p id="kiosk-qr-status"></p>
+                                    <p id="kiosk-qr-localhost-hint" class="hidden"></p>
+                                    <button type="button" id="btn-refresh-kiosk-qr" class="hidden">Generate New QR Code</button>
+                                </div>
+                            </details>
+                            <details id="kiosk-manual-login" name="kiosk-auth-method">
+                                <summary>Sign in on this device</summary>
+                                <form id="kiosk-exit-form">
+                                    <input type="text" id="kiosk-exit-username">
+                                    <input type="password" id="kiosk-exit-password">
+                                    <p id="kiosk-exit-error"></p>
+                                    <button type="submit" id="btn-confirm-kiosk-exit">Exit Kiosk Mode</button>
+                                </form>
+                            </details>
                         </div>
-                        <details id="kiosk-manual-login">
-                            <summary>Or sign in on this device</summary>
-                            <form id="kiosk-exit-form">
-                                <input type="text" id="kiosk-exit-username">
-                                <input type="password" id="kiosk-exit-password">
-                                <p id="kiosk-exit-error"></p>
-                                <button type="submit" id="btn-confirm-kiosk-exit">Exit Kiosk Mode</button>
-                            </form>
-                        </details>
                         <button type="button" id="btn-cancel-kiosk-exit">Close</button>
                     </div>
                 </dialog>
@@ -172,6 +182,7 @@ describe('Kiosk Utility & 5-Tap Logo Exit Gesture', () => {
             dialogEl = document.getElementById('kiosk-exit-dialog');
             titleEl = document.getElementById('kiosk-exit-dialog-title');
             descEl = document.getElementById('kiosk-dialog-desc');
+            qrDetailsEl = document.getElementById('kiosk-qr-details');
             qrCodeEl = document.getElementById('kiosk-qr-code');
             qrStatusEl = document.getElementById('kiosk-qr-status');
             qrHintEl = document.getElementById('kiosk-qr-localhost-hint');
@@ -186,6 +197,40 @@ describe('Kiosk Utility & 5-Tap Logo Exit Gesture', () => {
         };
 
         const flushPromises = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+        it('closes the QR details panel when the login details panel opens and vice versa', async () => {
+            buildDom();
+            const apiFetchMock = jest.fn().mockResolvedValue({ token: '0'.repeat(48), action: 'enable' });
+
+            setupKioskExitGesture({
+                logoEl,
+                dialogEl,
+                isKioskActiveFn: () => false,
+                apiFetchFn: apiFetchMock,
+                qrCodeFactory: () => ({ svg: () => '<svg></svg>' }),
+                pollIntervalMs: 60000
+            });
+
+            for (let i = 0; i < 5; i++) logoEl.click();
+            await flushPromises();
+
+            expect(qrDetailsEl.open).toBe(true);
+            expect(manualDetailsEl.open).toBe(false);
+
+            // Opening manual login closes QR section (hiding the QR code)
+            manualDetailsEl.open = true;
+            manualDetailsEl.dispatchEvent(new Event('toggle'));
+            expect(manualDetailsEl.open).toBe(true);
+            expect(qrDetailsEl.open).toBe(false);
+
+            // Re-opening QR section closes manual login
+            qrDetailsEl.open = true;
+            qrDetailsEl.dispatchEvent(new Event('toggle'));
+            expect(qrDetailsEl.open).toBe(true);
+            expect(manualDetailsEl.open).toBe(false);
+
+            cancelBtn.click();
+        });
 
         it('builds approval URL relative to the current host path', () => {
             expect(buildKioskApproveUrl('abc123', 'http://192.168.1.25/sqn/index.php?page=displayboard'))

@@ -154,6 +154,7 @@ export function setupKioskExitGesture({
 
     const titleEl = dialogEl.querySelector('#kiosk-exit-dialog-title');
     const descEl = dialogEl.querySelector('#kiosk-dialog-desc');
+    const qrDetailsEl = dialogEl.querySelector('#kiosk-qr-details');
     const qrCodeEl = dialogEl.querySelector('#kiosk-qr-code');
     const qrStatusEl = dialogEl.querySelector('#kiosk-qr-status');
     const qrHintEl = dialogEl.querySelector('#kiosk-qr-localhost-hint');
@@ -196,11 +197,11 @@ export function setupKioskExitGesture({
     const applyDialogLabels = (mode) => {
         if (mode === 'enable') {
             if (titleEl) titleEl.textContent = 'Enable Kiosk Mode';
-            if (descEl) descEl.textContent = 'Scan the QR code with your phone to lock this device into Kiosk Mode.';
+            if (descEl) descEl.textContent = 'Approve from your phone or sign in on this device to lock it into Kiosk Mode.';
             if (submitBtn) submitBtn.textContent = 'Enable Kiosk Mode';
         } else {
             if (titleEl) titleEl.textContent = 'Exit Kiosk Mode';
-            if (descEl) descEl.textContent = 'Scan the QR code with your phone to unlock and exit Kiosk Mode.';
+            if (descEl) descEl.textContent = 'Approve from your phone or sign in on this device to exit Kiosk Mode.';
             if (submitBtn) submitBtn.textContent = 'Exit Kiosk Mode';
         }
     };
@@ -232,6 +233,22 @@ export function setupKioskExitGesture({
         clearFormState();
         stopQrPairing({ cancelRemote: true });
     });
+
+    // Exclusive <details name> fallback for browsers (and JSDOM) without native HTMLDetailsElement.prototype.name
+    if (typeof HTMLDetailsElement !== 'undefined' && !Object.hasOwn(HTMLDetailsElement.prototype, 'name')) {
+        dialogEl.addEventListener('toggle', (event) => {
+            const details = event.target;
+            if (!(details instanceof HTMLDetailsElement) || !details.open || !details.hasAttribute('name')) {
+                return;
+            }
+            const groupName = details.getAttribute('name');
+            for (const other of dialogEl.querySelectorAll('details[name]')) {
+                if (other !== details && other.getAttribute('name') === groupName) {
+                    other.open = false;
+                }
+            }
+        }, { capture: true });
+    }
 
     // Light-dismiss backdrop fallback for browsers without native closedby="any" support
     if (typeof HTMLDialogElement !== 'undefined' && !('closedBy' in HTMLDialogElement.prototype)) {
@@ -444,6 +461,9 @@ export function setupKioskExitGesture({
             tapTimer = null;
             targetMode = (typeof isKioskActiveFn === 'function' && isKioskActiveFn()) ? 'disable' : 'enable';
             applyDialogLabels(targetMode);
+            if (qrDetailsEl) {
+                qrDetailsEl.open = true;
+            }
             if (manualDetailsEl) {
                 manualDetailsEl.open = false;
             }

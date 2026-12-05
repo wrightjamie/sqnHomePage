@@ -719,12 +719,57 @@ dialog.kiosk-exit-dialog::backdrop {
     gap: var(--space-sm);
 }
 
+.kiosk-accordion {
+    gap: var(--space-sm);
+}
+
+.kiosk-method-details {
+    border: 1px solid color-mix(in srgb, var(--color-secondary) 35%, transparent);
+    border-radius: var(--space-xs);
+    background: var(--color-bg);
+    overflow: hidden;
+}
+
+.kiosk-method-summary {
+    cursor: pointer;
+    padding: var(--space-sm) var(--space-md);
+    font-size: var(--font-sm);
+    font-weight: 600;
+    color: var(--color-primary);
+    background: var(--raf-white);
+    user-select: none;
+}
+
+.kiosk-method-summary:hover {
+    background: color-mix(in srgb, var(--color-secondary) 10%, var(--raf-white));
+}
+
+.kiosk-method-details[open] > .kiosk-method-summary {
+    border-bottom: 1px solid color-mix(in srgb, var(--color-secondary) 25%, transparent);
+}
+
+.kiosk-accordion details::details-content {
+    interpolate-size: allow-keywords;
+    overflow: clip;
+    contain: layout;
+}
+
+.kiosk-accordion details:not([open])::details-content {
+    block-size: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .kiosk-accordion details::details-content {
+        transition: block-size, content-visibility, display;
+        transition-duration: 0.25s;
+        transition-timing-function: ease-in-out;
+        transition-behavior: allow-discrete;
+    }
+}
+
 .kiosk-qr-section {
     gap: var(--space-sm);
     padding: var(--space-md);
-    border-radius: var(--space-xs);
-    background: var(--color-bg);
-    border: 1px solid color-mix(in srgb, var(--color-secondary) 30%, transparent);
     text-align: center;
 }
 
@@ -757,23 +802,6 @@ dialog.kiosk-exit-dialog::backdrop {
     line-height: 1.4;
 }
 
-.kiosk-manual-details {
-    border-top: 1px solid color-mix(in srgb, var(--color-secondary) 25%, transparent);
-    padding-top: var(--space-sm);
-}
-
-.kiosk-manual-summary {
-    cursor: pointer;
-    font-size: var(--font-sm);
-    font-weight: 600;
-    color: var(--color-primary);
-    user-select: none;
-}
-
-.kiosk-manual-details[open] .kiosk-manual-summary {
-    margin-bottom: var(--space-sm);
-}
-
 .kiosk-dialog-footer {
     justify-content: flex-end;
     margin-top: var(--space-xs);
@@ -781,6 +809,8 @@ dialog.kiosk-exit-dialog::backdrop {
 
 .kiosk-exit-form {
     gap: var(--space-sm);
+    padding: var(--space-md);
+    background: var(--raf-white);
 }
 
 .kiosk-exit-dialog h2 {
