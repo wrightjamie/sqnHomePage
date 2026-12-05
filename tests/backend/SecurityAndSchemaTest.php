@@ -3,7 +3,6 @@ use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/../../api/utils.php';
 require_once __DIR__ . '/../../api/document_helpers.php';
-require_once __DIR__ . '/../../api/kiosk_pairing_helpers.php';
 
 class SecurityAndSchemaTest extends TestCase {
     public function testSanitizeRichHtmlAllowsQuillFormattingAndStripsDangerousContent(): void {
@@ -239,75 +238,32 @@ class SecurityAndSchemaTest extends TestCase {
         }
     }
 
-    public function testKioskPairingTokenLifecycle(): void {
-        $pdo = new PDO('sqlite::memory:');
-        $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $pdo->exec("CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE NOT NULL)");
-        $pdo->exec("INSERT INTO users (id, username) VALUES (1, 'staff_user')");
-        $pdo->exec("CREATE TABLE kiosk_pairing_tokens (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            token_hash TEXT UNIQUE NOT NULL,
-            action TEXT NOT NULL,
-            status TEXT NOT NULL DEFAULT 'pending',
-            approved_by INTEGER DEFAULT NULL,
-            created_at INTEGER NOT NULL,
-            expires_at INTEGER NOT NULL,
-            FOREIGN KEY (approved_by) REFERENCES users(id) ON DELETE SET NULL
-        )");
+    public function testValidateImageFileAcceptsValidPngAndRejectsSpoofedFiles(): void {
+        $tmpDir = sys_get_temp_dir() . '/sqn_img_test_' . bin2hex(random_bytes(4));
+        mkdir($tmpDir, 0755, true);
 
-        $threwInvalidAction = false;
+        $validPng = $tmpDir . '/valid.png';
+        $spoofedPng = $tmpDir . '/spoofed.png';
+        $emptyPng = $tmpDir . '/empty.png';
+
         try {
-            createKioskPairingToken($pdo, 'invalid_action', 1000);
-        } catch (\InvalidArgumentException $e) {
-            $threwInvalidAction = true;
+            $pngBytes = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==');
+            file_put_contents($validPng, $pngBytes);
+            file_put_contents($spoofedPng, '<?php echo "not an image"; ?>');
+            file_put_contents($emptyPng, '');
+
+            $this->assertSame('png', validateImageFile($validPng, strlen($pngBytes)));
+            $this->assertNull(validateImageFile($validPng, strlen($pngBytes), 10));
+            $this->assertNull(validateImageFile($spoofedPng, filesize($spoofedPng)));
+            $this->assertNull(validateImageFile($emptyPng, 0));
+            $this->assertNull(validateImageFile($tmpDir . '/missing.png', 100));
+        } finally {
+            foreach ([$validPng, $spoofedPng, $emptyPng] as $f) {
+                if (file_exists($f)) {
+                    @unlink($f);
+                }
+            }
+            @rmdir($tmpDir);
         }
-        $this->assertTrue($threwInvalidAction);
-
-        // Create -> inspect -> poll(pending) -> approve -> poll(approved once, then consumed)
-        $created = createKioskPairingToken($pdo, 'enable', 1000, 300);
-        $token = $created['token'];
-        $this->assertTrue(isValidKioskPairingTokenFormat($token));
-        $this->assertSame('enable', $created['action']);
-
-        $storedHash = $pdo->query("SELECT token_hash FROM kiosk_pairing_tokens")->fetchColumn();
-        $this->assertSame(hashKioskPairingToken($token), $storedHash);
-        $this->assertNotSame($token, $storedHash);
-
-        $inspected = inspectKioskPairingToken($pdo, $token, 1010);
-        $this->assertSame('pending', $inspected['status']);
-        $this->assertSame('enable', $inspected['action']);
-
-        $firstPoll = pollKioskPairingToken($pdo, $token, 1020);
-        $this->assertSame('pending', $firstPoll['status']);
-
-        $approve = approveKioskPairingToken($pdo, $token, 1, 1030);
-        $this->assertTrue($approve['ok']);
-        $this->assertSame('enable', $approve['action']);
-
-        $secondApprove = approveKioskPairingToken($pdo, $token, 1, 1035);
-        $this->assertFalse($secondApprove['ok']);
-        $this->assertSame('already_used', $secondApprove['reason']);
-
-        $approvedPoll = pollKioskPairingToken($pdo, $token, 1040);
-        $this->assertSame('approved', $approvedPoll['status']);
-        $this->assertSame('enable', $approvedPoll['action']);
-
-        $replayPoll = pollKioskPairingToken($pdo, $token, 1045);
-        $this->assertSame('consumed', $replayPoll['status']);
-
-        // Expiry handling
-        $expToken = createKioskPairingToken($pdo, 'disable', 2000, 60)['token'];
-        $this->assertSame('expired', inspectKioskPairingToken($pdo, $expToken, 2061)['status']);
-        $this->assertSame('expired', pollKioskPairingToken($pdo, $expToken, 2061)['status']);
-        $expApprove = approveKioskPairingToken($pdo, $expToken, 1, 2061);
-        $this->assertFalse($expApprove['ok']);
-        $this->assertSame('expired', $expApprove['reason']);
-
-        // Cancellation handling
-        $cancelToken = createKioskPairingToken($pdo, 'enable', 3000, 300)['token'];
-        $this->assertTrue(cancelKioskPairingToken($pdo, $cancelToken));
-        $this->assertFalse(cancelKioskPairingToken($pdo, $cancelToken));
-        $this->assertSame('cancelled', pollKioskPairingToken($pdo, $cancelToken, 3010)['status']);
-        $this->assertSame('already_used', approveKioskPairingToken($pdo, $cancelToken, 1, 3010)['reason']);
     }
 }

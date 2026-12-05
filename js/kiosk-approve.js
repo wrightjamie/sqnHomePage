@@ -1,13 +1,26 @@
 import { apiFetch } from './api.js';
 
-document.addEventListener('DOMContentLoaded', async () => {
+/**
+ * Initializes the phone QR kiosk pairing approval workflow.
+ *
+ * @param {Object} [options]
+ * @param {Function} [options.apiFetchFn=apiFetch] - API fetch helper.
+ * @param {string} [options.search=window.location.search] - URL query string containing `token`.
+ * @param {Document} [options.doc=document] - Document containing the approval UI panels.
+ * @returns {Promise<void>}
+ */
+export async function initKioskApprovePage({
+    apiFetchFn = apiFetch,
+    search = window.location.search,
+    doc = document
+} = {}) {
     const panels = {
-        loading: document.getElementById('kiosk-approve-loading'),
-        error: document.getElementById('kiosk-approve-error-panel'),
-        login: document.getElementById('kiosk-approve-login-panel'),
-        denied: document.getElementById('kiosk-approve-denied-panel'),
-        confirm: document.getElementById('kiosk-approve-confirm-panel'),
-        done: document.getElementById('kiosk-approve-done-panel')
+        loading: doc.getElementById('kiosk-approve-loading'),
+        error: doc.getElementById('kiosk-approve-error-panel'),
+        login: doc.getElementById('kiosk-approve-login-panel'),
+        denied: doc.getElementById('kiosk-approve-denied-panel'),
+        confirm: doc.getElementById('kiosk-approve-confirm-panel'),
+        done: doc.getElementById('kiosk-approve-done-panel')
     };
 
     const showPanel = (name) => {
@@ -18,27 +31,27 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
     };
 
-    const errorMsgEl = document.getElementById('kiosk-approve-error-msg');
-    const loginForm = document.getElementById('kiosk-approve-login-form');
-    const usernameInput = document.getElementById('kiosk-approve-username');
-    const passwordInput = document.getElementById('kiosk-approve-password');
-    const loginErrorEl = document.getElementById('kiosk-approve-login-error');
-    const loginBtn = document.getElementById('btn-kiosk-approve-login');
-    const loginSubtitle = document.getElementById('kiosk-approve-login-subtitle');
+    const errorMsgEl = doc.getElementById('kiosk-approve-error-msg');
+    const loginForm = doc.getElementById('kiosk-approve-login-form');
+    const usernameInput = doc.getElementById('kiosk-approve-username');
+    const passwordInput = doc.getElementById('kiosk-approve-password');
+    const loginErrorEl = doc.getElementById('kiosk-approve-login-error');
+    const loginBtn = doc.getElementById('btn-kiosk-approve-login');
+    const loginSubtitle = doc.getElementById('kiosk-approve-login-subtitle');
 
-    const deniedMsgEl = document.getElementById('kiosk-approve-denied-msg');
-    const switchAccountBtn = document.getElementById('btn-kiosk-approve-switch-account');
+    const deniedMsgEl = doc.getElementById('kiosk-approve-denied-msg');
+    const switchAccountBtn = doc.getElementById('btn-kiosk-approve-switch-account');
 
-    const confirmTitleEl = document.getElementById('kiosk-approve-title');
-    const confirmDescEl = document.getElementById('kiosk-approve-desc');
-    const confirmErrorEl = document.getElementById('kiosk-approve-confirm-error');
-    const confirmBtn = document.getElementById('btn-kiosk-approve-confirm');
-    const cancelBtn = document.getElementById('btn-kiosk-approve-cancel');
+    const confirmTitleEl = doc.getElementById('kiosk-approve-title');
+    const confirmDescEl = doc.getElementById('kiosk-approve-desc');
+    const confirmErrorEl = doc.getElementById('kiosk-approve-confirm-error');
+    const confirmBtn = doc.getElementById('btn-kiosk-approve-confirm');
+    const cancelBtn = doc.getElementById('btn-kiosk-approve-cancel');
 
-    const doneTitleEl = document.getElementById('kiosk-approve-done-title');
-    const doneMsgEl = document.getElementById('kiosk-approve-done-msg');
+    const doneTitleEl = doc.getElementById('kiosk-approve-done-title');
+    const doneMsgEl = doc.getElementById('kiosk-approve-done-msg');
 
-    const token = (new URLSearchParams(window.location.search).get('token') || '').trim();
+    const token = (new URLSearchParams(search).get('token') || '').trim();
     if (!token) {
         if (errorMsgEl) {
             errorMsgEl.textContent = 'No pairing token was provided. Scan the QR code on the display board again.';
@@ -99,8 +112,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     try {
         const [inspectData, authStatus] = await Promise.all([
-            apiFetch(`api/kiosk_pairing.php?action=inspect&token=${encodeURIComponent(token)}`),
-            apiFetch('api/auth.php?action=status')
+            apiFetchFn(`api/kiosk_pairing.php?action=inspect&token=${encodeURIComponent(token)}`),
+            apiFetchFn('api/auth.php?action=status')
         ]);
 
         if (!inspectData || inspectData.status !== 'pending') {
@@ -132,8 +145,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (loginBtn) loginBtn.disabled = true;
 
             try {
-                await apiFetch('api/auth.php?action=login', 'POST', { username, password });
-                const authStatus = await apiFetch('api/auth.php?action=status');
+                await apiFetchFn('api/auth.php?action=login', 'POST', { username, password });
+                const authStatus = await apiFetchFn('api/auth.php?action=status');
                 renderAuthState(authStatus);
             } catch (err) {
                 if (loginErrorEl) loginErrorEl.textContent = err?.message || 'Invalid credentials.';
@@ -147,7 +160,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         switchAccountBtn.addEventListener('click', async () => {
             switchAccountBtn.disabled = true;
             try {
-                await apiFetch('api/auth.php?action=logout', 'POST');
+                await apiFetchFn('api/auth.php?action=logout', 'POST');
             } catch (_) {
                 // Show login panel regardless so another account can sign in
             } finally {
@@ -166,7 +179,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (confirmErrorEl) confirmErrorEl.textContent = '';
 
             try {
-                const res = await apiFetch('api/kiosk_pairing.php?action=approve', 'POST', { token });
+                const res = await apiFetchFn('api/kiosk_pairing.php?action=approve', 'POST', { token });
                 const actionDone = res?.action || pendingAction;
                 if (doneTitleEl) {
                     doneTitleEl.textContent = actionDone === 'enable' ? 'Kiosk Mode Enabled' : 'Kiosk Mode Disabled';
@@ -178,8 +191,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             } catch (err) {
                 try {
                     const [inspectData, authStatus] = await Promise.all([
-                        apiFetch(`api/kiosk_pairing.php?action=inspect&token=${encodeURIComponent(token)}`),
-                        apiFetch('api/auth.php?action=status')
+                        apiFetchFn(`api/kiosk_pairing.php?action=inspect&token=${encodeURIComponent(token)}`),
+                        apiFetchFn('api/auth.php?action=status')
                     ]);
                     if (!inspectData || inspectData.status !== 'pending') {
                         showTokenError(inspectData?.status);
@@ -205,7 +218,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             cancelBtn.disabled = true;
             if (confirmBtn) confirmBtn.disabled = true;
             try {
-                await apiFetch('api/kiosk_pairing.php?action=cancel', 'POST', { token });
+                await apiFetchFn('api/kiosk_pairing.php?action=cancel', 'POST', { token });
             } catch (_) {
                 // Ignore cancel errors and confirm locally
             }
@@ -214,4 +227,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             showPanel('done');
         });
     }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    initKioskApprovePage();
 });

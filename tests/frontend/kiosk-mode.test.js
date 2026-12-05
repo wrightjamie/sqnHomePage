@@ -492,5 +492,41 @@ describe('Kiosk Utility & 5-Tap Logo Exit Gesture', () => {
             expect(onExitSuccess).toHaveBeenCalledTimes(1);
             expect(manualDetailsEl).toBeTruthy();
         });
+
+        it('sets localStorage, logs out, closes dialog, and triggers onEnableSuccess when manual enable login has set_kiosk', async () => {
+            buildDom();
+            setLocalStorageKiosk(false);
+            const onEnableSuccess = jest.fn();
+            const apiFetchMock = jest.fn()
+                .mockResolvedValueOnce({ token: '4'.repeat(48), action: 'enable' })
+                .mockResolvedValueOnce({ message: 'Logged in' })
+                .mockResolvedValueOnce({ logged_in: true, permissions: ['view_displayboard', 'set_kiosk'] })
+                .mockResolvedValueOnce({ message: 'Logged out' });
+
+            setupKioskExitGesture({
+                logoEl,
+                dialogEl,
+                isKioskActiveFn: () => false,
+                apiFetchFn: apiFetchMock,
+                onEnableSuccess,
+                qrCodeFactory: () => ({ svg: () => '<svg></svg>' }),
+                pollIntervalMs: 60000
+            });
+
+            for (let i = 0; i < 5; i++) logoEl.click();
+            await flushPromises();
+            expect(titleEl.textContent).toBe('Enable Kiosk Mode');
+            expect(submitBtn.textContent).toBe('Enable Kiosk Mode');
+
+            usernameInput.value = 'staff_user';
+            passwordInput.value = 'password';
+            formEl.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+            await flushPromises();
+
+            expect(isLocalStorageKioskEnabled()).toBe(true);
+            expect(apiFetchMock).toHaveBeenCalledWith('api/auth.php?action=logout', 'POST');
+            expect(dialogEl.hasAttribute('open')).toBe(false);
+            expect(onEnableSuccess).toHaveBeenCalledTimes(1);
+        });
     });
 });
