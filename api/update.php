@@ -157,6 +157,15 @@ try {
         $currentVersion = 9;
     }
 
+    if ($currentVersion < 10) {
+        // Version 10: Track displayboard_last_updated timestamp for automatic slideshow refresh
+        $stmt = $pdo->prepare("INSERT OR IGNORE INTO settings (`key`, `value`) VALUES ('displayboard_last_updated', ?)");
+        $stmt->execute([(string)(int)round(microtime(true) * 1000)]);
+
+        $pdo->exec("UPDATE settings SET value = '10' WHERE key = 'db_version'");
+        $currentVersion = 10;
+    }
+
 } catch (PDOException $e) {
     error_log("Database Update Error: " . $e->getMessage());
     die(IS_DEBUG ? "Database Update Error: " . $e->getMessage() : "Database Update Error.");

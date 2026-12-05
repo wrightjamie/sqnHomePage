@@ -1,0 +1,251 @@
+import fs from 'fs';
+import path from 'path';
+import {
+    formatLocalIsoDate,
+    parseLocalIsoDate,
+    formatProgrammeDateHeading,
+    normalizeProgrammeSlideMode,
+    createDisplayboardUpdateMonitor
+} from '../../js/utils/displayboard-sync.js';
+
+describe('Display Board Date & Mode Utilities', () => {
+    it('formats local dates cleanly without UTC offset drift', () => {
+        const d = new Date(2026, 11, 5, 23, 55, 0); // Dec 5, 2026 23:55 local time
+        expect(formatLocalIsoDate(d)).toBe('2026-12-05');
+    });
+
+    it('parses YYYY-MM-DD in local calendar time and rejects invalid dates', () => {
+        const parsed = parseLocalIsoDate('2026-12-07');
+        expect(parsed).toBeInstanceOf(Date);
+        expect(parsed.getFullYear()).toBe(2026);
+        expect(parsed.getMonth()).toBe(11);
+        expect(parsed.getDate()).toBe(7);
+
+        expect(parseLocalIsoDate('2026-02-31')).toBeNull();
+        expect(parseLocalIsoDate('not-a-date')).toBeNull();
+        expect(parseLocalIsoDate(null)).toBeNull();
+    });
+
+    it('formats programme date heading for local weekday and falls back cleanly', () => {
+        const heading = formatProgrammeDateHeading('2026-12-07', 'en-GB');
+        expect(heading).toContain('Monday');
+        expect(heading).toContain('December');
+        expect(heading).toContain('2026');
+        expect(heading).toContain('7');
+
+        expect(formatProgrammeDateHeading('Unknown')).toBe('Unknown');
+        expect(formatProgrammeDateHeading('')).toBe('Unknown');
+    });
+
+    it('normalizes legacy today and empty modes to next while preserving following and specific', () => {
+        expect(normalizeProgrammeSlideMode('today')).toBe('next');
+        expect(normalizeProgrammeSlideMode('')).toBe('next');
+        expect(normalizeProgrammeSlideMode(null)).toBe('next');
+        expect(normalizeProgrammeSlideMode(undefined)).toBe('next');
+        expect(normalizeProgrammeSlideMode('next')).toBe('next');
+        expect(normalizeProgrammeSlideMode('following')).toBe('following');
+        expect(normalizeProgrammeSlideMode('specific')).toBe('specific');
+    });
+});
+
+describe('createDisplayboardUpdateMonitor', () => {
+    beforeEach(() => {
+        jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+        jest.useRealTimers();
+    });
+
+    it('does not refresh when checkNow matches recorded baseline', async () => {
+        const fetchUpdatesFn = jest.fn().mockResolvedValue({
+            last_updated: 1700000001000,
+            server_date: '2026-12-05'
+        });
+        const onContentUpdated = jest.fn();
+        const onDayRolledOver = jest.fn();
+
+        const monitor = createDisplayboardUpdateMonitor({
+            fetchUpdatesFn,
+            onContentUpdated,
+            onDayRolledOver,
+            getLocalDateFn: () => '2026-12-05'
+        });
+
+        monitor.recordBaseline({
+            lastUpdated: 1700000001000,
+            serverDate: '2026-12-05',
+            localDate: '2026-12-05'
+        });
+
+        const res = await monitor.checkNow();
+        expect(res).toEqual({ refreshed: null });
+        expect(onContentUpdated).not.toHaveBeenCalled();
+        expect(onDayRolledOver).not.toHaveBeenCalled();
+    });
+
+    it('triggers onContentUpdated when last_updated advances and updates baseline', async () => {
+        const fetchUpdatesFn = jest.fn()
+            .mockResolvedValueOnce({ last_updated: 2000, server_date: '2026-12-05' })
+            .mockResolvedValueOnce({ last_updated: 2000, server_date: '2026-12-05' });
+        const onContentUpdated = jest.fn().mockResolvedValue(undefined);
+        const onDayRolledOver = jest.fn();
+
+        const monitor = createDisplayboardUpdateMonitor({
+            fetchUpdatesFn,
+            onContentUpdated,
+            onDayRolledOver,
+            getLocalDateFn: () => '2026-12-05'
+        });
+        monitor.recordBaseline({ lastUpdated: 1000, serverDate: '2026-12-05', localDate: '2026-12-05' });
+
+        const first = await monitor.checkNow();
+        expect(first).toEqual({ refreshed: 'content' });
+        expect(onContentUpdated).toHaveBeenCalledTimes(1);
+        expect(onDayRolledOver).not.toHaveBeenCalled();
+
+        const second = await monitor.checkNow();
+        expect(second).toEqual({ refreshed: null });
+        expect(onContentUpdated).toHaveBeenCalledTimes(1);
+    });
+
+    it('triggers onDayRolledOver when server_date or local date rolls past midnight without DB edits', async () => {
+        let localDate = '2026-12-05';
+        const fetchUpdatesFn = jest.fn()
+            .mockResolvedValueOnce({ last_updated: 1000, server_date: '2026-12-06' })
+            .mockResolvedValueOnce({ last_updated: 1000, server_date: '2026-12-06' });
+        const onContentUpdated = jest.fn();
+        const onDayRolledOver = jest.fn().mockResolvedValue(undefined);
+
+        const monitor = createDisplayboardUpdateMonitor({
+            fetchUpdatesFn,
+            onContentUpdated,
+            onDayRolledOver,
+            getLocalDateFn: () => localDate
+        });
+        monitor.recordBaseline({ lastUpdated: 1000, serverDate: '2026-12-05', localDate: '2026-12-05' });
+
+        const serverRoll = await monitor.checkNow();
+        expect(serverRoll).toEqual({ refreshed: 'day_rollover' });
+        expect(onDayRolledOver).toHaveBeenCalledTimes(1);
+        expect(onContentUpdated).not.toHaveBeenCalled();
+
+        // Now local midnight rolls independently on client
+        localDate = '2026-12-07';
+        const localRoll = await monitor.checkNow();
+        expect(localRoll).toEqual({ refreshed: 'day_rollover' });
+        expect(onDayRolledOver).toHaveBeenCalledTimes(2);
+    });
+
+    it('defers refreshes when shouldDeferFn is true without losing pending updates', async () => {
+        let deferred = true;
+        const fetchUpdatesFn = jest.fn().mockResolvedValue({ last_updated: 2000, server_date: '2026-12-05' });
+        const onContentUpdated = jest.fn().mockResolvedValue(undefined);
+
+        const monitor = createDisplayboardUpdateMonitor({
+            fetchUpdatesFn,
+            onContentUpdated,
+            shouldDeferFn: () => deferred,
+            getLocalDateFn: () => '2026-12-05'
+        });
+        monitor.recordBaseline({ lastUpdated: 1000, serverDate: '2026-12-05', localDate: '2026-12-05' });
+
+        // Deferred before fetch
+        expect(await monitor.checkNow()).toEqual({ deferred: true });
+        expect(fetchUpdatesFn).not.toHaveBeenCalled();
+        expect(onContentUpdated).not.toHaveBeenCalled();
+
+        // Unblock, then re-defer mid-flight so fetch runs but baseline must NOT advance
+        deferred = false;
+        const fetchDuringInteraction = jest.fn()
+            .mockImplementationOnce(async () => {
+                deferred = true;
+                return { last_updated: 2000, server_date: '2026-12-05' };
+            })
+            .mockResolvedValueOnce({ last_updated: 2000, server_date: '2026-12-05' });
+        const midFlightMonitor = createDisplayboardUpdateMonitor({
+            fetchUpdatesFn: fetchDuringInteraction,
+            onContentUpdated,
+            shouldDeferFn: () => deferred,
+            getLocalDateFn: () => '2026-12-05'
+        });
+        midFlightMonitor.recordBaseline({ lastUpdated: 1000, serverDate: '2026-12-05', localDate: '2026-12-05' });
+
+        expect(await midFlightMonitor.checkNow()).toEqual({ deferred: true });
+        expect(onContentUpdated).not.toHaveBeenCalled();
+
+        // Interaction finishes -> next check applies pending update
+        deferred = false;
+        expect(await midFlightMonitor.checkNow()).toEqual({ refreshed: 'content' });
+        expect(onContentUpdated).toHaveBeenCalledTimes(1);
+    });
+
+    it('handles network errors quietly without throwing or wedging future checks', async () => {
+        const fetchUpdatesFn = jest.fn()
+            .mockRejectedValueOnce(new Error('Network down'))
+            .mockResolvedValueOnce({ last_updated: 2000, server_date: '2026-12-05' });
+        const onContentUpdated = jest.fn().mockResolvedValue(undefined);
+
+        const monitor = createDisplayboardUpdateMonitor({
+            fetchUpdatesFn,
+            onContentUpdated,
+            getLocalDateFn: () => '2026-12-05'
+        });
+        monitor.recordBaseline({ lastUpdated: 1000, serverDate: '2026-12-05', localDate: '2026-12-05' });
+
+        expect(await monitor.checkNow()).toEqual({ error: true });
+        expect(onContentUpdated).not.toHaveBeenCalled();
+
+        expect(await monitor.checkNow()).toEqual({ refreshed: 'content' });
+        expect(onContentUpdated).toHaveBeenCalledTimes(1);
+    });
+
+    it('wires and cleans up polling interval, visibilitychange, and online listeners via start/stop', async () => {
+        const fetchUpdatesFn = jest.fn().mockResolvedValue({ last_updated: 1000, server_date: '2026-12-05' });
+        const monitor = createDisplayboardUpdateMonitor({
+            fetchUpdatesFn,
+            pollIntervalMs: 60000,
+            getLocalDateFn: () => '2026-12-05',
+            doc: document,
+            win: window
+        });
+        monitor.recordBaseline({ lastUpdated: 1000, serverDate: '2026-12-05', localDate: '2026-12-05' });
+
+        monitor.start();
+        jest.advanceTimersByTime(60000);
+        await Promise.resolve();
+        expect(fetchUpdatesFn).toHaveBeenCalledTimes(1);
+
+        Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+        document.dispatchEvent(new Event('visibilitychange'));
+        await Promise.resolve();
+        expect(fetchUpdatesFn).toHaveBeenCalledTimes(2);
+
+        window.dispatchEvent(new Event('online'));
+        await Promise.resolve();
+        expect(fetchUpdatesFn).toHaveBeenCalledTimes(3);
+
+        monitor.stop();
+        jest.advanceTimersByTime(120000);
+        document.dispatchEvent(new Event('visibilitychange'));
+        window.dispatchEvent(new Event('online'));
+        await Promise.resolve();
+        expect(fetchUpdatesFn).toHaveBeenCalledTimes(3);
+    });
+});
+
+describe('Display Board Source Contracts', () => {
+    const root = path.resolve(__dirname, '../..');
+    const displayboardPhp = fs.readFileSync(path.join(root, 'pages/displayboard.php'), 'utf8');
+    const displayboardJs = fs.readFileSync(path.join(root, 'js/display-board.js'), 'utf8');
+    const indexCss = fs.readFileSync(path.join(root, 'css/pages/index.css'), 'utf8');
+
+    it('uses native prog-settings-dialog, check_updates polling, and clean revert call without hex in kiosk CSS', () => {
+        expect(displayboardPhp).toContain('id="prog-settings-dialog"');
+        expect(displayboardJs).toContain('api/slides.php?action=check_updates');
+        expect(displayboardJs).not.toContain('window.loadProgrammeSlidesData');
+
+        const kioskSection = indexCss.slice(indexCss.indexOf('/* Kiosk (slideshow-only) mode */'));
+        expect(kioskSection).not.toMatch(/#[0-9a-fA-F]{3,8}/);
+    });
+});

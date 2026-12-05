@@ -72,3 +72,182 @@ export function normalizeProgrammeSlideMode(mode) {
     if (mode === 'following') return 'following';
     return 'next';
 }
+
+/**
+ * Creates a periodic and lifecycle-aware monitor that detects remote displayboard database
+ * updates (`last_updated`) and midnight/server date rollovers, deferring refreshes while
+ * editing, modal dialogs, or temporary date shifts are active.
+ *
+ * @param {Object} options
+ * @param {Function} options.fetchUpdatesFn - Async function returning `{ last_updated, server_date }`.
+ * @param {Function} [options.onContentUpdated] - Callback invoked when `last_updated` changes.
+ * @param {Function} [options.onDayRolledOver] - Callback invoked when server or local date changes.
+ * @param {Function} [options.shouldDeferFn] - Predicate returning true when refreshes should be deferred.
+ * @param {number} [options.pollIntervalMs=60000] - Polling interval in milliseconds.
+ * @param {Function} [options.getLocalDateFn] - Function returning current local `YYYY-MM-DD` date.
+ * @param {Document|null} [options.doc=globalThis.document] - Document object for `visibilitychange`.
+ * @param {Window|null} [options.win=globalThis.window] - Window object for `online`.
+ * @returns {{ start: Function, stop: Function, checkNow: Function, recordBaseline: Function }} Monitor controller.
+ */
+export function createDisplayboardUpdateMonitor({
+    fetchUpdatesFn,
+    onContentUpdated = async () => {},
+    onDayRolledOver = async () => {},
+    shouldDeferFn = () => false,
+    pollIntervalMs = 60000,
+    getLocalDateFn = () => formatLocalIsoDate(new Date()),
+    doc = typeof document !== 'undefined' ? document : null,
+    win = typeof window !== 'undefined' ? window : null
+} = {}) {
+    let lastKnownUpdate = null;
+    let lastKnownServerDate = null;
+    let lastKnownLocalDate = typeof getLocalDateFn === 'function' ? getLocalDateFn() : null;
+    let intervalId = null;
+    let inFlight = false;
+    let visibilityHandler = null;
+    let onlineHandler = null;
+
+    /**
+     * Records known server/local baseline values without triggering refresh callbacks.
+     *
+     * @param {Object} [baseline]
+     * @param {number|string|null} [baseline.lastUpdated] - Known DB update timestamp.
+     * @param {string|null} [baseline.serverDate] - Known server `YYYY-MM-DD` date.
+     * @param {string|null} [baseline.localDate] - Optional override for local `YYYY-MM-DD` date.
+     */
+    function recordBaseline({ lastUpdated, serverDate, localDate } = {}) {
+        if (lastUpdated !== undefined && lastUpdated !== null && Number.isFinite(Number(lastUpdated))) {
+            lastKnownUpdate = Number(lastUpdated);
+        }
+        if (typeof serverDate === 'string' && serverDate !== '') {
+            lastKnownServerDate = serverDate;
+        }
+        if (typeof localDate === 'string' && localDate !== '') {
+            lastKnownLocalDate = localDate;
+        } else if (typeof getLocalDateFn === 'function') {
+            lastKnownLocalDate = getLocalDateFn();
+        }
+    }
+
+    /**
+     * Checks the server status and current local date, invoking `onContentUpdated` or
+     * `onDayRolledOver` when changes are detected and not deferred.
+     *
+     * @returns {Promise<Object>} Status result object describing what occurred.
+     */
+    async function checkNow() {
+        if (inFlight) {
+            return { skipped: true };
+        }
+        if (typeof shouldDeferFn === 'function' && shouldDeferFn()) {
+            return { deferred: true };
+        }
+
+        inFlight = true;
+        try {
+            const status = typeof fetchUpdatesFn === 'function' ? await fetchUpdatesFn() : null;
+
+            if (typeof shouldDeferFn === 'function' && shouldDeferFn()) {
+                return { deferred: true };
+            }
+
+            const remoteUpdated = (
+                status
+                && status.last_updated !== undefined
+                && status.last_updated !== null
+                && Number.isFinite(Number(status.last_updated))
+            ) ? Number(status.last_updated) : null;
+            const remoteServerDate = (status && typeof status.server_date === 'string' && status.server_date !== '')
+                ? status.server_date
+                : null;
+            const currentLocalDate = typeof getLocalDateFn === 'function' ? getLocalDateFn() : null;
+
+            if (lastKnownUpdate !== null && remoteUpdated !== null && remoteUpdated !== lastKnownUpdate) {
+                lastKnownUpdate = remoteUpdated;
+                if (remoteServerDate) lastKnownServerDate = remoteServerDate;
+                if (currentLocalDate) lastKnownLocalDate = currentLocalDate;
+                await onContentUpdated(status);
+                return { refreshed: 'content' };
+            }
+
+            if (lastKnownUpdate === null && remoteUpdated !== null) {
+                lastKnownUpdate = remoteUpdated;
+            }
+
+            const serverRolled = Boolean(lastKnownServerDate && remoteServerDate && remoteServerDate !== lastKnownServerDate);
+            const localRolled = Boolean(lastKnownLocalDate && currentLocalDate && currentLocalDate !== lastKnownLocalDate);
+
+            if (serverRolled || localRolled) {
+                if (remoteServerDate) lastKnownServerDate = remoteServerDate;
+                if (currentLocalDate) lastKnownLocalDate = currentLocalDate;
+                await onDayRolledOver(status);
+                return { refreshed: 'day_rollover' };
+            }
+
+            if (lastKnownServerDate === null && remoteServerDate) {
+                lastKnownServerDate = remoteServerDate;
+            }
+            if (lastKnownLocalDate === null && currentLocalDate) {
+                lastKnownLocalDate = currentLocalDate;
+            }
+
+            return { refreshed: null };
+        } catch (_err) {
+            return { error: true };
+        } finally {
+            inFlight = false;
+        }
+    }
+
+    /**
+     * Stops polling timer and detaches visibility/online listeners.
+     */
+    function stop() {
+        if (intervalId !== null) {
+            clearInterval(intervalId);
+            intervalId = null;
+        }
+        if (visibilityHandler && doc && typeof doc.removeEventListener === 'function') {
+            doc.removeEventListener('visibilitychange', visibilityHandler);
+            visibilityHandler = null;
+        }
+        if (onlineHandler && win && typeof win.removeEventListener === 'function') {
+            win.removeEventListener('online', onlineHandler);
+            onlineHandler = null;
+        }
+    }
+
+    /**
+     * Starts periodic polling and attaches `visibilitychange` / `online` triggers.
+     */
+    function start() {
+        stop();
+        intervalId = setInterval(() => {
+            checkNow();
+        }, pollIntervalMs);
+
+        if (doc && typeof doc.addEventListener === 'function') {
+            visibilityHandler = () => {
+                if (!doc.visibilityState || doc.visibilityState === 'visible') {
+                    checkNow();
+                }
+            };
+            doc.addEventListener('visibilitychange', visibilityHandler);
+        }
+
+        if (win && typeof win.addEventListener === 'function') {
+            onlineHandler = () => {
+                checkNow();
+            };
+            win.addEventListener('online', onlineHandler);
+        }
+    }
+
+    return {
+        start,
+        stop,
+        checkNow,
+        recordBaseline
+    };
+}
+

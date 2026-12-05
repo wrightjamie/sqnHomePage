@@ -6,6 +6,7 @@ import { setupDragAndDrop } from "./utils/dragDrop.js";
 import { escapeHtml, sanitizeUrl } from "./utils/sanitize.js";
 import { isKioskModeActive, setupKioskExitGesture } from "./utils/kiosk.js";
 import {
+    createDisplayboardUpdateMonitor,
     formatProgrammeDateHeading,
     normalizeProgrammeSlideMode
 } from "./utils/displayboard-sync.js";
@@ -14,7 +15,8 @@ import {
 const DISPLAY_CONFIG = {
     DEFAULT_INTERVAL_MS: 10000,
     INITIAL_LOAD_DELAY_MS: 50,
-    PROGRAMME_REVERT_TIMEOUT_MS: 30000
+    PROGRAMME_REVERT_TIMEOUT_MS: 30000,
+    UPDATE_POLL_INTERVAL_MS: 60000
 };
 
 const isKioskMode = isKioskModeActive();
@@ -29,6 +31,14 @@ let isPaused = false;
 let editMode = false;
 let currentSetId = null;
 let INTERVAL_MS = DISPLAY_CONFIG.DEFAULT_INTERVAL_MS;
+
+const updateMonitor = createDisplayboardUpdateMonitor({
+    fetchUpdatesFn: () => apiFetch('api/slides.php?action=check_updates', 'GET', null, { silent: true }),
+    shouldDeferFn: () => editMode || Boolean(document.querySelector('dialog[open], .modal:not(.hidden), .programme-slide-container[data-temp-shifted="true"]')),
+    pollIntervalMs: DISPLAY_CONFIG.UPDATE_POLL_INTERVAL_MS,
+    onContentUpdated: () => Promise.all([loadGlobalConfig(), loadActiveSet()]),
+    onDayRolledOver: () => loadProgrammeSlidesData()
+});
 
 // DOM Elements
 const viewer = document.getElementById('slide-viewer');
@@ -345,6 +355,12 @@ let allActiveSets = [];
 async function loadActiveSet() {
     try {
         const data = await apiFetch('api/slides.php?action=active_set');
+        if (data) {
+            updateMonitor.recordBaseline({
+                lastUpdated: data.last_updated,
+                serverDate: data.server_date
+            });
+        }
         
         if (data && data.sets && data.sets.length > 0) {
             allActiveSets = data.sets;
@@ -564,6 +580,7 @@ setupKioskExitGesture({
 
 // Load slides on start
 loadActiveSet();
+updateMonitor.start();
 
 
 // --- Edit Mode Logic ---
@@ -609,6 +626,7 @@ function exitEditMode() {
     
     renderAllSlides();
     startCarousel();
+    updateMonitor.checkNow();
 }
 
 // --- Inline Editing ---
@@ -1029,6 +1047,7 @@ const shiftProgrammeSlideDate = function(btn, targetDate) {
                 if (typeof isPaused !== 'undefined' && isPaused) togglePause();
                 c.autoPaused = false;
             }
+            updateMonitor.checkNow();
         }, DISPLAY_CONFIG.PROGRAMME_REVERT_TIMEOUT_MS);
     }
 };

@@ -45,4 +45,15 @@ describe('apiFetch', () => {
     await expect(apiFetch('/test-endpoint')).rejects.toThrow('Custom error message');
     expect(Toast.show).toHaveBeenCalledWith('Custom error message', 'error');
   });
+
+  it('should reject without showing Toast when silent is true', async () => {
+    global.fetch.mockResolvedValueOnce({
+      ok: false,
+      status: 503,
+      json: async () => ({ success: false, error: 'Temporarily unavailable' })
+    });
+
+    await expect(apiFetch('/test-endpoint', 'GET', null, { silent: true })).rejects.toThrow('Temporarily unavailable');
+    expect(Toast.show).not.toHaveBeenCalled();
+  });
 });

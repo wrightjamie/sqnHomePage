@@ -103,8 +103,12 @@ class SecurityAndSchemaTest extends TestCase {
         }
         require __DIR__ . '/../../api/update.php';
 
-        $this->assertSame(9, $currentVersion);
-        $this->assertSame('9', $pdo->query("SELECT value FROM settings WHERE key = 'db_version'")->fetchColumn());
+        $this->assertSame(10, $currentVersion);
+        $this->assertSame('10', $pdo->query("SELECT value FROM settings WHERE key = 'db_version'")->fetchColumn());
+
+        $lastUpdated = $pdo->query("SELECT value FROM settings WHERE key = 'displayboard_last_updated'")->fetchColumn();
+        $this->assertNotFalse($lastUpdated);
+        $this->assertTrue(is_numeric($lastUpdated) && (int)$lastUpdated > 0);
 
         $kioskTable = $pdo->query("SELECT name FROM sqlite_master WHERE type='table' AND name='kiosk_pairing_tokens'")->fetchColumn();
         $this->assertSame('kiosk_pairing_tokens', $kioskTable);
@@ -183,6 +187,10 @@ class SecurityAndSchemaTest extends TestCase {
 
             $kioskTable = $pdo->query("SELECT name FROM sqlite_master WHERE type='table' AND name='kiosk_pairing_tokens'")->fetchColumn();
             $this->assertSame('kiosk_pairing_tokens', $kioskTable);
+
+            $lastUpdated = $pdo->query("SELECT value FROM settings WHERE key = 'displayboard_last_updated'")->fetchColumn();
+            $this->assertNotFalse($lastUpdated);
+            $this->assertTrue(is_numeric($lastUpdated) && (int)$lastUpdated > 0);
         } finally {
             $pdo = null;
             gc_collect_cycles();
@@ -265,5 +273,29 @@ class SecurityAndSchemaTest extends TestCase {
             }
             @rmdir($tmpDir);
         }
+    }
+
+    public function testDisplayboardLastUpdatedHelpersEnforceMonotonicity(): void {
+        $pdo = new PDO('sqlite::memory:');
+        $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+
+        // Missing settings table safely yields 0
+        $this->assertSame(0, getDisplayboardLastUpdated($pdo));
+
+        $pdo->exec("CREATE TABLE settings (`key` TEXT PRIMARY KEY, `value` TEXT NOT NULL)");
+        $this->assertSame(0, getDisplayboardLastUpdated($pdo));
+
+        $first = touchDisplayboardLastUpdated($pdo, 1700000000000);
+        $this->assertSame(1700000000000, $first);
+        $this->assertSame(1700000000000, getDisplayboardLastUpdated($pdo));
+
+        // Passing the exact same millisecond timestamp still strictly increments
+        $second = touchDisplayboardLastUpdated($pdo, 1700000000000);
+        $this->assertSame(1700000000001, $second);
+        $this->assertSame(1700000000001, getDisplayboardLastUpdated($pdo));
+
+        // Older clock reading never moves timestamp backwards
+        $third = touchDisplayboardLastUpdated($pdo, 1600000000000);
+        $this->assertSame(1700000000002, $third);
     }
 }

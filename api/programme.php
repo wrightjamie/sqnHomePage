@@ -107,6 +107,7 @@ if ($method === 'POST' && $action === 'config') {
     $jsonConfig = json_encode($data);
     $stmt = $pdo->prepare("INSERT OR REPLACE INTO settings (`key`, `value`) VALUES ('programme_config', ?)");
     $stmt->execute([$jsonConfig]);
+    touchDisplayboardLastUpdated($pdo);
     jsonResponse(['success' => true, 'message' => 'Config saved']);
 }
 
@@ -122,6 +123,9 @@ if ($method === 'POST' && $action === 'rename_references') {
 
     try {
         $result = propagateProgrammeRename($pdo, $type, $oldValue, $newValue, true);
+        if ($result['updated_months'] > 0) {
+            touchDisplayboardLastUpdated($pdo);
+        }
         jsonResponse([
             'success' => true,
             'updated_nights' => $result['matching_nights'],
@@ -246,6 +250,7 @@ if ($method === 'POST' && $action === 'month') {
     $stmt->execute([json_encode($newCache)]);
     } // End of if (hasPermission($pdo, 'edit_programme'))
     
+    touchDisplayboardLastUpdated($pdo);
     jsonResponse(['success' => true, 'message' => 'Month saved']);
 }
 

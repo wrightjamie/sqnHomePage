@@ -91,10 +91,28 @@ if ($method === 'GET' && $action === 'active_set') {
             $allSets[] = $set;
         }
         
-        jsonResponse(['sets' => $allSets]);
+        jsonResponse([
+            'sets' => $allSets,
+            'last_updated' => getDisplayboardLastUpdated($pdo),
+            'server_date' => date('Y-m-d')
+        ]);
     } else {
-        jsonResponse(['sets' => []]);
+        jsonResponse([
+            'sets' => [],
+            'last_updated' => getDisplayboardLastUpdated($pdo),
+            'server_date' => date('Y-m-d')
+        ]);
     }
+    exit;
+}
+
+// Lightweight polling endpoint for display board update checks
+if ($method === 'GET' && $action === 'check_updates') {
+    requirePermission($pdo, 'view_displayboard');
+    jsonResponse([
+        'last_updated' => getDisplayboardLastUpdated($pdo),
+        'server_date' => date('Y-m-d')
+    ]);
     exit;
 }
 
@@ -132,7 +150,9 @@ if ($method === 'GET') {
         if ($name === '') $name = 'New Set';
         $stmt = $pdo->prepare("INSERT INTO slide_sets (name, icon) VALUES (?, ?)");
         $stmt->execute([$name, $icon]);
-        jsonResponse(['id' => $pdo->lastInsertId()]);
+        $setId = $pdo->lastInsertId();
+        touchDisplayboardLastUpdated($pdo);
+        jsonResponse(['id' => $setId]);
     } elseif ($action === 'create_slide') {
         $setId = $data['slide_set_id'] ?? null;
         $type = $data['type'] ?? '';
@@ -147,7 +167,9 @@ if ($method === 'GET') {
         
         $stmt = $pdo->prepare("INSERT INTO slides (slide_set_id, type, content, display_order) VALUES (?, ?, ?, ?)");
         $stmt->execute([$setId, $type, $content, $order]);
-        jsonResponse(['id' => $pdo->lastInsertId()]);
+        $slideId = $pdo->lastInsertId();
+        touchDisplayboardLastUpdated($pdo);
+        jsonResponse(['id' => $slideId]);
     } elseif ($action === 'update_slide') {
         $slideId = $data['slide_id'] ?? null;
         $type = $data['type'] ?? '';
@@ -158,6 +180,7 @@ if ($method === 'GET') {
 
         $stmt = $pdo->prepare("UPDATE slides SET type = ?, content = ? WHERE id = ?");
         $stmt->execute([$type, $content, $slideId]);
+        touchDisplayboardLastUpdated($pdo);
         jsonResponse(['message' => 'Success']);
     } elseif ($action === 'set_active') {
         $setId = $data['set_id'] ?? null;
@@ -173,6 +196,7 @@ if ($method === 'GET') {
         
         $stmt = $pdo->prepare("UPDATE slide_sets SET is_active = ? WHERE id = ?");
         $stmt->execute([$newState, $setId]);
+        touchDisplayboardLastUpdated($pdo);
         jsonResponse(['message' => 'Success']);
     } elseif ($action === 'reorder_slides') {
         $orderedIds = $data['ordered_ids'] ?? [];
@@ -184,6 +208,7 @@ if ($method === 'GET') {
                 $stmt->execute([$order, $id]);
                 $order++;
             }
+            touchDisplayboardLastUpdated($pdo);
             $pdo->commit();
             jsonResponse(['message' => 'Success']);
         } catch (PDOException $e) {
@@ -200,6 +225,7 @@ if ($method === 'GET') {
                 $stmt->execute([$order, $id]);
                 $order++;
             }
+            touchDisplayboardLastUpdated($pdo);
             $pdo->commit();
             jsonResponse(['message' => 'Success']);
         } catch (PDOException $e) {
@@ -212,6 +238,7 @@ if ($method === 'GET') {
         $id = $_GET['id'] ?? 0;
         $stmt = $pdo->prepare("DELETE FROM slides WHERE id = ?");
         $stmt->execute([$id]);
+        touchDisplayboardLastUpdated($pdo);
         jsonResponse(['message' => 'Success']);
     }
 }

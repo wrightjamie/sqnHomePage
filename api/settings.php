@@ -34,6 +34,7 @@ if ($method === 'POST' && $action === 'global_config') {
     $json_value = json_encode($data);
     $stmt = $pdo->prepare("INSERT OR REPLACE INTO settings (`key`, `value`) VALUES ('global_config', ?)");
     if ($stmt->execute([$json_value])) {
+        touchDisplayboardLastUpdated($pdo);
         jsonResponse(['success' => true]);
     } else {
         jsonError('Database error', 500);
