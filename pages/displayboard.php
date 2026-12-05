@@ -1,12 +1,12 @@
 <?php if (!defined('IN_ROUTER')) { die('Direct access not permitted'); } ?>
 <?php
-
-
 // pages/displayboard.php
 require_once 'api/config.php';
 require_once 'api/utils.php';
 
 requirePagePermission($pdo, 'view_displayboard');
+
+$isKiosk = isKioskModeRequest();
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -15,42 +15,40 @@ requirePagePermission($pdo, 'view_displayboard');
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sqn Display Board</title>
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet" />
+    <?php if (!$isKiosk): ?>
     <link href="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.snow.css" rel="stylesheet">
-    <link rel="stylesheet" href="css/core.css">
-    <link rel="stylesheet" href="css/components.css">
-    <link rel="stylesheet" href="css/pages/index.css">
+    <?php endif; ?>
+    <link rel="stylesheet" href="css/core.css?v=<?= file_exists(__DIR__ . '/../css/core.css') ? filemtime(__DIR__ . '/../css/core.css') : '1' ?>">
+    <link rel="stylesheet" href="css/components.css?v=<?= file_exists(__DIR__ . '/../css/components.css') ? filemtime(__DIR__ . '/../css/components.css') : '1' ?>">
+    <link rel="stylesheet" href="css/pages/index.css?v=<?= file_exists(__DIR__ . '/../css/pages/index.css') ? filemtime(__DIR__ . '/../css/pages/index.css') : '1' ?>">
     <link rel="icon" href="uploads/roundel.svg" type="image/svg+xml">
 </head>
-<body>
+<body<?= $isKiosk ? ' class="kiosk-mode"' : '' ?>>
     <div id="display-container" class="flex-col">
         <!-- Slides will be rendered here -->
         <div id="slide-viewer"></div>
 
+        <?php if (!$isKiosk): ?>
         <!-- Slideshow Selection Menu -->
         <div id="slideshow-menu" class="hidden">
             <!-- Tabs will be dynamically inserted here -->
         </div>
 
         <!-- Interactive UI Layer -->
-        <?php
-
- include 'components/menu.php'; ?>
+        <?php include 'components/menu.php'; ?>
+        <?php endif; ?>
     </div>
 
     <!-- Brand Swoosh Sidebar -->
     <header id="swoosh-sidebar">
         <div class="swoosh-desktop">
             <?php
-
-
                 $swooshOrientation = 'vertical';
                 include 'components/swoosh.php';
             ?>
         </div>
         <div class="swoosh-mobile">
             <?php
-
-
                 $swooshOrientation = 'horizontal';
                 $swooshClass = 'header-swoosh-svg';
                 include 'components/swoosh.php';
@@ -67,8 +65,8 @@ requirePagePermission($pdo, 'view_displayboard');
         </div>
     </header>
 
+    <?php if (!$isKiosk): ?>
     <!-- Modals -->
-
     <div id="reorder-modal" class="modal hidden">
         <div class="modal-content flex-col">
             <h2>Reorder Slides</h2>
@@ -82,14 +80,15 @@ requirePagePermission($pdo, 'view_displayboard');
         </div>
     </div>
 
-        <?php
-
- include 'components/gallery.php'; ?>
-        <?php include 'components/image_editor.php'; ?>
+    <?php include 'components/gallery.php'; ?>
+    <?php include 'components/image_editor.php'; ?>
 
     <script src="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.js"></script>
+    <?php endif; ?>
     <script src="js/qrcode.min.js"></script>
+    <?php if (!$isKiosk): ?>
     <script type="module" src="js/utils/image-editor.js?v=<?= file_exists(__DIR__ . '/../js/utils/image-editor.js') ? filemtime(__DIR__ . '/../js/utils/image-editor.js') : '1' ?>"></script>
+    <?php endif; ?>
     <script type="module" src="js/display-board.js?v=<?= file_exists(__DIR__ . '/../js/display-board.js') ? filemtime(__DIR__ . '/../js/display-board.js') : '1' ?>"></script>
 </body>
 </html>

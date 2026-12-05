@@ -473,4 +473,18 @@ function jsonError($message, $statusCode = 400, $exit = true) {
     echo json_encode(['success' => false, 'error' => $message]);
     if($exit) exit;
 }
+
+/**
+ * Determines whether kiosk (slideshow-only) mode is enabled via the `kiosk` URL parameter.
+ * Accepts `?kiosk`, `?kiosk=1`, `?kiosk=true`, etc., while rejecting `0`, `false`, `off`, `no`.
+ *
+ * @return bool
+ */
+function isKioskModeRequest(): bool {
+    if (!array_key_exists('kiosk', $_GET)) {
+        return false;
+    }
+    $val = strtolower(trim((string)$_GET['kiosk']));
+    return !in_array($val, ['0', 'false', 'off', 'no'], true);
+}
 ?>

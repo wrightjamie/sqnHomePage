@@ -1,6 +1,7 @@
 <?php
 // index.php - Main Router
 require_once 'api/config.php';
+require_once 'api/utils.php';
 
 define('IN_ROUTER', true);
 
@@ -21,7 +22,13 @@ try {
     // Ignore db errors for routing fallback
 }
 
-$page = isset($_GET['page']) ? $_GET['page'] : $default_page;
+if (isset($_GET['page'])) {
+    $page = $_GET['page'];
+} elseif (isKioskModeRequest()) {
+    $page = 'displayboard';
+} else {
+    $page = $default_page;
+}
 
 // Validate the requested page
 if (!in_array($page, $allowed_pages)) {

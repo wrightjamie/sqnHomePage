@@ -147,4 +147,24 @@ class SecurityAndSchemaTest extends TestCase {
         // manage_settings always overrides to edit
         $this->assertSame('edit', resolveDocumentAccess(['4' => 'hidden'], 4, 'Custom', true));
     }
+
+    public function testIsKioskModeRequest(): void {
+        $prevGet = $_GET ?? [];
+        try {
+            $_GET = [];
+            $this->assertFalse(isKioskModeRequest());
+
+            foreach (['', '1', 'true', 'yes', 'on'] as $truthy) {
+                $_GET = ['kiosk' => $truthy];
+                $this->assertTrue(isKioskModeRequest(), "Expected true for kiosk='{$truthy}'");
+            }
+
+            foreach (['0', 'false', 'FALSE', 'off', 'no'] as $falsy) {
+                $_GET = ['kiosk' => $falsy];
+                $this->assertFalse(isKioskModeRequest(), "Expected false for kiosk='{$falsy}'");
+            }
+        } finally {
+            $_GET = $prevGet;
+        }
+    }
 }

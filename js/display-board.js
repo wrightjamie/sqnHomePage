@@ -12,6 +12,13 @@ const DISPLAY_CONFIG = {
     PROGRAMME_REVERT_TIMEOUT_MS: 30000
 };
 
+const isKioskMode = document.body.classList.contains('kiosk-mode') || (() => {
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has('kiosk')) return false;
+    const val = (params.get('kiosk') || '').trim().toLowerCase();
+    return !['0', 'false', 'off', 'no'].includes(val);
+})();
+
 let currentSlides = [];
 let currentIndex = 0;
 let slideInterval = null;
@@ -338,7 +345,8 @@ async function loadActiveSet() {
             allActiveSets = [];
             currentSlides = [];
             currentSetId = null;
-            document.getElementById('slideshow-menu').classList.add('hidden');
+            const menuEl = document.getElementById('slideshow-menu');
+            if (menuEl) menuEl.classList.add('hidden');
             viewer.innerHTML = '<div class="slide active"><h1>No Active Slides</h1><p>Please log in to admin to set up slides.</p></div>';
         }
     } catch (e) {
@@ -351,6 +359,7 @@ async function loadActiveSet() {
  */
 function renderSlideshowMenu() {
     const menu = document.getElementById('slideshow-menu');
+    if (isKioskMode || !menu) return;
     if (allActiveSets.length <= 1) {
         menu.classList.add('hidden');
         return;
@@ -464,7 +473,7 @@ function startCarousel() {
     if (slideInterval) clearInterval(slideInterval);
     if (!isPaused && !editMode) {
         slideInterval = setInterval(nextSlide, INTERVAL_MS);
-        btnPausePlay.innerHTML = '<span class="material-symbols-outlined">pause</span>';
+        if (btnPausePlay) btnPausePlay.innerHTML = '<span class="material-symbols-outlined">pause</span>';
         if (menuTriggerIcon) menuTriggerIcon.textContent = 'slideshow';
     }
 }
@@ -485,16 +494,16 @@ function togglePause() {
     isPaused = !isPaused;
     if (isPaused) {
         clearInterval(slideInterval);
-        btnPausePlay.innerHTML = '<span class="material-symbols-outlined">play_arrow</span>';
+        if (btnPausePlay) btnPausePlay.innerHTML = '<span class="material-symbols-outlined">play_arrow</span>';
         if (menuTriggerIcon) menuTriggerIcon.textContent = 'play_circle';
     } else {
         startCarousel();
     }
 }
 
-btnNext.addEventListener('click', nextSlide);
-btnPrev.addEventListener('click', prevSlide);
-btnPausePlay.addEventListener('click', togglePause);
+if (btnNext) btnNext.addEventListener('click', nextSlide);
+if (btnPrev) btnPrev.addEventListener('click', prevSlide);
+if (btnPausePlay) btnPausePlay.addEventListener('click', togglePause);
 
 document.addEventListener('keydown', (e) => {
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable) return;
@@ -535,15 +544,20 @@ loadActiveSet();
  * Enters edit mode for the slideshow.
  */
 function enterEditMode() {
+    if (isKioskMode) return;
     editMode = true;
     if (slideInterval) clearInterval(slideInterval);
-    btnEditMode.innerHTML = '<span class="material-symbols-outlined">edit_off</span> View';
-    btnEditMode.title = "Exit Edit Mode";
+    if (btnEditMode) {
+        btnEditMode.innerHTML = '<span class="material-symbols-outlined">edit_off</span> View';
+        btnEditMode.title = "Exit Edit Mode";
+    }
     
     // Switch pause icon to paused state for visual feedback
-    btnPausePlay.innerHTML = '<span class="material-symbols-outlined">play_arrow</span>';
-    btnPausePlay.style.opacity = '0.3'; // disabled look
-    btnPausePlay.style.pointerEvents = 'none';
+    if (btnPausePlay) {
+        btnPausePlay.innerHTML = '<span class="material-symbols-outlined">play_arrow</span>';
+        btnPausePlay.style.opacity = '0.3'; // disabled look
+        btnPausePlay.style.pointerEvents = 'none';
+    }
 
     renderAllSlides();
 }
@@ -554,11 +568,15 @@ function enterEditMode() {
 function exitEditMode() {
     editMode = false;
     
-    btnEditMode.innerHTML = '<span class="material-symbols-outlined">edit</span> Edit';
-    btnEditMode.title = "Edit Mode";
+    if (btnEditMode) {
+        btnEditMode.innerHTML = '<span class="material-symbols-outlined">edit</span> Edit';
+        btnEditMode.title = "Edit Mode";
+    }
     
-    btnPausePlay.style.opacity = '1';
-    btnPausePlay.style.pointerEvents = 'auto';
+    if (btnPausePlay) {
+        btnPausePlay.style.opacity = '1';
+        btnPausePlay.style.pointerEvents = 'auto';
+    }
     isPaused = false;
     
     renderAllSlides();
@@ -728,14 +746,14 @@ function openReorderModal() {
     reorderModal.classList.remove('hidden');
 }
 
-document.getElementById('btn-cancel-reorder').addEventListener('click', () => {
-    reorderModal.classList.add('hidden');
+document.getElementById('btn-cancel-reorder')?.addEventListener('click', () => {
+    reorderModal?.classList.add('hidden');
 });
 
-document.getElementById('btn-save-reorder').addEventListener('click', async function saveReorder() {
+document.getElementById('btn-save-reorder')?.addEventListener('click', async function saveReorder() {
     const ids = Array.from(document.getElementById('reorder-list').children).map(el => el.getAttribute('data-id'));
     await apiFetch('api/slides.php?action=reorder_slides', 'POST', { ordered_ids: ids });
-    document.getElementById('reorder-modal').classList.add('hidden');
+    document.getElementById('reorder-modal')?.classList.add('hidden');
     await loadActiveSet();
 });
 
@@ -750,18 +768,20 @@ let galleryTargetSlideId = null;
  * @param {number|string} slideId - The ID of the slide requesting the image.
  */
 async function openGalleryForSlide(slideId) {
-    if (!editMode) return;
+    if (!editMode || isKioskMode) return;
     if (currentlyEditing) return; // block
     galleryTargetSlideId = slideId;
     galleryPage = 1;
     await fetchGallery();
-    galleryModal.classList.remove('hidden');
+    galleryModal?.classList.remove('hidden');
 }
 
-const galleryPagination = new Pagination('gallery-pagination', (page) => {
-    galleryPage = page;
-    fetchGallery();
-});
+const galleryPagination = document.getElementById('gallery-pagination')
+    ? new Pagination('gallery-pagination', (page) => {
+        galleryPage = page;
+        fetchGallery();
+    })
+    : null;
 
 let galleryImagesCache = [];
 /**
@@ -771,7 +791,7 @@ async function fetchGallery() {
     const data = await apiFetch(`api/images.php?action=list&page=${galleryPage}`);
     
     const grid = document.getElementById('gallery-grid');
-    if (data && data.images) {
+    if (data && data.images && grid) {
         galleryImagesCache = data.images;
         grid.innerHTML = data.images.map(img => `
             <div class="gallery-img-container position-relative">
@@ -783,17 +803,19 @@ async function fetchGallery() {
         `).join('');
     }
     
-    galleryPagination.render(data.page, data.pages);
+    if (galleryPagination) {
+        galleryPagination.render(data.page, data.pages);
+    }
 }
 
-document.getElementById('btn-close-gallery').addEventListener('click', () => {
-    galleryModal.classList.add('hidden');
+document.getElementById('btn-close-gallery')?.addEventListener('click', () => {
+    galleryModal?.classList.add('hidden');
     galleryTargetSlideId = null;
 });
 
 
 
-document.getElementById('btn-upload-new').addEventListener('click', () => {
+document.getElementById('btn-upload-new')?.addEventListener('click', () => {
     if (window.ImageEditor) {
         window.ImageEditor.openNew({
             buttonText: 'Accept Image',
@@ -1000,12 +1022,12 @@ function renderProgrammeNight(container, data) {
     const dateFormatted = d.toLocaleDateString(undefined, options);
     
     let editActionHtml = '';
-    if (typeof editMode !== 'undefined' && editMode) {
+    if (!isKioskMode && typeof editMode !== 'undefined' && editMode) {
         editActionHtml = `<button class="btn-primary ml-md" data-action="openProgrammeSettings" data-id="${slideId}" title="Slide Settings"><span class="material-symbols-outlined">settings</span></button>`;
     }
 
-    let prevBtnHtml = prevDate ? `<button data-action="shiftProgrammeSlideDate" data-date="${prevDate}" class="prog-nav-btn prog-nav-left" title="Previous Parade Night"><span class="material-symbols-outlined">chevron_left</span></button>` : '';
-    let nextBtnHtml = nextDate ? `<button data-action="shiftProgrammeSlideDate" data-date="${nextDate}" class="prog-nav-btn prog-nav-right" title="Next Parade Night"><span class="material-symbols-outlined">chevron_right</span></button>` : '';
+    let prevBtnHtml = (!isKioskMode && prevDate) ? `<button data-action="shiftProgrammeSlideDate" data-date="${prevDate}" class="prog-nav-btn prog-nav-left" title="Previous Parade Night"><span class="material-symbols-outlined">chevron_left</span></button>` : '';
+    let nextBtnHtml = (!isKioskMode && nextDate) ? `<button data-action="shiftProgrammeSlideDate" data-date="${nextDate}" class="prog-nav-btn prog-nav-right" title="Next Parade Night"><span class="material-symbols-outlined">chevron_right</span></button>` : '';
 
     let html = `<div class="prog-slide-header">
         <div class="flex-align-center">

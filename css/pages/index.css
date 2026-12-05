@@ -674,3 +674,15 @@ body {
         object-fit: cover;
     }
 }
+
+/* Kiosk (slideshow-only) mode */
+body.kiosk-mode {
+    user-select: none;
+}
+
+body.kiosk-mode #top-right-controls,
+body.kiosk-mode #bottom-right-controls,
+body.kiosk-mode #slideshow-menu,
+body.kiosk-mode .prog-nav-btn {
+    display: none !important;
+}
