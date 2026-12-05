@@ -356,24 +356,57 @@ body {
     margin-top: 2rem;
 }
 
-/* Modal form overrides */
-.prog-settings-modal {
-    max-width: 400px;
-    color: #000;
+/* Programme Settings Dialog */
+dialog.prog-settings-dialog {
+    margin: auto;
+    padding: var(--space-lg);
+    width: min(25rem, calc(100vw - 2rem));
+    border: 1px solid var(--color-secondary);
+    border-radius: var(--space-sm);
+    background: var(--raf-white);
+    color: var(--color-text);
+    box-shadow: 0 0.75rem 2rem color-mix(in srgb, var(--color-primary) 35%, transparent);
+}
+
+dialog.prog-settings-dialog:modal {
+    overscroll-behavior: contain;
+    max-height: calc(100dvh - 2rem);
+    overflow-y: auto;
+}
+
+dialog.prog-settings-dialog::backdrop {
+    background: color-mix(in srgb, var(--color-primary) 55%, transparent);
+    backdrop-filter: blur(4px);
+    overflow: hidden;
+    overscroll-behavior: contain;
+}
+
+.prog-settings-dialog-body {
+    gap: var(--space-sm);
+}
+
+.prog-settings-dialog-body h2 {
+    margin: 0 0 var(--space-xs);
+    color: var(--color-primary);
+    font-size: var(--font-lg);
 }
 
 .prog-form-label {
     display: block;
-    margin-bottom: 0.25rem;
+    margin-bottom: var(--space-xs);
     font-weight: bold;
+    color: var(--color-text);
 }
 
 .prog-form-input {
     width: 100%;
     padding: var(--space-sm);
     margin-bottom: var(--space-md);
-    border-radius: 0.25rem;
-    border: 1px solid #ccc;
+    border-radius: var(--space-xs);
+    border: 1px solid color-mix(in srgb, var(--color-secondary) 45%, transparent);
+    background: var(--raf-white);
+    color: var(--color-text);
+    font-size: var(--font-md);
 }
 
 /* Logo */

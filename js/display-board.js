@@ -5,6 +5,10 @@ import { Pagination } from "./components/Pagination.js";
 import { setupDragAndDrop } from "./utils/dragDrop.js";
 import { escapeHtml, sanitizeUrl } from "./utils/sanitize.js";
 import { isKioskModeActive, setupKioskExitGesture } from "./utils/kiosk.js";
+import {
+    formatProgrammeDateHeading,
+    normalizeProgrammeSlideMode
+} from "./utils/displayboard-sync.js";
 
 // Configuration
 const DISPLAY_CONFIG = {
@@ -41,12 +45,20 @@ const galleryModal = document.getElementById('gallery-modal');
 const reorderModal = document.getElementById('reorder-modal');
 
 /**
- * Closes all open modals (login, gallery, reorder) by adding the 'hidden' class.
+ * Closes all open modals (login, gallery, reorder, programme settings).
  */
 function closeAllModals() {
     [loginModal, galleryModal, reorderModal].forEach(m => {
         if (m) m.classList.add('hidden');
     });
+    const progDialog = document.getElementById('prog-settings-dialog');
+    if (progDialog) {
+        if (typeof progDialog.close === 'function') {
+            if (progDialog.open) progDialog.close();
+        } else {
+            progDialog.removeAttribute('open');
+        }
+    }
 }
 
 
@@ -203,10 +215,12 @@ function renderImageSlide(slide, data, titleHtml) {
  * @returns {string} The HTML string for the programme slide container.
  */
 function renderProgrammeSlide(slide, data, titleHtml) {
+    const mode = normalizeProgrammeSlideMode(data.mode);
+    const specificDate = data.specificDate || '';
     return `
         <div class="slide-content slide-content-programme">
             ${titleHtml}
-            <div class="programme-slide-container" id="prog-container-${slide.id}" data-slide-id="${slide.id}" data-mode="${data.mode || 'next'}" data-date="${data.specificDate || ''}" data-orig-mode="${data.mode || 'next'}" data-orig-date="${data.specificDate || ''}">
+            <div class="programme-slide-container" id="prog-container-${escapeHtml(slide.id)}" data-slide-id="${escapeHtml(slide.id)}" data-mode="${escapeHtml(mode)}" data-date="${escapeHtml(specificDate)}" data-orig-mode="${escapeHtml(mode)}" data-orig-date="${escapeHtml(specificDate)}">
                 <div class="programme-loading-container"><span class="material-symbols-outlined programme-loading-spinner">autorenew</span></div>
             </div>
         </div>`;
@@ -960,20 +974,20 @@ async function loadProgrammeSlidesData() {
     if (containers.length === 0) return;
     
     for (const container of containers) {
-        const mode = container.getAttribute('data-mode');
+        const mode = normalizeProgrammeSlideMode(container.getAttribute('data-mode'));
         const specificDate = container.getAttribute('data-date');
         
-        let url = `api/programme.php?action=night&mode=${mode}`;
+        let url = `api/programme.php?action=night&mode=${encodeURIComponent(mode)}`;
         if (mode === 'specific' && specificDate) {
-            url += `&date=${specificDate}`;
+            url += `&date=${encodeURIComponent(specificDate)}`;
         }
         
         try {
             const data = await apiFetch(url);
-            if (data && data.night) {
+            if (data) {
                 renderProgrammeNight(container, data);
             } else {
-                container.innerHTML = `<div class="prog-empty-msg"><h2>No Programme Found</h2><p>For date: ${escapeHtml(data ? data.date : 'Unknown')}</p></div>`;
+                container.innerHTML = `<div class="prog-empty-msg"><h2>No Programme Found</h2><p>For date: Unknown</p></div>`;
             }
         } catch (e) {
             console.error("loadProgrammeSlidesData error:", e);
@@ -994,6 +1008,7 @@ const shiftProgrammeSlideDate = function(btn, targetDate) {
     if (c) {
         c.setAttribute('data-mode', 'specific');
         c.setAttribute('data-date', targetDate);
+        c.setAttribute('data-temp-shifted', 'true');
         loadProgrammeSlidesData();
         
         // Pause slideshow if not already paused
@@ -1004,9 +1019,10 @@ const shiftProgrammeSlideDate = function(btn, targetDate) {
         
         if (c.revertTimeout) clearTimeout(c.revertTimeout);
         c.revertTimeout = setTimeout(() => {
+            c.removeAttribute('data-temp-shifted');
             c.setAttribute('data-mode', c.getAttribute('data-orig-mode'));
             c.setAttribute('data-date', c.getAttribute('data-orig-date'));
-            window.loadProgrammeSlidesData();
+            loadProgrammeSlidesData();
             
             // Resume if we auto-paused it
             if (c.autoPaused) {
@@ -1028,36 +1044,41 @@ function renderProgrammeNight(container, data) {
     const dateStr = data.date;
     const prevDate = data.prev_date;
     const nextDate = data.next_date;
-    const monthNotes = data.month_comments || [];
+    const monthNotes = data.month_notes || data.month_comments || [];
 
     const slideId = container.getAttribute('data-slide-id');
-    const d = new Date(dateStr);
-    const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
-    const dateFormatted = d.toLocaleDateString(undefined, options);
+    const dateFormatted = formatProgrammeDateHeading(dateStr);
     
     let editActionHtml = '';
     if (!isKioskMode && typeof editMode !== 'undefined' && editMode) {
-        editActionHtml = `<button class="btn-primary ml-md" data-action="openProgrammeSettings" data-id="${slideId}" title="Slide Settings"><span class="material-symbols-outlined">settings</span></button>`;
+        editActionHtml = `<button class="btn-primary ml-md" data-action="openProgrammeSettings" data-id="${escapeHtml(slideId)}" title="Slide Settings"><span class="material-symbols-outlined">settings</span></button>`;
     }
 
-    let prevBtnHtml = prevDate ? `<button data-action="shiftProgrammeSlideDate" data-date="${prevDate}" class="prog-nav-btn prog-nav-left" title="Previous Parade Night"><span class="material-symbols-outlined">chevron_left</span></button>` : '';
-    let nextBtnHtml = nextDate ? `<button data-action="shiftProgrammeSlideDate" data-date="${nextDate}" class="prog-nav-btn prog-nav-right" title="Next Parade Night"><span class="material-symbols-outlined">chevron_right</span></button>` : '';
+    let prevBtnHtml = prevDate ? `<button data-action="shiftProgrammeSlideDate" data-date="${escapeHtml(prevDate)}" class="prog-nav-btn prog-nav-left" title="Previous Parade Night"><span class="material-symbols-outlined">chevron_left</span></button>` : '';
+    let nextBtnHtml = nextDate ? `<button data-action="shiftProgrammeSlideDate" data-date="${escapeHtml(nextDate)}" class="prog-nav-btn prog-nav-right" title="Next Parade Night"><span class="material-symbols-outlined">chevron_right</span></button>` : '';
 
     let html = `<div class="prog-slide-header">
         <div class="flex-align-center">
             ${prevBtnHtml}
             ${nextBtnHtml}
-            <h2 class="prog-slide-date-title">${dateFormatted}</h2>
+            <h2 class="prog-slide-date-title">${escapeHtml(dateFormatted)}</h2>
         </div>
         <div>
             ${editActionHtml}
         </div>
     </div>`;
+
+    if (!night) {
+        html += `<div class="prog-empty-msg"><h2>No Programme Found</h2><p>For date: ${escapeHtml(dateStr || 'Unknown')}</p></div>`;
+        container.innerHTML = html;
+        return;
+    }
     
     html += `<div class="prog-slide-body">`;
     
     // Uniform & Notes side by side or stacked
     html += `<div class="prog-info-cards">`;
+    
     
     if (night.uniform) {
         let unifStyleStr = "";
@@ -1164,69 +1185,127 @@ function renderProgrammeNight(container, data) {
     container.innerHTML = html;
 }
 
-// Setup Programme Slide edit modal
-function openProgrammeSettings(slideId) {
-    // We can inject a modal or just prompt for now. Let's create a custom modal for this.
-    let modal = document.getElementById('prog-settings-modal');
-    if (!modal) {
-        modal = document.createElement('div');
-        modal.id = 'prog-settings-modal';
-        modal.className = 'modal';
-        modal.innerHTML = `
-            <div class="modal-content prog-settings-modal">
-                <h2>Programme Slide Settings</h2>
+/**
+ * Returns the native `<dialog id="prog-settings-dialog">` element, creating and wiring it once if missing.
+ *
+ * @returns {HTMLDialogElement} The programme settings dialog element.
+ */
+function ensureProgrammeSettingsDialog() {
+    let dialog = document.getElementById('prog-settings-dialog');
+    if (!dialog) {
+        dialog = document.createElement('dialog');
+        dialog.id = 'prog-settings-dialog';
+        dialog.className = 'prog-settings-dialog';
+        dialog.setAttribute('aria-labelledby', 'prog-settings-dialog-title');
+        dialog.setAttribute('closedby', 'any');
+        dialog.innerHTML = `
+            <div class="prog-settings-dialog-body flex-col">
+                <h2 id="prog-settings-dialog-title">Programme Slide Settings</h2>
                 <input type="hidden" id="prog-slide-id">
-                
-                <label class="prog-form-label">Date Mode</label>
+
+                <label for="prog-slide-mode" class="prog-form-label">Date Mode</label>
                 <select id="prog-slide-mode" class="prog-form-input">
-                    <option value="next">Next Parade Night</option>
-                    <option value="today">Today</option>
+                    <option value="next">Tonight / Next Parade Night</option>
+                    <option value="following">Following Parade Night (After Tonight)</option>
                     <option value="specific">Specific Date</option>
                 </select>
-                
+
                 <div id="prog-slide-date-container" class="hidden">
-                    <label class="prog-form-label">Specific Date</label>
+                    <label for="prog-slide-date" class="prog-form-label">Specific Date</label>
                     <input type="date" id="prog-slide-date" class="prog-form-input">
                 </div>
-                
-                <div class="flex-justify-end">
-                    <button class="btn btn-secondary" data-action="closeProgrammeSettings">Cancel</button>
-                    <button class="btn btn-primary" data-action="saveProgrammeSettings">Save</button>
+
+                <div class="flex-row gap-sm justify-end">
+                    <button type="button" class="btn btn-secondary" data-action="closeProgrammeSettings">Cancel</button>
+                    <button type="button" class="btn btn-primary" data-action="saveProgrammeSettings">Save</button>
                 </div>
             </div>
         `;
-        document.body.appendChild(modal);
-        
-        document.getElementById('prog-slide-mode').addEventListener('change', (e) => {
-            document.getElementById('prog-slide-date-container').style.display = e.target.value === 'specific' ? 'block' : 'none';
-        });
+        document.body.appendChild(dialog);
     }
-    
+
+    if (!dialog.dataset.bound) {
+        dialog.dataset.bound = 'true';
+        const modeSelect = document.getElementById('prog-slide-mode');
+        const dateContainer = document.getElementById('prog-slide-date-container');
+        if (modeSelect && dateContainer) {
+            modeSelect.addEventListener('change', (e) => {
+                dateContainer.classList.toggle('hidden', e.target.value !== 'specific');
+            });
+        }
+
+        if (typeof HTMLDialogElement !== 'undefined' && !('closedBy' in HTMLDialogElement.prototype)) {
+            const isOutside = (e) => {
+                const rect = dialog.getBoundingClientRect();
+                return e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom;
+            };
+            let pressedOutside = false;
+            dialog.addEventListener('pointerdown', (e) => {
+                pressedOutside = isOutside(e);
+            });
+            dialog.addEventListener('pointerup', (e) => {
+                if (pressedOutside && isOutside(e)) {
+                    closeProgrammeSettings();
+                }
+                pressedOutside = false;
+            });
+        }
+    }
+
+    return dialog;
+}
+
+/**
+ * Closes the programme slide settings dialog.
+ */
+function closeProgrammeSettings() {
+    const dialog = document.getElementById('prog-settings-dialog');
+    if (!dialog) return;
+    if (typeof dialog.close === 'function') {
+        if (dialog.open) dialog.close();
+    } else {
+        dialog.removeAttribute('open');
+    }
+}
+
+/**
+ * Opens the programme slide settings dialog populated with the target slide's configuration.
+ *
+ * @param {number|string} slideId - The ID of the programme slide being configured.
+ */
+function openProgrammeSettings(slideId) {
+    const dialog = ensureProgrammeSettingsDialog();
     const slide = currentSlides.find(s => s.id == slideId);
+    if (!slide) return;
     const data = JSON.parse(slide.content);
-    
+    const normalizedMode = normalizeProgrammeSlideMode(data.mode);
+
     document.getElementById('prog-slide-id').value = slideId;
-    document.getElementById('prog-slide-mode').value = data.mode || 'next';
+    document.getElementById('prog-slide-mode').value = normalizedMode;
     document.getElementById('prog-slide-date').value = data.specificDate || '';
-    
-    document.getElementById('prog-slide-date-container').style.display = (data.mode === 'specific') ? 'block' : 'none';
-    
-    modal.classList.remove('hidden');
+    document.getElementById('prog-slide-date-container').classList.toggle('hidden', normalizedMode !== 'specific');
+
+    if (typeof dialog.showModal === 'function') {
+        if (!dialog.open) dialog.showModal();
+    } else {
+        dialog.setAttribute('open', '');
+    }
 }
 
 const saveProgrammeSettings = async function() {
     const slideId = document.getElementById('prog-slide-id').value;
-    const mode = document.getElementById('prog-slide-mode').value;
+    const mode = normalizeProgrammeSlideMode(document.getElementById('prog-slide-mode').value);
     const specificDate = document.getElementById('prog-slide-date').value;
     
     const slide = currentSlides.find(s => s.id == slideId);
+    if (!slide) return;
     const data = JSON.parse(slide.content);
     
     data.mode = mode;
-    data.specificDate = specificDate;
+    data.specificDate = mode === 'specific' ? specificDate : '';
     
     await updateSlide(slide.id, slide.type, data);
-    document.getElementById('prog-settings-modal').classList.add('hidden');
+    closeProgrammeSettings();
 };
 
 // Global Event Delegation
@@ -1267,7 +1346,7 @@ document.addEventListener('click', (e) => {
     } else if (action === 'shiftProgrammeSlideDate') {
         shiftProgrammeSlideDate(target, target.getAttribute('data-date'));
     } else if (action === 'closeProgrammeSettings') {
-        document.getElementById('prog-settings-modal').classList.add('hidden');
+        closeProgrammeSettings();
     } else if (action === 'saveProgrammeSettings') {
         saveProgrammeSettings();
     }

@@ -81,6 +81,30 @@ $isKiosk = isKioskModeRequest();
         </div>
     </div>
 
+    <dialog id="prog-settings-dialog" class="prog-settings-dialog" aria-labelledby="prog-settings-dialog-title" closedby="any">
+        <div class="prog-settings-dialog-body flex-col">
+            <h2 id="prog-settings-dialog-title">Programme Slide Settings</h2>
+            <input type="hidden" id="prog-slide-id">
+
+            <label for="prog-slide-mode" class="prog-form-label">Date Mode</label>
+            <select id="prog-slide-mode" class="prog-form-input">
+                <option value="next">Tonight / Next Parade Night</option>
+                <option value="following">Following Parade Night (After Tonight)</option>
+                <option value="specific">Specific Date</option>
+            </select>
+
+            <div id="prog-slide-date-container" class="hidden">
+                <label for="prog-slide-date" class="prog-form-label">Specific Date</label>
+                <input type="date" id="prog-slide-date" class="prog-form-input">
+            </div>
+
+            <div class="flex-row gap-sm justify-end">
+                <button type="button" class="btn btn-secondary" data-action="closeProgrammeSettings">Cancel</button>
+                <button type="button" class="btn btn-primary" data-action="saveProgrammeSettings">Save</button>
+            </div>
+        </div>
+    </dialog>
+
     <?php include 'components/gallery.php'; ?>
     <?php include 'components/image_editor.php'; ?>
 
