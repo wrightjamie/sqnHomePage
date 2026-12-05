@@ -15,6 +15,7 @@ import {
     renderRolesMatrixTable,
     PersonnelManager
 } from "./utils/programme-settings-editor.js";
+import { isLocalStorageKioskEnabled, setLocalStorageKiosk } from "./utils/kiosk.js";
 
 
 // js/admin.js
@@ -145,7 +146,19 @@ document.addEventListener('DOMContentLoaded', () => {
                     const rolesTab = document.getElementById('subtab-btn-roles');
                     if (rolesTab) rolesTab.classList.add('hidden');
                 }
+
+                const deviceKioskCard = document.getElementById('device-kiosk-settings-card');
+                if (deviceKioskCard) {
+                    if (currentUserPermissions.includes('set_kiosk')) {
+                        deviceKioskCard.classList.remove('hidden');
+                        renderDeviceKioskSettings();
+                    } else {
+                        deviceKioskCard.classList.add('hidden');
+                    }
+                }
             } else {
+                currentUserPermissions = [];
+                document.getElementById('device-kiosk-settings-card')?.classList.add('hidden');
                 loginSection.classList.remove('hidden');
                 adminSection.classList.add('hidden');
                 if (headerTitle) headerTitle.textContent = 'Login';
@@ -601,6 +614,53 @@ document.addEventListener('DOMContentLoaded', () => {
                 btn.disabled = false;
             }, ADMIN_CONFIG.BUTTON_RESET_TIMEOUT_MS);
         }
+    });
+
+    // --- Device Kiosk Mode Settings ---
+    function renderDeviceKioskSettings() {
+        const badge = document.getElementById('device-kiosk-status-badge');
+        const toggleBtn = document.getElementById('btn-toggle-device-kiosk');
+        if (!badge || !toggleBtn) return;
+
+        const active = isLocalStorageKioskEnabled();
+        badge.textContent = active ? 'Active' : 'Inactive';
+        badge.dataset.active = String(active);
+
+        if (active) {
+            toggleBtn.className = 'btn btn-danger mt-xs';
+            toggleBtn.innerHTML = '<span class="material-symbols-outlined">tv_off</span> Disable Kiosk Mode on This Device';
+        } else {
+            toggleBtn.className = 'btn btn-primary mt-xs';
+            toggleBtn.innerHTML = '<span class="material-symbols-outlined">tv</span> Enable Kiosk Mode on This Device';
+        }
+    }
+
+    document.getElementById('btn-toggle-device-kiosk')?.addEventListener('click', async () => {
+        if (!currentUserPermissions.includes('set_kiosk')) {
+            Toast.show('You do not have permission to set kiosk mode.', 'error');
+            return;
+        }
+
+        const currentlyEnabled = isLocalStorageKioskEnabled();
+        if (currentlyEnabled) {
+            setLocalStorageKiosk(false);
+            renderDeviceKioskSettings();
+            Toast.show('Kiosk mode disabled on this device.', 'success');
+            return;
+        }
+
+        const saved = setLocalStorageKiosk(true);
+        if (!saved) {
+            Toast.show('Could not access device storage to enable kiosk mode.', 'error');
+            return;
+        }
+
+        try {
+            await apiFetch('api/auth.php?action=logout', 'POST');
+        } catch (_) {
+            // Continue launching kiosk display board even if logout fails
+        }
+        window.location.href = 'index.php?page=displayboard';
     });
 
     // --- Menu Order Logic ---

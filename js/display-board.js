@@ -4,6 +4,7 @@ import { Toast } from "./components/Toast.js";
 import { Pagination } from "./components/Pagination.js";
 import { setupDragAndDrop } from "./utils/dragDrop.js";
 import { escapeHtml, sanitizeUrl } from "./utils/sanitize.js";
+import { isKioskModeActive, setupKioskExitGesture } from "./utils/kiosk.js";
 
 // Configuration
 const DISPLAY_CONFIG = {
@@ -12,12 +13,10 @@ const DISPLAY_CONFIG = {
     PROGRAMME_REVERT_TIMEOUT_MS: 30000
 };
 
-const isKioskMode = document.body.classList.contains('kiosk-mode') || (() => {
-    const params = new URLSearchParams(window.location.search);
-    if (!params.has('kiosk')) return false;
-    const val = (params.get('kiosk') || '').trim().toLowerCase();
-    return !['0', 'false', 'off', 'no'].includes(val);
-})();
+const isKioskMode = isKioskModeActive();
+if (isKioskMode) {
+    document.body.classList.add('kiosk-mode');
+}
 
 let currentSlides = [];
 let currentIndex = 0;
@@ -507,6 +506,7 @@ if (btnPausePlay) btnPausePlay.addEventListener('click', togglePause);
 
 document.addEventListener('keydown', (e) => {
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable) return;
+    if (e.target.closest && e.target.closest('dialog[open]')) return;
     
     if (e.code === 'Space') {
         e.preventDefault();
@@ -533,6 +533,16 @@ if (btnEditMode) {
         btnEditMode.blur();
     });
 }
+
+setupKioskExitGesture({
+    logoEl: document.getElementById('logo-container'),
+    dialogEl: document.getElementById('kiosk-exit-dialog'),
+    isKioskActiveFn: () => isKioskModeActive(),
+    apiFetchFn: apiFetch,
+    onExitSuccess: () => {
+        window.location.href = 'index.php?page=displayboard';
+    }
+});
 
 // Load slides on start
 loadActiveSet();

@@ -807,3 +807,25 @@ dialog.programme-rename-dialog h2 {
     box-shadow: 0 0.25rem 0.375rem rgba(0,0,0,0.1);
     z-index: 100;
 }
+
+.device-kiosk-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    font-size: var(--font-sm);
+    font-weight: 600;
+    background: var(--color-bg);
+    color: var(--color-muted);
+    border: 1px solid #ccc;
+}
+
+.device-kiosk-badge[data-active="true"] {
+    background: var(--raf-nav-1);
+    color: var(--raf-white);
+    border-color: var(--raf-nav-1);
+}
+
+#device-kiosk-settings-card #btn-toggle-device-kiosk {
+    margin-left: 0;
+}

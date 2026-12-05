@@ -215,6 +215,20 @@ require_once 'api/config.php';
                             <button class="btn btn-primary" type="button" id="btn-save-global-settings">Save Display Settings</button>
                         </div>
                     </div>
+
+                    <div id="device-kiosk-settings-card" class="mb-lg hidden">
+                        <h3 class="mb-sm">Device Kiosk Mode</h3>
+                        <div class="set-item mb-md flex-col items-start gap-sm">
+                            <p class="text-sm text-muted m-0">Lock this browser into slideshow-only Display Board mode using local device storage when the kiosk URL cannot be changed. To exit later on this device, tap the squadron logo 5 times and sign in.</p>
+                            <div class="flex-row align-center gap-sm mt-xs">
+                                <span class="font-bold text-sm">Status on this device:</span>
+                                <span id="device-kiosk-status-badge" class="device-kiosk-badge" data-active="false">Inactive</span>
+                            </div>
+                            <button class="btn btn-primary mt-xs" type="button" id="btn-toggle-device-kiosk">
+                                <span class="material-symbols-outlined">tv</span> Enable Kiosk Mode on This Device
+                            </button>
+                        </div>
+                    </div>
                 </div>
 
                 <div id="subtab-menu-order" class="sub-tab-content hidden">

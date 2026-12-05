@@ -14,6 +14,7 @@ requirePagePermission($pdo, 'view_home');
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>RAFAC Squadron Homepage</title>
+  <?php $kioskGuardMode = 'redirect'; include 'components/kiosk_guard.php'; ?>
   
   <!-- Favicon -->
   <link rel="icon" href="uploads/roundel.svg" type="image/svg+xml">

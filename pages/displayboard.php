@@ -24,6 +24,7 @@ $isKiosk = isKioskModeRequest();
     <link rel="icon" href="uploads/roundel.svg" type="image/svg+xml">
 </head>
 <body<?= $isKiosk ? ' class="kiosk-mode"' : '' ?>>
+    <?php $kioskGuardMode = 'apply'; include 'components/kiosk_guard.php'; ?>
     <div id="display-container" class="flex-col">
         <!-- Slides will be rendered here -->
         <div id="slide-viewer"></div>
@@ -85,6 +86,21 @@ $isKiosk = isKioskModeRequest();
 
     <script src="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.js"></script>
     <?php endif; ?>
+    <dialog id="kiosk-exit-dialog" class="kiosk-exit-dialog" aria-labelledby="kiosk-exit-dialog-title" closedby="any">
+        <form id="kiosk-exit-form" class="kiosk-exit-form flex-col" novalidate>
+            <h2 id="kiosk-exit-dialog-title">Exit Kiosk Mode</h2>
+            <p class="kiosk-exit-desc">Sign in with an account permitted to manage kiosk mode on this device.</p>
+            <label for="kiosk-exit-username" class="kiosk-exit-label">Username</label>
+            <input type="text" id="kiosk-exit-username" name="username" autocomplete="username" placeholder="Username" required>
+            <label for="kiosk-exit-password" class="kiosk-exit-label">Password</label>
+            <input type="password" id="kiosk-exit-password" name="password" autocomplete="current-password" placeholder="Password" required>
+            <p id="kiosk-exit-error" class="text-error kiosk-exit-error" role="alert"></p>
+            <div class="flex-row gap-sm kiosk-exit-actions">
+                <button type="button" id="btn-cancel-kiosk-exit" class="btn btn-secondary">Cancel</button>
+                <button type="submit" id="btn-confirm-kiosk-exit" class="btn btn-primary">Exit Kiosk Mode</button>
+            </div>
+        </form>
+    </dialog>
     <script src="js/qrcode.min.js"></script>
     <?php if (!$isKiosk): ?>
     <script type="module" src="js/utils/image-editor.js?v=<?= file_exists(__DIR__ . '/../js/utils/image-editor.js') ? filemtime(__DIR__ . '/../js/utils/image-editor.js') : '1' ?>"></script>

@@ -129,6 +129,17 @@ try {
         $currentVersion = 7;
     }
 
+    if ($currentVersion < 8) {
+        // Version 8: set_kiosk permission for device-local kiosk mode
+        $pdo->exec("INSERT OR IGNORE INTO permissions (name) VALUES ('set_kiosk')");
+        $pdo->exec("INSERT OR IGNORE INTO role_permissions (role_id, permission_id)
+            SELECT r.id, p.id FROM roles r, permissions p
+            WHERE p.name = 'set_kiosk' AND r.name IN ('Admin', 'Staff')");
+
+        $pdo->exec("UPDATE settings SET value = '8' WHERE key = 'db_version'");
+        $currentVersion = 8;
+    }
+
 } catch (PDOException $e) {
     error_log("Database Update Error: " . $e->getMessage());
     die(IS_DEBUG ? "Database Update Error: " . $e->getMessage() : "Database Update Error.");

@@ -79,7 +79,7 @@ class SecurityAndSchemaTest extends TestCase {
         }
     }
 
-    public function testSequentialMigrationsFromV1ToV7HandleMissingNcosAndDocuments(): void {
+    public function testSequentialMigrationsFromV1ToV8HandleMissingTablesAndPermissions(): void {
         $pdo = new PDO('sqlite::memory:');
         $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
@@ -103,8 +103,8 @@ class SecurityAndSchemaTest extends TestCase {
         }
         require __DIR__ . '/../../api/update.php';
 
-        $this->assertSame(7, $currentVersion);
-        $this->assertSame('7', $pdo->query("SELECT value FROM settings WHERE key = 'db_version'")->fetchColumn());
+        $this->assertSame(8, $currentVersion);
+        $this->assertSame('8', $pdo->query("SELECT value FROM settings WHERE key = 'db_version'")->fetchColumn());
 
         // Verify v4 created ncos with sort_order, v6 lowercased username, v7 created documents.access_roles, images.created_at, and edit_home
         $ncoCols = array_column($pdo->query("PRAGMA table_info(ncos)")->fetchAll(PDO::FETCH_ASSOC), 'name');
@@ -125,6 +125,66 @@ class SecurityAndSchemaTest extends TestCase {
             WHERE p.name = 'edit_home' AND r.name IN ('Admin', 'Staff')
         ")->fetchColumn();
         $this->assertEquals(2, $editHomeGranted);
+
+        // Verify v8 added set_kiosk for Admin and Staff only
+        $setKioskGranted = $pdo->query("
+            SELECT COUNT(*) FROM role_permissions rp
+            JOIN roles r ON r.id = rp.role_id
+            JOIN permissions p ON p.id = rp.permission_id
+            WHERE p.name = 'set_kiosk' AND r.name IN ('Admin', 'Staff')
+        ")->fetchColumn();
+        $this->assertEquals(2, $setKioskGranted);
+
+        $setKioskNco = $pdo->query("
+            SELECT COUNT(*) FROM role_permissions rp
+            JOIN roles r ON r.id = rp.role_id
+            JOIN permissions p ON p.id = rp.permission_id
+            WHERE p.name = 'set_kiosk' AND r.name = 'NCO'
+        ")->fetchColumn();
+        $this->assertEquals(0, $setKioskNco);
+    }
+
+    public function testFreshInitDbSeedsSetKioskForAdminAndStaffOnly(): void {
+        $tmpDir = sys_get_temp_dir() . '/sqn_init_test_' . bin2hex(random_bytes(4));
+        mkdir($tmpDir, 0755, true);
+        $dbPath = $tmpDir . '/test.sqlite';
+        $initScript = realpath(__DIR__ . '/../../api/init_db.php');
+
+        try {
+            $script = sprintf(
+                '$data_dir = %s; $db_file = %s; define("IN_INSTALLER", true); require %s;',
+                var_export($tmpDir, true),
+                var_export($dbPath, true),
+                var_export($initScript, true)
+            );
+            $cmd = escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($script) . ' 2>&1';
+            $output = [];
+            $exitCode = 0;
+            exec($cmd, $output, $exitCode);
+            $this->assertSame(0, $exitCode, "init_db failed: " . implode("\n", $output));
+
+            $pdo = new PDO('sqlite:' . $dbPath);
+            $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+
+            $rolesWithSetKiosk = $pdo->query("
+                SELECT r.name FROM roles r
+                JOIN role_permissions rp ON rp.role_id = r.id
+                JOIN permissions p ON p.id = rp.permission_id
+                WHERE p.name = 'set_kiosk'
+                ORDER BY r.name ASC
+            ")->fetchAll(PDO::FETCH_COLUMN);
+
+            $this->assertSame(['Admin', 'Staff'], $rolesWithSetKiosk);
+        } finally {
+            $iterator = new RecursiveIteratorIterator(
+                new RecursiveDirectoryIterator($tmpDir, RecursiveDirectoryIterator::SKIP_DOTS),
+                RecursiveIteratorIterator::CHILD_FIRST
+            );
+            foreach ($iterator as $item) {
+                $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname());
+            }
+            @rmdir($tmpDir);
+        }
     }
 
     public function testDocumentAccessRolesResolutionAndSanitization(): void {

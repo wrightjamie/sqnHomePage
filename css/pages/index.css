@@ -680,8 +680,73 @@ body.kiosk-mode {
     user-select: none;
 }
 
+body.kiosk-mode #logo-container {
+    pointer-events: auto;
+}
+
 body.kiosk-mode #top-right-controls,
 body.kiosk-mode #bottom-right-controls .hamburger-menu,
 body.kiosk-mode #slideshow-menu {
     display: none !important;
+}
+
+dialog.kiosk-exit-dialog {
+    margin: auto;
+    padding: var(--space-lg);
+    width: min(26rem, calc(100vw - 2rem));
+    border: 1px solid var(--color-secondary);
+    border-radius: var(--space-sm);
+    background: var(--raf-white);
+    color: var(--color-text);
+    box-shadow: 0 0.75rem 2rem rgba(0, 0, 0, 0.35);
+    user-select: text;
+}
+
+dialog.kiosk-exit-dialog::backdrop {
+    background: color-mix(in srgb, var(--color-primary) 55%, transparent);
+    backdrop-filter: blur(4px);
+}
+
+.kiosk-exit-form {
+    gap: var(--space-sm);
+}
+
+.kiosk-exit-dialog h2 {
+    margin: 0;
+    font-size: 1.25rem;
+    color: var(--color-primary);
+}
+
+.kiosk-exit-desc {
+    margin: 0;
+    font-size: var(--font-sm);
+    color: var(--color-muted);
+}
+
+.kiosk-exit-label {
+    font-size: var(--font-sm);
+    font-weight: bold;
+    color: var(--color-text);
+}
+
+.kiosk-exit-form input[type="text"],
+.kiosk-exit-form input[type="password"] {
+    width: 100%;
+    padding: var(--space-sm);
+    border: 1px solid var(--color-secondary);
+    border-radius: var(--space-xs);
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-size: var(--font-md);
+}
+
+.kiosk-exit-error {
+    min-height: 1.25rem;
+    margin: 0;
+    font-size: var(--font-sm);
+}
+
+.kiosk-exit-actions {
+    justify-content: flex-end;
+    margin-top: var(--space-xs);
 }
