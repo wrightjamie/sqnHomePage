@@ -33,10 +33,10 @@ $isKiosk = isKioskModeRequest();
         <div id="slideshow-menu" class="hidden">
             <!-- Tabs will be dynamically inserted here -->
         </div>
+        <?php endif; ?>
 
         <!-- Interactive UI Layer -->
         <?php include 'components/menu.php'; ?>
-        <?php endif; ?>
     </div>
 
     <!-- Brand Swoosh Sidebar -->

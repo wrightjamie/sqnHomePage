@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../api/utils.php';
 $currentPage = $page ?? ($_GET['page'] ?? 'displayboard');
+$isKioskMode = !empty($isKiosk);
 
 if (!isset($_SESSION['menu_order'])) {
     $stmt = $pdo->prepare("SELECT value FROM settings WHERE key = 'menu_order'");
@@ -15,6 +16,7 @@ if (!isset($_SESSION['menu_order'])) {
 $menuOrder = $_SESSION['menu_order'];
 ?>
 <div id="bottom-right-controls">
+    <?php if (!$isKioskMode): ?>
     <div class="hamburger-menu" tabindex="0">
         <div class="hamburger-trigger flex-center" title="Menu">
             <span class="material-symbols-outlined">menu</span>
@@ -51,6 +53,7 @@ $menuOrder = $_SESSION['menu_order'];
             <?php endif; ?>
         </div>
     </div>
+    <?php endif; ?>
     
     <?php if ($currentPage === 'displayboard'): ?>
         <div id="controls-wrapper" class="expandable-menu flex-center" tabindex="0">
@@ -66,6 +69,7 @@ $menuOrder = $_SESSION['menu_order'];
     <?php endif; ?>
 </div>
 
+<?php if (!$isKioskMode): ?>
 <div id="top-right-controls" class="no-print">
     <div class="user-dropdown" tabindex="0">
         <div class="user-trigger flex-center" title="User Menu">
@@ -100,3 +104,4 @@ $menuOrder = $_SESSION['menu_order'];
 
 <!-- Login Modal -->
 <?php include __DIR__ . '/login_modal.php'; ?>
+<?php endif; ?>

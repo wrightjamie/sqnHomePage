@@ -1026,8 +1026,8 @@ function renderProgrammeNight(container, data) {
         editActionHtml = `<button class="btn-primary ml-md" data-action="openProgrammeSettings" data-id="${slideId}" title="Slide Settings"><span class="material-symbols-outlined">settings</span></button>`;
     }
 
-    let prevBtnHtml = (!isKioskMode && prevDate) ? `<button data-action="shiftProgrammeSlideDate" data-date="${prevDate}" class="prog-nav-btn prog-nav-left" title="Previous Parade Night"><span class="material-symbols-outlined">chevron_left</span></button>` : '';
-    let nextBtnHtml = (!isKioskMode && nextDate) ? `<button data-action="shiftProgrammeSlideDate" data-date="${nextDate}" class="prog-nav-btn prog-nav-right" title="Next Parade Night"><span class="material-symbols-outlined">chevron_right</span></button>` : '';
+    let prevBtnHtml = prevDate ? `<button data-action="shiftProgrammeSlideDate" data-date="${prevDate}" class="prog-nav-btn prog-nav-left" title="Previous Parade Night"><span class="material-symbols-outlined">chevron_left</span></button>` : '';
+    let nextBtnHtml = nextDate ? `<button data-action="shiftProgrammeSlideDate" data-date="${nextDate}" class="prog-nav-btn prog-nav-right" title="Next Parade Night"><span class="material-symbols-outlined">chevron_right</span></button>` : '';
 
     let html = `<div class="prog-slide-header">
         <div class="flex-align-center">

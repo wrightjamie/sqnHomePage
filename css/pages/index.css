@@ -681,8 +681,7 @@ body.kiosk-mode {
 }
 
 body.kiosk-mode #top-right-controls,
-body.kiosk-mode #bottom-right-controls,
-body.kiosk-mode #slideshow-menu,
-body.kiosk-mode .prog-nav-btn {
+body.kiosk-mode #bottom-right-controls .hamburger-menu,
+body.kiosk-mode #slideshow-menu {
     display: none !important;
 }
