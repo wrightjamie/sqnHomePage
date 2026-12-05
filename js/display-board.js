@@ -538,7 +538,11 @@ setupKioskExitGesture({
     logoEl: document.getElementById('logo-container'),
     dialogEl: document.getElementById('kiosk-exit-dialog'),
     isKioskActiveFn: () => isKioskModeActive(),
+    isGestureAllowedFn: () => !editMode,
     apiFetchFn: apiFetch,
+    onEnableSuccess: () => {
+        window.location.href = 'index.php?page=displayboard';
+    },
     onExitSuccess: () => {
         window.location.href = 'index.php?page=displayboard';
     }

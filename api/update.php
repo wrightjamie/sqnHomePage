@@ -140,6 +140,23 @@ try {
         $currentVersion = 8;
     }
 
+    if ($currentVersion < 9) {
+        // Version 9: Temporary QR pairing tokens for passwordless device kiosk toggle
+        $pdo->exec("CREATE TABLE IF NOT EXISTS kiosk_pairing_tokens (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            token_hash TEXT UNIQUE NOT NULL,
+            action TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'pending',
+            approved_by INTEGER DEFAULT NULL,
+            created_at INTEGER NOT NULL,
+            expires_at INTEGER NOT NULL,
+            FOREIGN KEY (approved_by) REFERENCES users(id) ON DELETE SET NULL
+        )");
+
+        $pdo->exec("UPDATE settings SET value = '9' WHERE key = 'db_version'");
+        $currentVersion = 9;
+    }
+
 } catch (PDOException $e) {
     error_log("Database Update Error: " . $e->getMessage());
     die(IS_DEBUG ? "Database Update Error: " . $e->getMessage() : "Database Update Error.");

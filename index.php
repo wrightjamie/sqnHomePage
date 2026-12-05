@@ -5,7 +5,7 @@ require_once 'api/utils.php';
 
 define('IN_ROUTER', true);
 
-$allowed_pages = ['displayboard', 'home', 'documents', 'programme', 'admin', 'login', 'register', 'profile'];
+$allowed_pages = ['displayboard', 'home', 'documents', 'programme', 'admin', 'login', 'register', 'profile', 'kiosk_approve'];
 
 $default_page = 'displayboard';
 try {

@@ -111,6 +111,18 @@ try {
         sort_order INTEGER DEFAULT 0
     )");
 
+    // Create kiosk pairing tokens table for QR phone approval
+    $pdo->exec("CREATE TABLE IF NOT EXISTS kiosk_pairing_tokens (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        token_hash TEXT UNIQUE NOT NULL,
+        action TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pending',
+        approved_by INTEGER DEFAULT NULL,
+        created_at INTEGER NOT NULL,
+        expires_at INTEGER NOT NULL,
+        FOREIGN KEY (approved_by) REFERENCES users(id) ON DELETE SET NULL
+    )");
+
     // Seed default roles and permissions if they don't exist
     $stmt = $pdo->query("SELECT COUNT(*) FROM roles");
     if ($stmt->fetchColumn() == 0) {

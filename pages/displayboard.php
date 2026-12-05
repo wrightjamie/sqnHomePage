@@ -87,19 +87,35 @@ $isKiosk = isKioskModeRequest();
     <script src="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.js"></script>
     <?php endif; ?>
     <dialog id="kiosk-exit-dialog" class="kiosk-exit-dialog" aria-labelledby="kiosk-exit-dialog-title" closedby="any">
-        <form id="kiosk-exit-form" class="kiosk-exit-form flex-col" novalidate>
-            <h2 id="kiosk-exit-dialog-title">Exit Kiosk Mode</h2>
-            <p class="kiosk-exit-desc">Sign in with an account permitted to manage kiosk mode on this device.</p>
-            <label for="kiosk-exit-username" class="kiosk-exit-label">Username</label>
-            <input type="text" id="kiosk-exit-username" name="username" autocomplete="username" placeholder="Username" required>
-            <label for="kiosk-exit-password" class="kiosk-exit-label">Password</label>
-            <input type="password" id="kiosk-exit-password" name="password" autocomplete="current-password" placeholder="Password" required>
-            <p id="kiosk-exit-error" class="text-error kiosk-exit-error" role="alert"></p>
-            <div class="flex-row gap-sm kiosk-exit-actions">
-                <button type="button" id="btn-cancel-kiosk-exit" class="btn btn-secondary">Cancel</button>
-                <button type="submit" id="btn-confirm-kiosk-exit" class="btn btn-primary">Exit Kiosk Mode</button>
+        <div class="kiosk-dialog-body flex-col">
+            <h2 id="kiosk-exit-dialog-title">Kiosk Mode</h2>
+            <p id="kiosk-dialog-desc" class="kiosk-exit-desc">Scan the QR code with your phone to manage kiosk mode on this device.</p>
+
+            <div id="kiosk-qr-section" class="kiosk-qr-section flex-col align-center">
+                <div id="kiosk-qr-code" class="kiosk-qr-code flex-center" aria-label="Kiosk mode pairing QR code"></div>
+                <p id="kiosk-qr-status" class="kiosk-qr-status" role="status" aria-live="polite"></p>
+                <p id="kiosk-qr-localhost-hint" class="kiosk-qr-hint hidden"></p>
+                <button type="button" id="btn-refresh-kiosk-qr" class="btn btn-secondary hidden">Generate New QR Code</button>
             </div>
-        </form>
+
+            <details id="kiosk-manual-login" class="kiosk-manual-details">
+                <summary class="kiosk-manual-summary">Or sign in on this device</summary>
+                <form id="kiosk-exit-form" class="kiosk-exit-form flex-col" novalidate>
+                    <label for="kiosk-exit-username" class="kiosk-exit-label">Username</label>
+                    <input type="text" id="kiosk-exit-username" name="username" autocomplete="username" placeholder="Username" required>
+                    <label for="kiosk-exit-password" class="kiosk-exit-label">Password</label>
+                    <input type="password" id="kiosk-exit-password" name="password" autocomplete="current-password" placeholder="Password" required>
+                    <p id="kiosk-exit-error" class="text-error kiosk-exit-error" role="alert"></p>
+                    <div class="flex-row gap-sm kiosk-exit-actions">
+                        <button type="submit" id="btn-confirm-kiosk-exit" class="btn btn-primary">Exit Kiosk Mode</button>
+                    </div>
+                </form>
+            </details>
+
+            <div class="flex-row gap-sm kiosk-dialog-footer">
+                <button type="button" id="btn-cancel-kiosk-exit" class="btn btn-secondary" autofocus>Close</button>
+            </div>
+        </div>
     </dialog>
     <script src="js/qrcode.min.js"></script>
     <?php if (!$isKiosk): ?>

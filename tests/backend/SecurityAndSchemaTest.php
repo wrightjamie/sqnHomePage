@@ -3,6 +3,7 @@ use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/../../api/utils.php';
 require_once __DIR__ . '/../../api/document_helpers.php';
+require_once __DIR__ . '/../../api/kiosk_pairing_helpers.php';
 
 class SecurityAndSchemaTest extends TestCase {
     public function testSanitizeRichHtmlAllowsQuillFormattingAndStripsDangerousContent(): void {
@@ -79,7 +80,7 @@ class SecurityAndSchemaTest extends TestCase {
         }
     }
 
-    public function testSequentialMigrationsFromV1ToV8HandleMissingTablesAndPermissions(): void {
+    public function testSequentialMigrationsFromV1ToV9HandleMissingTablesAndPermissions(): void {
         $pdo = new PDO('sqlite::memory:');
         $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
@@ -103,8 +104,11 @@ class SecurityAndSchemaTest extends TestCase {
         }
         require __DIR__ . '/../../api/update.php';
 
-        $this->assertSame(8, $currentVersion);
-        $this->assertSame('8', $pdo->query("SELECT value FROM settings WHERE key = 'db_version'")->fetchColumn());
+        $this->assertSame(9, $currentVersion);
+        $this->assertSame('9', $pdo->query("SELECT value FROM settings WHERE key = 'db_version'")->fetchColumn());
+
+        $kioskTable = $pdo->query("SELECT name FROM sqlite_master WHERE type='table' AND name='kiosk_pairing_tokens'")->fetchColumn();
+        $this->assertSame('kiosk_pairing_tokens', $kioskTable);
 
         // Verify v4 created ncos with sort_order, v6 lowercased username, v7 created documents.access_roles, images.created_at, and edit_home
         $ncoCols = array_column($pdo->query("PRAGMA table_info(ncos)")->fetchAll(PDO::FETCH_ASSOC), 'name');
@@ -148,16 +152,18 @@ class SecurityAndSchemaTest extends TestCase {
         $tmpDir = sys_get_temp_dir() . '/sqn_init_test_' . bin2hex(random_bytes(4));
         mkdir($tmpDir, 0755, true);
         $dbPath = $tmpDir . '/test.sqlite';
+        $runnerPath = $tmpDir . '/run_init.php';
         $initScript = realpath(__DIR__ . '/../../api/init_db.php');
 
         try {
             $script = sprintf(
-                '$data_dir = %s; $db_file = %s; define("IN_INSTALLER", true); require %s;',
+                "<?php\n\$data_dir = %s;\n\$db_file = %s;\ndefine('IN_INSTALLER', true);\nrequire %s;\n",
                 var_export($tmpDir, true),
                 var_export($dbPath, true),
                 var_export($initScript, true)
             );
-            $cmd = escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($script) . ' 2>&1';
+            file_put_contents($runnerPath, $script);
+            $cmd = escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($runnerPath) . ' 2>&1';
             $output = [];
             $exitCode = 0;
             exec($cmd, $output, $exitCode);
@@ -175,13 +181,18 @@ class SecurityAndSchemaTest extends TestCase {
             ")->fetchAll(PDO::FETCH_COLUMN);
 
             $this->assertSame(['Admin', 'Staff'], $rolesWithSetKiosk);
+
+            $kioskTable = $pdo->query("SELECT name FROM sqlite_master WHERE type='table' AND name='kiosk_pairing_tokens'")->fetchColumn();
+            $this->assertSame('kiosk_pairing_tokens', $kioskTable);
         } finally {
+            $pdo = null;
+            gc_collect_cycles();
             $iterator = new RecursiveIteratorIterator(
                 new RecursiveDirectoryIterator($tmpDir, RecursiveDirectoryIterator::SKIP_DOTS),
                 RecursiveIteratorIterator::CHILD_FIRST
             );
             foreach ($iterator as $item) {
-                $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname());
+                $item->isDir() ? @rmdir($item->getPathname()) : @unlink($item->getPathname());
             }
             @rmdir($tmpDir);
         }
@@ -226,5 +237,77 @@ class SecurityAndSchemaTest extends TestCase {
         } finally {
             $_GET = $prevGet;
         }
+    }
+
+    public function testKioskPairingTokenLifecycle(): void {
+        $pdo = new PDO('sqlite::memory:');
+        $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $pdo->exec("CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE NOT NULL)");
+        $pdo->exec("INSERT INTO users (id, username) VALUES (1, 'staff_user')");
+        $pdo->exec("CREATE TABLE kiosk_pairing_tokens (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            token_hash TEXT UNIQUE NOT NULL,
+            action TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'pending',
+            approved_by INTEGER DEFAULT NULL,
+            created_at INTEGER NOT NULL,
+            expires_at INTEGER NOT NULL,
+            FOREIGN KEY (approved_by) REFERENCES users(id) ON DELETE SET NULL
+        )");
+
+        $threwInvalidAction = false;
+        try {
+            createKioskPairingToken($pdo, 'invalid_action', 1000);
+        } catch (\InvalidArgumentException $e) {
+            $threwInvalidAction = true;
+        }
+        $this->assertTrue($threwInvalidAction);
+
+        // Create -> inspect -> poll(pending) -> approve -> poll(approved once, then consumed)
+        $created = createKioskPairingToken($pdo, 'enable', 1000, 300);
+        $token = $created['token'];
+        $this->assertTrue(isValidKioskPairingTokenFormat($token));
+        $this->assertSame('enable', $created['action']);
+
+        $storedHash = $pdo->query("SELECT token_hash FROM kiosk_pairing_tokens")->fetchColumn();
+        $this->assertSame(hashKioskPairingToken($token), $storedHash);
+        $this->assertNotSame($token, $storedHash);
+
+        $inspected = inspectKioskPairingToken($pdo, $token, 1010);
+        $this->assertSame('pending', $inspected['status']);
+        $this->assertSame('enable', $inspected['action']);
+
+        $firstPoll = pollKioskPairingToken($pdo, $token, 1020);
+        $this->assertSame('pending', $firstPoll['status']);
+
+        $approve = approveKioskPairingToken($pdo, $token, 1, 1030);
+        $this->assertTrue($approve['ok']);
+        $this->assertSame('enable', $approve['action']);
+
+        $secondApprove = approveKioskPairingToken($pdo, $token, 1, 1035);
+        $this->assertFalse($secondApprove['ok']);
+        $this->assertSame('already_used', $secondApprove['reason']);
+
+        $approvedPoll = pollKioskPairingToken($pdo, $token, 1040);
+        $this->assertSame('approved', $approvedPoll['status']);
+        $this->assertSame('enable', $approvedPoll['action']);
+
+        $replayPoll = pollKioskPairingToken($pdo, $token, 1045);
+        $this->assertSame('consumed', $replayPoll['status']);
+
+        // Expiry handling
+        $expToken = createKioskPairingToken($pdo, 'disable', 2000, 60)['token'];
+        $this->assertSame('expired', inspectKioskPairingToken($pdo, $expToken, 2061)['status']);
+        $this->assertSame('expired', pollKioskPairingToken($pdo, $expToken, 2061)['status']);
+        $expApprove = approveKioskPairingToken($pdo, $expToken, 1, 2061);
+        $this->assertFalse($expApprove['ok']);
+        $this->assertSame('expired', $expApprove['reason']);
+
+        // Cancellation handling
+        $cancelToken = createKioskPairingToken($pdo, 'enable', 3000, 300)['token'];
+        $this->assertTrue(cancelKioskPairingToken($pdo, $cancelToken));
+        $this->assertFalse(cancelKioskPairingToken($pdo, $cancelToken));
+        $this->assertSame('cancelled', pollKioskPairingToken($pdo, $cancelToken, 3010)['status']);
+        $this->assertSame('already_used', approveKioskPairingToken($pdo, $cancelToken, 1, 3010)['reason']);
     }
 }

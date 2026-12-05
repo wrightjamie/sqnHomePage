@@ -383,7 +383,7 @@ body {
     left: var(--space-sm);
     width: 8rem;
     z-index: 40;
-    pointer-events: none;
+    pointer-events: auto;
 }
 #logo-container img {
     width: 100%;
@@ -698,13 +698,85 @@ dialog.kiosk-exit-dialog {
     border-radius: var(--space-sm);
     background: var(--raf-white);
     color: var(--color-text);
-    box-shadow: 0 0.75rem 2rem rgba(0, 0, 0, 0.35);
+    box-shadow: 0 0.75rem 2rem color-mix(in srgb, var(--color-primary) 35%, transparent);
     user-select: text;
+}
+
+dialog.kiosk-exit-dialog:modal {
+    overscroll-behavior: contain;
+    max-height: calc(100dvh - 2rem);
+    overflow-y: auto;
 }
 
 dialog.kiosk-exit-dialog::backdrop {
     background: color-mix(in srgb, var(--color-primary) 55%, transparent);
     backdrop-filter: blur(4px);
+    overflow: hidden;
+    overscroll-behavior: contain;
+}
+
+.kiosk-dialog-body {
+    gap: var(--space-sm);
+}
+
+.kiosk-qr-section {
+    gap: var(--space-sm);
+    padding: var(--space-md);
+    border-radius: var(--space-xs);
+    background: var(--color-bg);
+    border: 1px solid color-mix(in srgb, var(--color-secondary) 30%, transparent);
+    text-align: center;
+}
+
+.kiosk-qr-code {
+    min-height: 220px;
+    width: 100%;
+    padding: var(--space-xs);
+    background: var(--raf-white);
+    border-radius: var(--space-xs);
+}
+
+.kiosk-qr-code svg {
+    display: block;
+    max-width: 220px;
+    width: 100%;
+    height: auto;
+}
+
+.kiosk-qr-status {
+    margin: 0;
+    font-size: var(--font-sm);
+    color: var(--color-primary);
+    font-weight: 600;
+}
+
+.kiosk-qr-hint {
+    margin: 0;
+    font-size: var(--font-xsm);
+    color: var(--raf-accent-1);
+    line-height: 1.4;
+}
+
+.kiosk-manual-details {
+    border-top: 1px solid color-mix(in srgb, var(--color-secondary) 25%, transparent);
+    padding-top: var(--space-sm);
+}
+
+.kiosk-manual-summary {
+    cursor: pointer;
+    font-size: var(--font-sm);
+    font-weight: 600;
+    color: var(--color-primary);
+    user-select: none;
+}
+
+.kiosk-manual-details[open] .kiosk-manual-summary {
+    margin-bottom: var(--space-sm);
+}
+
+.kiosk-dialog-footer {
+    justify-content: flex-end;
+    margin-top: var(--space-xs);
 }
 
 .kiosk-exit-form {

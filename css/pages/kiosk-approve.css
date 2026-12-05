@@ -1,0 +1,72 @@
+/* css/pages/kiosk-approve.css */
+body.kiosk-approve-page {
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-lg);
+    background-color: var(--color-bg);
+    color: var(--color-text);
+}
+
+.kiosk-approve-logo {
+    margin-bottom: var(--space-lg);
+    text-align: center;
+}
+
+.kiosk-approve-logo img {
+    max-height: 5rem;
+    width: auto;
+}
+
+.kiosk-approve-card {
+    width: min(26rem, 100%);
+    padding: var(--space-xl);
+    border-radius: var(--space-sm);
+    background: var(--raf-white);
+    border: 1px solid color-mix(in srgb, var(--color-secondary) 35%, transparent);
+    box-shadow: 0 0.5rem 1.5rem color-mix(in srgb, var(--color-primary) 14%, transparent);
+}
+
+.kiosk-approve-card h1 {
+    margin: 0 0 var(--space-sm) 0;
+    font-size: 1.35rem;
+    color: var(--color-primary);
+    text-align: center;
+}
+
+.kiosk-approve-section p {
+    text-align: center;
+    line-height: 1.45;
+}
+
+.kiosk-approve-label {
+    font-size: var(--font-sm);
+    font-weight: bold;
+    color: var(--color-text);
+}
+
+.kiosk-approve-card input[type="text"],
+.kiosk-approve-card input[type="password"] {
+    width: 100%;
+    padding: var(--space-sm);
+    border: 1px solid var(--color-secondary);
+    border-radius: var(--space-xs);
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-size: var(--font-md);
+}
+
+.kiosk-approve-error {
+    min-height: 1.25rem;
+    margin: 0;
+    font-size: var(--font-sm);
+}
+
+.kiosk-approve-actions a.btn {
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}

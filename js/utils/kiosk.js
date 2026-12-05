@@ -4,8 +4,28 @@ export const KIOSK_STORAGE_KEY = 'kiosk';
 export const KIOSK_STORAGE_VALUE = 'kiosk';
 export const KIOSK_EXIT_TAP_COUNT = 5;
 export const KIOSK_EXIT_TAP_WINDOW_MS = 3000;
+export const KIOSK_PAIRING_POLL_MS = 2000;
 
 const FALSY_KIOSK_VALUES = ['0', 'false', 'off', 'no'];
+
+/**
+ * Builds the full approval URL encoded into the kiosk pairing QR code.
+ *
+ * @param {string} token - Pairing token returned by `api/kiosk_pairing.php?action=create`.
+ * @param {string} [baseHref] - Current page URL used to resolve `index.php` on the same host/path.
+ * @returns {string} Absolute approval URL pointing to `index.php?page=kiosk_approve&token=...`.
+ */
+export function buildKioskApproveUrl(
+    token,
+    baseHref = globalThis.location?.href ?? 'http://localhost/index.php'
+) {
+    const url = new URL('index.php', baseHref);
+    url.search = '';
+    url.hash = '';
+    url.searchParams.set('page', 'kiosk_approve');
+    url.searchParams.set('token', String(token || ''));
+    return url.toString();
+}
 
 /**
  * Parses the `kiosk` query parameter from a URL search string.
@@ -97,16 +117,21 @@ export function isKioskModeActive({
 }
 
 /**
- * Attaches the hidden multi-tap logo gesture and authentication dialog for exiting kiosk mode.
- * Requires the authenticated user to hold the `set_kiosk` permission.
+ * Attaches the hidden multi-tap logo gesture and dialog for enabling or exiting kiosk mode.
+ * Opens a QR phone-approval flow (with collapsible on-device credential fallback) requiring `set_kiosk`.
  *
  * @param {Object} config
  * @param {HTMLElement|null} config.logoEl - The squadron logo element (`#logo-container`).
- * @param {HTMLDialogElement|null} config.dialogEl - The native exit `<dialog>` element (`#kiosk-exit-dialog`).
+ * @param {HTMLDialogElement|null} config.dialogEl - The native kiosk `<dialog>` element (`#kiosk-exit-dialog`).
  * @param {Function} config.isKioskActiveFn - Function returning whether kiosk mode is currently active.
+ * @param {Function} [config.isGestureAllowedFn] - Optional guard returning whether the 5-tap gesture is currently permitted.
  * @param {Function} config.apiFetchFn - API request wrapper (`apiFetch`).
  * @param {Storage} [config.storage=globalThis.localStorage] - Storage interface.
+ * @param {Function} [config.onEnableSuccess] - Callback executed after kiosk mode is enabled.
  * @param {Function} [config.onExitSuccess] - Callback executed after kiosk mode is cleared.
+ * @param {Function} [config.qrCodeFactory] - Optional factory returning an object with `.svg()` for testing.
+ * @param {number} [config.pollIntervalMs=2000] - Interval in milliseconds between status polls.
+ * @param {string} [config.locationHref] - Optional base URL override for constructing the QR link.
  * @param {number} [config.tapCount=5] - Number of taps within the time window to open the prompt.
  * @param {number} [config.tapWindowMs=3000] - Maximum interval between taps in milliseconds.
  */
@@ -114,13 +139,26 @@ export function setupKioskExitGesture({
     logoEl,
     dialogEl,
     isKioskActiveFn,
+    isGestureAllowedFn = () => true,
     apiFetchFn,
     storage = globalThis.localStorage,
+    onEnableSuccess,
     onExitSuccess,
+    qrCodeFactory,
+    pollIntervalMs = KIOSK_PAIRING_POLL_MS,
+    locationHref,
     tapCount = KIOSK_EXIT_TAP_COUNT,
     tapWindowMs = KIOSK_EXIT_TAP_WINDOW_MS
 }) {
     if (!logoEl || !dialogEl) return;
+
+    const titleEl = dialogEl.querySelector('#kiosk-exit-dialog-title');
+    const descEl = dialogEl.querySelector('#kiosk-dialog-desc');
+    const qrCodeEl = dialogEl.querySelector('#kiosk-qr-code');
+    const qrStatusEl = dialogEl.querySelector('#kiosk-qr-status');
+    const qrHintEl = dialogEl.querySelector('#kiosk-qr-localhost-hint');
+    const refreshQrBtn = dialogEl.querySelector('#btn-refresh-kiosk-qr');
+    const manualDetailsEl = dialogEl.querySelector('#kiosk-manual-login');
 
     const formEl = dialogEl.querySelector('#kiosk-exit-form');
     const usernameInput = dialogEl.querySelector('#kiosk-exit-username');
@@ -128,6 +166,72 @@ export function setupKioskExitGesture({
     const errorEl = dialogEl.querySelector('#kiosk-exit-error');
     const cancelBtn = dialogEl.querySelector('#btn-cancel-kiosk-exit');
     const submitBtn = dialogEl.querySelector('#btn-confirm-kiosk-exit');
+
+    let targetMode = 'disable';
+    let sessionSeq = 0;
+    let pollTimer = null;
+    let activeToken = null;
+
+    const clearFormState = () => {
+        if (usernameInput) usernameInput.value = '';
+        if (passwordInput) passwordInput.value = '';
+        if (errorEl) errorEl.textContent = '';
+    };
+
+    const stopQrPairing = ({ cancelRemote = false } = {}) => {
+        sessionSeq += 1;
+        if (pollTimer) {
+            clearTimeout(pollTimer);
+            pollTimer = null;
+        }
+        const tokenToCancel = activeToken;
+        activeToken = null;
+        if (cancelRemote && tokenToCancel && typeof apiFetchFn === 'function') {
+            Promise.resolve(
+                apiFetchFn('api/kiosk_pairing.php?action=cancel', 'POST', { token: tokenToCancel })
+            ).catch(() => {});
+        }
+    };
+
+    const applyDialogLabels = (mode) => {
+        if (mode === 'enable') {
+            if (titleEl) titleEl.textContent = 'Enable Kiosk Mode';
+            if (descEl) descEl.textContent = 'Scan the QR code with your phone to lock this device into Kiosk Mode.';
+            if (submitBtn) submitBtn.textContent = 'Enable Kiosk Mode';
+        } else {
+            if (titleEl) titleEl.textContent = 'Exit Kiosk Mode';
+            if (descEl) descEl.textContent = 'Scan the QR code with your phone to unlock and exit Kiosk Mode.';
+            if (submitBtn) submitBtn.textContent = 'Exit Kiosk Mode';
+        }
+    };
+
+    const openDialog = () => {
+        if (typeof dialogEl.showModal === 'function') {
+            if (!dialogEl.open) {
+                dialogEl.showModal();
+            }
+        } else {
+            dialogEl.setAttribute('open', '');
+        }
+    };
+
+    const closeDialog = () => {
+        if (typeof dialogEl.close === 'function') {
+            if (dialogEl.open) {
+                dialogEl.close();
+            } else {
+                stopQrPairing({ cancelRemote: true });
+            }
+        } else {
+            dialogEl.removeAttribute('open');
+            stopQrPairing({ cancelRemote: true });
+        }
+    };
+
+    dialogEl.addEventListener('close', () => {
+        clearFormState();
+        stopQrPairing({ cancelRemote: true });
+    });
 
     // Light-dismiss backdrop fallback for browsers without native closedby="any" support
     if (typeof HTMLDialogElement !== 'undefined' && !('closedBy' in HTMLDialogElement.prototype)) {
@@ -147,37 +251,186 @@ export function setupKioskExitGesture({
         });
     }
 
-    const clearFormState = () => {
-        if (usernameInput) usernameInput.value = '';
-        if (passwordInput) passwordInput.value = '';
-        if (errorEl) errorEl.textContent = '';
-    };
+    const completeKioskToggle = async (mode) => {
+        activeToken = null;
+        stopQrPairing({ cancelRemote: false });
 
-    const openDialog = () => {
-        if (typeof dialogEl.showModal === 'function') {
-            if (!dialogEl.open) {
-                dialogEl.showModal();
+        if (mode === 'enable') {
+            setLocalStorageKiosk(true, storage);
+            if (typeof apiFetchFn === 'function') {
+                try {
+                    await apiFetchFn('api/auth.php?action=logout', 'POST');
+                } catch (_) {
+                    // Continue entering kiosk mode even if logout request fails
+                }
             }
-        } else {
-            dialogEl.setAttribute('open', '');
+            clearFormState();
+            closeDialog();
+            if (typeof onEnableSuccess === 'function') {
+                onEnableSuccess();
+            }
+            return;
+        }
+
+        setLocalStorageKiosk(false, storage);
+        clearFormState();
+        closeDialog();
+        if (typeof onExitSuccess === 'function') {
+            onExitSuccess();
         }
     };
 
-    const closeDialog = () => {
-        if (typeof dialogEl.close === 'function') {
-            if (dialogEl.open) {
-                dialogEl.close();
-            }
+    const renderQrSvg = (approveUrl) => {
+        if (!qrCodeEl) return;
+
+        let fgColor = '#002F5F';
+        let bgColor = '#FFFFFF';
+        if (typeof globalThis.getComputedStyle === 'function' && globalThis.document?.documentElement) {
+            const styles = globalThis.getComputedStyle(globalThis.document.documentElement);
+            fgColor = styles.getPropertyValue('--color-primary').trim() || fgColor;
+            bgColor = styles.getPropertyValue('--raf-white').trim() || bgColor;
+        }
+
+        const createQr = typeof qrCodeFactory === 'function'
+            ? qrCodeFactory
+            : (opts) => (typeof globalThis.QRCode === 'function' ? new globalThis.QRCode(opts) : null);
+
+        const qr = createQr({
+            content: approveUrl,
+            padding: 2,
+            width: 220,
+            height: 220,
+            color: fgColor,
+            background: bgColor,
+            ecl: 'M',
+            join: true
+        });
+
+        if (qr && typeof qr.svg === 'function') {
+            qrCodeEl.innerHTML = qr.svg({ container: 'svg-viewbox' });
         } else {
-            dialogEl.removeAttribute('open');
+            qrCodeEl.textContent = approveUrl;
         }
     };
+
+    const pollPairingStatus = async (seq, token, mode) => {
+        if (seq !== sessionSeq || !token || token !== activeToken || typeof apiFetchFn !== 'function') {
+            return;
+        }
+
+        try {
+            const statusData = await apiFetchFn(`api/kiosk_pairing.php?action=status&token=${encodeURIComponent(token)}`);
+            if (seq !== sessionSeq || token !== activeToken) {
+                return;
+            }
+
+            if (statusData?.status === 'approved') {
+                await completeKioskToggle(mode);
+                return;
+            }
+
+            if (['expired', 'cancelled', 'invalid', 'consumed'].includes(statusData?.status)) {
+                activeToken = null;
+                pollTimer = null;
+                sessionSeq += 1;
+                if (qrStatusEl) {
+                    qrStatusEl.textContent = statusData.status === 'expired'
+                        ? 'QR code expired. Generate a new code to try again.'
+                        : 'QR request is no longer active.';
+                }
+                if (refreshQrBtn) {
+                    refreshQrBtn.classList.remove('hidden');
+                }
+                return;
+            }
+        } catch (_) {
+            // Keep polling on transient network errors while dialog remains open
+            if (seq !== sessionSeq || token !== activeToken) {
+                return;
+            }
+        }
+
+        if (seq === sessionSeq && token === activeToken) {
+            pollTimer = setTimeout(() => {
+                pollPairingStatus(seq, token, mode);
+            }, pollIntervalMs);
+        }
+    };
+
+    const startQrPairing = async (mode) => {
+        stopQrPairing({ cancelRemote: true });
+        const seq = ++sessionSeq;
+
+        if (qrCodeEl) qrCodeEl.innerHTML = '';
+        if (qrStatusEl) qrStatusEl.textContent = 'Generating QR code...';
+        if (qrHintEl) {
+            qrHintEl.textContent = '';
+            qrHintEl.classList.add('hidden');
+        }
+        if (refreshQrBtn) refreshQrBtn.classList.add('hidden');
+
+        if (typeof apiFetchFn !== 'function') {
+            if (qrStatusEl) qrStatusEl.textContent = 'QR pairing is unavailable.';
+            return;
+        }
+
+        try {
+            const created = await apiFetchFn('api/kiosk_pairing.php?action=create', 'POST', { mode });
+            if (seq !== sessionSeq) {
+                if (created?.token) {
+                    Promise.resolve(
+                        apiFetchFn('api/kiosk_pairing.php?action=cancel', 'POST', { token: created.token })
+                    ).catch(() => {});
+                }
+                return;
+            }
+
+            if (!created?.token) {
+                if (qrStatusEl) qrStatusEl.textContent = 'Could not generate a QR pairing code.';
+                if (refreshQrBtn) refreshQrBtn.classList.remove('hidden');
+                return;
+            }
+
+            activeToken = created.token;
+            const approveUrl = buildKioskApproveUrl(activeToken, locationHref);
+            renderQrSvg(approveUrl);
+
+            try {
+                const parsedHost = new URL(approveUrl).hostname;
+                if (qrHintEl && ['localhost', '127.0.0.1', '::1', '[::1]'].includes(parsedHost)) {
+                    qrHintEl.textContent = 'Note: This board is using localhost, which a phone cannot reach over the network.';
+                    qrHintEl.classList.remove('hidden');
+                }
+            } catch (_) {
+                // Ignore URL parsing issues
+            }
+
+            if (qrStatusEl) qrStatusEl.textContent = 'Waiting for phone approval...';
+            pollTimer = setTimeout(() => {
+                pollPairingStatus(seq, activeToken, mode);
+            }, pollIntervalMs);
+        } catch (err) {
+            if (seq !== sessionSeq) return;
+            if (qrStatusEl) {
+                qrStatusEl.textContent = err?.message || 'Unable to generate QR code.';
+            }
+            if (refreshQrBtn) {
+                refreshQrBtn.classList.remove('hidden');
+            }
+        }
+    };
+
+    if (refreshQrBtn) {
+        refreshQrBtn.addEventListener('click', () => {
+            startQrPairing(targetMode);
+        });
+    }
 
     let taps = 0;
     let tapTimer = null;
 
     logoEl.addEventListener('click', () => {
-        if (typeof isKioskActiveFn === 'function' && !isKioskActiveFn()) {
+        if (typeof isGestureAllowedFn === 'function' && !isGestureAllowedFn()) {
             return;
         }
 
@@ -189,11 +442,14 @@ export function setupKioskExitGesture({
         if (taps >= tapCount) {
             taps = 0;
             tapTimer = null;
+            targetMode = (typeof isKioskActiveFn === 'function' && isKioskActiveFn()) ? 'disable' : 'enable';
+            applyDialogLabels(targetMode);
+            if (manualDetailsEl) {
+                manualDetailsEl.open = false;
+            }
             clearFormState();
             openDialog();
-            if (usernameInput && typeof usernameInput.focus === 'function') {
-                usernameInput.focus();
-            }
+            startQrPairing(targetMode);
             return;
         }
 
@@ -253,19 +509,16 @@ export function setupKioskExitGesture({
                         // Ignore logout errors while preserving error feedback
                     }
                     if (errorEl) {
-                        errorEl.textContent = 'You do not have permission to exit kiosk mode on this device.';
+                        errorEl.textContent = targetMode === 'enable'
+                            ? 'You do not have permission to enable kiosk mode on this device.'
+                            : 'You do not have permission to exit kiosk mode on this device.';
                     }
                     if (submitBtn) submitBtn.disabled = false;
                     return;
                 }
 
-                setLocalStorageKiosk(false, storage);
-                clearFormState();
-                closeDialog();
+                await completeKioskToggle(targetMode);
                 if (submitBtn) submitBtn.disabled = false;
-                if (typeof onExitSuccess === 'function') {
-                    onExitSuccess();
-                }
             } catch (err) {
                 if (errorEl) {
                     errorEl.textContent = err?.message || 'Failed to verify kiosk permissions.';
