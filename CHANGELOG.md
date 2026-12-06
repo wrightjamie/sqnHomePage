@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.3.0] - 2026-12-06 (Minor)
+
+Add automatic displayboard content, midnight day-rollover, and asset-version refresh (DB v10, check_updates API), add Refresh Page button to 5-tap kiosk dialog, roll programme slides forward on non-parade days with native settings dialog, and sort programme slide classifications in configured order
+
 ## [1.2.0] - 2026-12-05 (Minor)
 
 Add device-local kiosk mode (set_kiosk permission, DB v8-v9), 5-tap logo exclusive accordion dialog with QR code phone approval (index.php?page=kiosk_approve), updated README, and expanded frontend/backend test coverage
