@@ -17,6 +17,9 @@ if ($method === 'POST') {
 }
 
 if ($method === 'GET' && $action === 'global_config') {
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_write_close();
+    }
     $stmt = $pdo->prepare("SELECT value FROM settings WHERE key = 'global_config'");
     $stmt->execute();
     $result = $stmt->fetchColumn();
@@ -42,6 +45,9 @@ if ($method === 'POST' && $action === 'global_config') {
 }
 
 if ($method === 'GET' && $action === 'menu_order') {
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_write_close();
+    }
     $stmt = $pdo->prepare("SELECT value FROM settings WHERE key = 'menu_order'");
     $stmt->execute();
     $result = $stmt->fetchColumn();

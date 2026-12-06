@@ -94,6 +94,14 @@ describe('Display Board Kiosk (Slideshow-Only) Mode', () => {
             expect(content).toContain("include 'components/kiosk_guard.php'");
         }
     });
+
+    it('upgrades localStorage kiosk sessions without ?kiosk param to ?page=displayboard&kiosk=1 for server-side asset stripping', () => {
+        const guardPhp = fs.readFileSync(path.join(root, 'components/kiosk_guard.php'), 'utf8');
+        expect(guardPhp).toContain('var hasUrlKiosk');
+        expect(guardPhp).toContain("window.location.replace('index.php?page=displayboard&kiosk=1')");
+        expect(js).toContain("window.location.href = 'index.php?page=displayboard&kiosk=1'");
+        expect(adminJs).toContain("window.location.href = 'index.php?page=displayboard&kiosk=1'");
+    });
 });
 
 describe('Kiosk Utility & 5-Tap Logo Exit Gesture', () => {

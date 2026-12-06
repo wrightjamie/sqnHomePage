@@ -660,7 +660,7 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch (_) {
             // Continue launching kiosk display board even if logout fails
         }
-        window.location.href = 'index.php?page=displayboard';
+        window.location.href = 'index.php?page=displayboard&kiosk=1';
     });
 
     // --- Menu Order Logic ---

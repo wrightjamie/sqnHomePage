@@ -579,7 +579,7 @@ setupKioskExitGesture({
     isGestureAllowedFn: () => !editMode,
     apiFetchFn: apiFetch,
     onEnableSuccess: () => {
-        window.location.href = 'index.php?page=displayboard';
+        window.location.href = 'index.php?page=displayboard&kiosk=1';
     },
     onExitSuccess: () => {
         window.location.href = 'index.php?page=displayboard';

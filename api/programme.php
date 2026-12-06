@@ -16,6 +16,10 @@ if ($method === 'POST') {
     $data = $_GET;
 }
 
+if ($method === 'GET' && session_status() === PHP_SESSION_ACTIVE) {
+    session_write_close();
+}
+
 if ($method === 'GET' && $action === 'config') {
     if (!hasPermission($pdo, 'view_programme') && !hasPermission($pdo, 'view_displayboard')) {
         jsonError('Forbidden: You do not have permission to perform this action.', 403);

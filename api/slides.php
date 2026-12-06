@@ -74,6 +74,9 @@ function buildSlideContent(PDO $pdo, string $type, array $data): string {
 
 // Check if it's a public request (fetching active slide set)
 if ($method === 'GET' && $action === 'active_set') {
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_write_close();
+    }
     requirePermission($pdo, 'view_displayboard');
     $stmt = $pdo->query("SELECT * FROM slide_sets WHERE is_active = 1 ORDER BY display_order ASC");
     $activeSets = $stmt->fetchAll();
@@ -110,6 +113,9 @@ if ($method === 'GET' && $action === 'active_set') {
 
 // Lightweight polling endpoint for display board update checks
 if ($method === 'GET' && $action === 'check_updates') {
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_write_close();
+    }
     requirePermission($pdo, 'view_displayboard');
     jsonResponse([
         'last_updated' => getDisplayboardLastUpdated($pdo),

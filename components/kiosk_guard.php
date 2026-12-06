@@ -8,9 +8,11 @@ $kioskGuardMode = $kioskGuardMode ?? 'redirect';
 (function () {
     var falsy = { '': true, '0': true, 'false': true, 'off': true, 'no': true };
     var enabled = false;
+    var hasUrlKiosk = false;
     try {
         var params = new URLSearchParams(window.location.search);
-        if (params.has('kiosk')) {
+        hasUrlKiosk = params.has('kiosk');
+        if (hasUrlKiosk) {
             var urlVal = String(params.get('kiosk') || '').trim().toLowerCase();
             enabled = (urlVal === '') || !falsy[urlVal];
         } else {
@@ -25,11 +27,15 @@ $kioskGuardMode = $kioskGuardMode ?? 'redirect';
     }
     if (!enabled) return;
 <?php if ($kioskGuardMode === 'apply'): ?>
+    if (!hasUrlKiosk) {
+        window.location.replace('index.php?page=displayboard&kiosk=1');
+        return;
+    }
     if (document.body) {
         document.body.classList.add('kiosk-mode');
     }
 <?php else: ?>
-    window.location.replace('index.php?page=displayboard');
+    window.location.replace('index.php?page=displayboard&kiosk=1');
 <?php endif; ?>
 })();
 </script>
