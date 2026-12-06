@@ -304,14 +304,6 @@ export function setupKioskExitGesture({
     const renderQrSvg = (approveUrl) => {
         if (!qrCodeEl) return;
 
-        let fgColor = '#002F5F';
-        let bgColor = '#FFFFFF';
-        if (typeof globalThis.getComputedStyle === 'function' && globalThis.document?.documentElement) {
-            const styles = globalThis.getComputedStyle(globalThis.document.documentElement);
-            fgColor = styles.getPropertyValue('--color-primary').trim() || fgColor;
-            bgColor = styles.getPropertyValue('--raf-white').trim() || bgColor;
-        }
-
         const createQr = typeof qrCodeFactory === 'function'
             ? qrCodeFactory
             : (opts) => (typeof globalThis.QRCode === 'function' ? new globalThis.QRCode(opts) : null);
@@ -319,10 +311,10 @@ export function setupKioskExitGesture({
         const qr = createQr({
             content: approveUrl,
             padding: 2,
-            width: 220,
-            height: 220,
-            color: fgColor,
-            background: bgColor,
+            width: 320,
+            height: 320,
+            color: 'var(--qr-fg)',
+            background: 'var(--qr-bg)',
             ecl: 'M',
             join: true
         });

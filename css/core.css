@@ -52,6 +52,9 @@
     --color-muted: #666666;
     --color-bg: #f4f4f4;
     --color-text: #333333;
+    --qr-fg: var(--raf-logo-2);
+    --qr-bg: color-mix(in srgb, var(--raf-supp-4) 18%, var(--raf-white));
+    --qr-border: var(--raf-nav-2);
 
     /* Spacing */
     --space-xs: 0.3125rem;

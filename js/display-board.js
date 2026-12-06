@@ -256,12 +256,12 @@ function renderQRSlide(slide, data, titleHtml) {
         let innerDesc = data.description ? escapeHtml(data.description) : (editMode ? 'Click to add a description...' : '');
         if (innerDesc) {
             if (editMode) {
-                descriptionHtml = `<div class="editable-container slide-description-banner editable-desc mt-sm" data-action="startEdit" data-id="${escapeHtml(slide.id)}" data-field="description">
+                descriptionHtml = `<div class="editable-container slide-description-banner editable-desc" data-action="startEdit" data-id="${escapeHtml(slide.id)}" data-field="description">
                     ${innerDesc}
                     <span class="material-symbols-outlined edit-marker">edit</span>
                 </div>`;
             } else {
-                descriptionHtml = `<div class="slide-description-banner mt-sm">
+                descriptionHtml = `<div class="slide-description-banner">
                     ${innerDesc}
                 </div>`;
             }
@@ -269,27 +269,26 @@ function renderQRSlide(slide, data, titleHtml) {
     }
 
     const qrData = data.qrData || window.location.href;
-    const styles = getComputedStyle(document.documentElement);
-    const fgColor = styles.getPropertyValue('--text-light').trim() || '#FFFFFF';
     let qrSvg = '';
     try {
         const qr = new QRCode({
             content: qrData,
-            padding: 4,
-            width: 300,
-            height: 300,
-            color: fgColor,
-            background: 'transparent',
+            padding: 2,
+            width: 320,
+            height: 320,
+            color: 'var(--qr-fg)',
+            background: 'var(--qr-bg)',
+            ecl: 'M',
             join: true
         });
-        qrSvg = qr.svg();
+        qrSvg = qr.svg({ container: 'svg-viewbox' });
     } catch (e) {
         console.error("QR Code Error:", e);
         qrSvg = '<div class="slide-placeholder">[Invalid QR Code Data]</div>';
     }
 
     let qrHtml = `
-        <div class="slide-qr-container flex-col align-center mt-lg mb-lg">
+        <div class="slide-qr-container flex-col align-center">
             <div class="qr-svg-wrapper flex-center">
                 ${qrSvg}
             </div>
@@ -299,7 +298,7 @@ function renderQRSlide(slide, data, titleHtml) {
     let qrActionHtml = '';
     if (editMode) {
         qrActionHtml = `
-            <div class="editable-container editable-image-action flex-center" data-action="startEdit" data-id="${slide.id}" data-field="qrData">
+            <div class="editable-container editable-image-action flex-center" data-action="startEdit" data-id="${escapeHtml(slide.id)}" data-field="qrData">
                 ${qrHtml}
                 <span class="material-symbols-outlined edit-marker">qr_code</span>
             </div>`;

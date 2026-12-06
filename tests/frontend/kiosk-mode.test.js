@@ -296,7 +296,9 @@ describe('Kiosk Utility & 5-Tap Logo Exit Gesture', () => {
             expect(submitBtn.textContent).toBe('Enable Kiosk Mode');
             expect(apiFetchMock).toHaveBeenCalledWith('api/kiosk_pairing.php?action=create', 'POST', { mode: 'enable' });
             expect(qrFactory).toHaveBeenCalledWith(expect.objectContaining({
-                content: `http://localhost:8000/index.php?page=kiosk_approve&token=${token}`
+                content: `http://localhost:8000/index.php?page=kiosk_approve&token=${token}`,
+                color: 'var(--qr-fg)',
+                background: 'var(--qr-bg)'
             }));
             expect(qrCodeEl.innerHTML).toContain('data-testid="qr-svg"');
             expect(qrHintEl.classList.contains('hidden')).toBe(false);

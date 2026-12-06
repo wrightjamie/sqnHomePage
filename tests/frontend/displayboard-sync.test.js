@@ -290,6 +290,24 @@ describe('Display Board Source Contracts', () => {
         expect(displayboardJs).toContain('data-slide-src=');
         expect(displayboardJs).not.toContain('gallery-slide-bg');
     });
+
+    it('renders large responsive QR codes using RAF blue palette CSS tokens and svg-viewbox', () => {
+        const coreCss = fs.readFileSync(path.join(root, 'css/core.css'), 'utf8');
+        const componentsCss = fs.readFileSync(path.join(root, 'css/components.css'), 'utf8');
+
+        expect(coreCss).toContain('--qr-fg: var(--raf-logo-2);');
+        expect(coreCss).toContain('--qr-bg:');
+        expect(coreCss).toContain('--qr-border: var(--raf-nav-2);');
+
+        expect(componentsCss).toContain('.qr-svg-wrapper');
+        expect(componentsCss).toContain('max-width:');
+        expect(componentsCss).toContain('max-height:');
+
+        expect(displayboardJs).toContain("qr.svg({ container: 'svg-viewbox' })");
+        expect(displayboardJs).toContain("color: 'var(--qr-fg)'");
+        expect(displayboardJs).toContain("background: 'var(--qr-bg)'");
+        expect(displayboardJs).not.toContain('--text-light');
+    });
 });
 
 describe('buildOrderedProgrammeActivityRows', () => {
