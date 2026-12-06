@@ -6,7 +6,9 @@ import {
     formatProgrammeDateHeading,
     normalizeProgrammeSlideMode,
     createDisplayboardUpdateMonitor,
-    buildOrderedProgrammeActivityRows
+    buildOrderedProgrammeActivityRows,
+    getHydratedSlideIndices,
+    syncSlideImageHydration
 } from '../../js/utils/displayboard-sync.js';
 
 describe('Display Board Date & Mode Utilities', () => {
@@ -277,6 +279,17 @@ describe('Display Board Source Contracts', () => {
         const kioskSection = indexCss.slice(indexCss.indexOf('/* Kiosk (slideshow-only) mode */'));
         expect(kioskSection).not.toMatch(/#[0-9a-fA-F]{3,8}/);
     });
+
+    it('uses active-only GPU transform animation, hides inactive slides, hydrates via data-slide-src, and keeps blur intact', () => {
+        expect(indexCss).toContain('visibility: hidden;');
+        expect(indexCss).toContain('.slide.active .slide-image-frame img');
+        expect(indexCss).toContain('kenBurnsTransform');
+        expect(indexCss).not.toContain('kenBurnsPan');
+        expect(indexCss).toContain('backdrop-filter: blur(12px);');
+
+        expect(displayboardJs).toContain('data-slide-src=');
+        expect(displayboardJs).not.toContain('gallery-slide-bg');
+    });
 });
 
 describe('buildOrderedProgrammeActivityRows', () => {
@@ -336,5 +349,67 @@ describe('buildOrderedProgrammeActivityRows', () => {
             'Legacy Staff',
             'Old Cadet'
         ]);
+    });
+});
+
+describe('Slide Image Hydration Window', () => {
+    it('computes wrapped hydrated indices for empty, small, and larger slide sets', () => {
+        expect(Array.from(getHydratedSlideIndices(0, 0, 1))).toEqual([]);
+        expect(Array.from(getHydratedSlideIndices(2, 0, 1)).sort()).toEqual([0, 1]);
+        expect(Array.from(getHydratedSlideIndices(3, 1, 1)).sort()).toEqual([0, 1, 2]);
+        expect(Array.from(getHydratedSlideIndices(6, 0, 1)).sort()).toEqual([0, 1, 5]);
+        expect(Array.from(getHydratedSlideIndices(6, 5, 1)).sort()).toEqual([0, 4, 5]);
+    });
+
+    it('hydrates active and neighbor slides, pre-decodes neighbors, and unloads distant slides', () => {
+        document.body.innerHTML = `
+            <div id="slide-viewer">
+                ${[0, 1, 2, 3, 4, 5].map(i => `
+                    <div class="slide" id="slide-${i}">
+                        <img data-slide-src="uploads/img-${i}.jpg" alt="Slide ${i}">
+                    </div>
+                `).join('')}
+            </div>
+        `;
+        const viewer = document.getElementById('slide-viewer');
+        const imgs = Array.from(viewer.querySelectorAll('img'));
+        const decodeMocks = imgs.map((img) => {
+            const fn = jest.fn().mockResolvedValue(undefined);
+            img.decode = fn;
+            return fn;
+        });
+
+        // Activate index 0 -> hydrates [5, 0, 1], leaves [2, 3, 4] unloaded
+        syncSlideImageHydration(viewer, 0, 1);
+
+        expect(imgs[0].getAttribute('src')).toBe('uploads/img-0.jpg');
+        expect(imgs[0].getAttribute('fetchpriority')).toBe('high');
+        expect(imgs[0].getAttribute('decoding')).toBe('async');
+        expect(decodeMocks[0]).not.toHaveBeenCalled();
+
+        expect(imgs[1].getAttribute('src')).toBe('uploads/img-1.jpg');
+        expect(imgs[1].getAttribute('fetchpriority')).toBe('low');
+        expect(decodeMocks[1]).toHaveBeenCalledTimes(1);
+
+        expect(imgs[5].getAttribute('src')).toBe('uploads/img-5.jpg');
+        expect(imgs[5].getAttribute('fetchpriority')).toBe('low');
+        expect(decodeMocks[5]).toHaveBeenCalledTimes(1);
+
+        for (const distant of [2, 3, 4]) {
+            expect(imgs[distant].hasAttribute('src')).toBe(false);
+            expect(decodeMocks[distant]).not.toHaveBeenCalled();
+        }
+
+        // Advance to index 1 -> keeps outgoing 0 hydrated, loads 2, unloads 5
+        syncSlideImageHydration(viewer, 1, 1);
+
+        expect(imgs[0].getAttribute('src')).toBe('uploads/img-0.jpg');
+        expect(imgs[0].getAttribute('fetchpriority')).toBe('low');
+        expect(imgs[1].getAttribute('src')).toBe('uploads/img-1.jpg');
+        expect(imgs[1].getAttribute('fetchpriority')).toBe('high');
+        expect(imgs[2].getAttribute('src')).toBe('uploads/img-2.jpg');
+        expect(imgs[2].getAttribute('fetchpriority')).toBe('low');
+        expect(decodeMocks[2]).toHaveBeenCalledTimes(1);
+        expect(imgs[5].hasAttribute('src')).toBe(false);
     });
 });

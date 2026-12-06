@@ -9,7 +9,8 @@ import {
     buildOrderedProgrammeActivityRows,
     createDisplayboardUpdateMonitor,
     formatProgrammeDateHeading,
-    normalizeProgrammeSlideMode
+    normalizeProgrammeSlideMode,
+    syncSlideImageHydration
 } from "./utils/displayboard-sync.js";
 
 // Configuration
@@ -193,9 +194,13 @@ function renderImageSlide(slide, data, titleHtml) {
     }
 
     const safeImageUrl = sanitizeUrl(data.imageUrl);
+    const focusX = Number(data.focusX ?? 50);
+    const focusY = Number(data.focusY ?? 50);
     let imgHtml = `
         <div class="slide-image-container">
-            <img src="${escapeHtml(safeImageUrl)}" alt="${escapeHtml(data.title || 'Slide Image')}" style="object-position: ${Number(data.focusX ?? 50)}% ${Number(data.focusY ?? 50)}%;">
+            <div class="slide-image-frame">
+                <img data-slide-src="${escapeHtml(safeImageUrl)}" alt="${escapeHtml(data.title || 'Slide Image')}" decoding="async" style="object-position: ${focusX}% ${focusY}%; --focus-x: ${focusX}%; --focus-y: ${focusY}%;">
+            </div>
             ${descriptionHtml}
         </div>`;
     
@@ -212,7 +217,6 @@ function renderImageSlide(slide, data, titleHtml) {
     
     return `
         <div class="slide-content slide-content-image">
-            <div class="gallery-slide-bg" style="background-image: url('${escapeHtml(encodeURI(safeImageUrl).replace(/'/g, '%27'))}'); background-position: ${Number(data.focusX ?? 50)}% ${Number(data.focusY ?? 50)}%;"></div>
             ${titleHtml}
             ${imageActionHtml}
         </div>`;
@@ -480,6 +484,7 @@ function showSlide(index) {
     const id = (editMode && currentIndex === currentSlides.length) ? 'dummy' : currentSlides[currentIndex].id;
     const activeSlide = document.getElementById(`slide-${id}`);
     if (activeSlide) activeSlide.classList.add('active');
+    syncSlideImageHydration(viewer, currentIndex, 1);
 }
 
 // --- Carousel Controls ---

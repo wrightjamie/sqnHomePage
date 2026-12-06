@@ -343,3 +343,90 @@ export function buildOrderedProgrammeActivityRows(activities = [], orderedClassi
     }));
 }
 
+/**
+ * Computes the set of slide indices whose image `src` should stay hydrated around `activeIndex`.
+ *
+ * @param {number} totalSlides - Total number of rendered slide elements.
+ * @param {number} activeIndex - Currently visible slide index.
+ * @param {number} [preloadRadius=1] - Number of adjacent slides to keep hydrated on each side.
+ * @returns {Set<number>} Set of hydrated slide indices.
+ */
+export function getHydratedSlideIndices(totalSlides, activeIndex, preloadRadius = 1) {
+    const keep = new Set();
+    if (!Number.isFinite(totalSlides) || totalSlides <= 0) {
+        return keep;
+    }
+
+    const count = Math.floor(totalSlides);
+    const radius = Math.max(0, Math.floor(Number.isFinite(preloadRadius) ? preloadRadius : 1));
+    const normalizedActive = ((Math.floor(Number.isFinite(activeIndex) ? activeIndex : 0) % count) + count) % count;
+
+    keep.add(normalizedActive);
+    for (let offset = 1; offset <= radius; offset++) {
+        keep.add((normalizedActive + offset) % count);
+        keep.add(((normalizedActive - offset) % count + count) % count);
+    }
+    return keep;
+}
+
+/**
+ * Hydrates `src` from `data-slide-src` on the active and adjacent slides, pre-decodes neighbors,
+ * and unloads `src` from distant slides so multi-megapixel bitmaps do not stay pinned in RAM.
+ *
+ * @param {HTMLElement|null} viewerEl - Container holding `.slide` elements (`#slide-viewer`).
+ * @param {number} activeIndex - Index of the currently active slide.
+ * @param {number} [preloadRadius=1] - Number of neighbor slides on each side to keep hydrated.
+ */
+export function syncSlideImageHydration(viewerEl, activeIndex, preloadRadius = 1) {
+    if (!viewerEl || typeof viewerEl.querySelectorAll !== 'function') {
+        return;
+    }
+
+    const slides = Array.from(viewerEl.querySelectorAll('.slide'));
+    if (slides.length === 0) {
+        return;
+    }
+
+    const keepSet = getHydratedSlideIndices(slides.length, activeIndex, preloadRadius);
+    const normalizedActive = ((Math.floor(Number.isFinite(activeIndex) ? activeIndex : 0) % slides.length) + slides.length) % slides.length;
+
+    const hydrateSlideImages = (slideEl, priority, decodeNeighbor) => {
+        if (!slideEl) return;
+        const imgs = slideEl.querySelectorAll('img[data-slide-src]');
+        imgs.forEach((img) => {
+            const targetSrc = img.getAttribute('data-slide-src');
+            if (!targetSrc) return;
+            img.setAttribute('decoding', 'async');
+            img.setAttribute('fetchpriority', priority);
+            if (img.getAttribute('src') !== targetSrc) {
+                img.setAttribute('src', targetSrc);
+                if (decodeNeighbor && typeof img.decode === 'function') {
+                    img.decode().catch(() => {});
+                }
+            }
+        });
+    };
+
+    // Hydrate active slide first with high fetchpriority
+    hydrateSlideImages(slides[normalizedActive], 'high', false);
+
+    // Hydrate neighbors with low priority and async decode
+    keepSet.forEach((idx) => {
+        if (idx === normalizedActive) return;
+        hydrateSlideImages(slides[idx], 'low', true);
+    });
+
+    // Unload distant slides so decoded bitmaps can be reclaimed
+    slides.forEach((slideEl, idx) => {
+        if (keepSet.has(idx)) return;
+        const imgs = slideEl.querySelectorAll('img[data-slide-src]');
+        imgs.forEach((img) => {
+            img.setAttribute('fetchpriority', 'low');
+            if (img.hasAttribute('src')) {
+                img.removeAttribute('src');
+            }
+        });
+    });
+}
+
+

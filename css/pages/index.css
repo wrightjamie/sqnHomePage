@@ -39,12 +39,18 @@ body {
     padding: 2% 5% 2% calc(var(--sidebar-width) + var(--swoosh-width) + var(--slide-padding-offset));
     display: grid;
     opacity: 0;
-    transition: opacity 0.5s ease-in-out;
+    visibility: hidden;
+    pointer-events: none;
+    contain: layout paint style;
+    transition: opacity 0.5s ease-in-out, visibility 0s linear 0.5s;
 }
 
 .slide.active {
     opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
     z-index: 10;
+    transition: opacity 0.5s ease-in-out, visibility 0s linear 0s;
 }
 
 .slide h1 {
@@ -80,27 +86,42 @@ body {
     gap: var(--space-md);
 }
 
-.slide-image-container img {
+.slide-image-frame {
     width: 100%;
     flex: 1;
     min-height: 0;
     max-height: 75vh; /* Prevents extremely wide images from zooming in too much vertically */
-    object-fit: cover; /* Cover mode for art direction */
     margin-block: auto; /* Vertically center the image within the container */
     border-radius: 0.5rem;
-    box-shadow: 0 var(--space-lg) var(--space-xl) rgba(0,0,0,0.6);
-    animation: kenBurnsPan 10s ease-in-out infinite alternate;
+    overflow: hidden;
+    box-shadow: 0 var(--space-lg) var(--space-xl) rgba(0, 0, 0, 0.6);
     position: relative;
     z-index: 1;
 }
 
-@keyframes kenBurnsPan {
-    0% { object-position: 0% 50%; }
-    100% { object-position: 100% 50%; }
+.slide-image-frame img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover; /* Cover mode for art direction */
+    transform-origin: var(--focus-x, 50%) var(--focus-y, 50%);
+    transform: scale3d(1, 1, 1);
 }
 
-.gallery-slide-bg {
-    display: none;
+@media (prefers-reduced-motion: no-preference) {
+    .slide.active .slide-image-frame img {
+        will-change: transform;
+        animation: kenBurnsTransform 12s ease-in-out infinite alternate;
+    }
+}
+
+@keyframes kenBurnsTransform {
+    0% {
+        transform: scale3d(1, 1, 1);
+    }
+    100% {
+        transform: scale3d(1.08, 1.08, 1);
+    }
 }
 
 /* --- Slide Component Classes --- */
@@ -701,10 +722,9 @@ dialog.prog-settings-dialog::backdrop {
         margin-bottom: 1rem;
     }
 
-    .slide-image-container img {
+    .slide-image-frame {
         max-height: 35vh;
         width: 100%;
-        object-fit: cover;
     }
 }
 
