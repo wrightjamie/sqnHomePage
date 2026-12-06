@@ -298,4 +298,38 @@ class SecurityAndSchemaTest extends TestCase {
         $third = touchDisplayboardLastUpdated($pdo, 1600000000000);
         $this->assertSame(1700000000002, $third);
     }
+
+    public function testGetDisplayboardAssetVersionChangesWhenTrackedFileChanges(): void {
+        $tmpDir = sys_get_temp_dir() . '/sqn_asset_ver_' . bin2hex(random_bytes(4));
+        mkdir($tmpDir . '/js', 0755, true);
+
+        try {
+            file_put_contents($tmpDir . '/VERSION', "1.2.0\n");
+            file_put_contents($tmpDir . '/js/display-board.js', "console.log('v1');\n");
+
+            $initial = getDisplayboardAssetVersion($tmpDir);
+            $this->assertMatchesRegularExpression('/^[a-f0-9]{12}$/', $initial);
+            $this->assertSame($initial, getDisplayboardAssetVersion($tmpDir));
+
+            // Updating tracked JS file changes fingerprint
+            file_put_contents($tmpDir . '/js/display-board.js', "console.log('v2-updated');\n");
+            $afterJsChange = getDisplayboardAssetVersion($tmpDir);
+            $this->assertMatchesRegularExpression('/^[a-f0-9]{12}$/', $afterJsChange);
+            $this->assertNotSame($initial, $afterJsChange);
+
+            // Updating VERSION changes fingerprint
+            file_put_contents($tmpDir . '/VERSION', "1.3.0\n");
+            $afterVersionChange = getDisplayboardAssetVersion($tmpDir);
+            $this->assertNotSame($afterJsChange, $afterVersionChange);
+        } finally {
+            $iterator = new RecursiveIteratorIterator(
+                new RecursiveDirectoryIterator($tmpDir, RecursiveDirectoryIterator::SKIP_DOTS),
+                RecursiveIteratorIterator::CHILD_FIRST
+            );
+            foreach ($iterator as $item) {
+                $item->isDir() ? @rmdir($item->getPathname()) : @unlink($item->getPathname());
+            }
+            @rmdir($tmpDir);
+        }
+    }
 }

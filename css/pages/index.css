@@ -836,7 +836,9 @@ dialog.kiosk-exit-dialog::backdrop {
 }
 
 .kiosk-dialog-footer {
-    justify-content: flex-end;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
     margin-top: var(--space-xs);
 }
 

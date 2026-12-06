@@ -82,6 +82,7 @@ export function normalizeProgrammeSlideMode(mode) {
  * @param {Function} options.fetchUpdatesFn - Async function returning `{ last_updated, server_date }`.
  * @param {Function} [options.onContentUpdated] - Callback invoked when `last_updated` changes.
  * @param {Function} [options.onDayRolledOver] - Callback invoked when server or local date changes.
+ * @param {Function} [options.onAssetVersionChanged] - Callback invoked when `asset_version` changes.
  * @param {Function} [options.shouldDeferFn] - Predicate returning true when refreshes should be deferred.
  * @param {number} [options.pollIntervalMs=60000] - Polling interval in milliseconds.
  * @param {Function} [options.getLocalDateFn] - Function returning current local `YYYY-MM-DD` date.
@@ -93,6 +94,7 @@ export function createDisplayboardUpdateMonitor({
     fetchUpdatesFn,
     onContentUpdated = async () => {},
     onDayRolledOver = async () => {},
+    onAssetVersionChanged = async () => {},
     shouldDeferFn = () => false,
     pollIntervalMs = 60000,
     getLocalDateFn = () => formatLocalIsoDate(new Date()),
@@ -102,6 +104,7 @@ export function createDisplayboardUpdateMonitor({
     let lastKnownUpdate = null;
     let lastKnownServerDate = null;
     let lastKnownLocalDate = typeof getLocalDateFn === 'function' ? getLocalDateFn() : null;
+    let lastKnownAssetVersion = null;
     let intervalId = null;
     let inFlight = false;
     let visibilityHandler = null;
@@ -114,8 +117,9 @@ export function createDisplayboardUpdateMonitor({
      * @param {number|string|null} [baseline.lastUpdated] - Known DB update timestamp.
      * @param {string|null} [baseline.serverDate] - Known server `YYYY-MM-DD` date.
      * @param {string|null} [baseline.localDate] - Optional override for local `YYYY-MM-DD` date.
+     * @param {string|null} [baseline.assetVersion] - Known asset version hash.
      */
-    function recordBaseline({ lastUpdated, serverDate, localDate } = {}) {
+    function recordBaseline({ lastUpdated, serverDate, localDate, assetVersion } = {}) {
         if (lastUpdated !== undefined && lastUpdated !== null && Number.isFinite(Number(lastUpdated))) {
             lastKnownUpdate = Number(lastUpdated);
         }
@@ -127,11 +131,14 @@ export function createDisplayboardUpdateMonitor({
         } else if (typeof getLocalDateFn === 'function') {
             lastKnownLocalDate = getLocalDateFn();
         }
+        if (typeof assetVersion === 'string' && assetVersion !== '') {
+            lastKnownAssetVersion = assetVersion;
+        }
     }
 
     /**
-     * Checks the server status and current local date, invoking `onContentUpdated` or
-     * `onDayRolledOver` when changes are detected and not deferred.
+     * Checks the server status and current local date, invoking `onAssetVersionChanged`,
+     * `onContentUpdated`, or `onDayRolledOver` when changes are detected and not deferred.
      *
      * @returns {Promise<Object>} Status result object describing what occurred.
      */
@@ -151,6 +158,9 @@ export function createDisplayboardUpdateMonitor({
                 return { deferred: true };
             }
 
+            const remoteAssetVersion = (status && typeof status.asset_version === 'string' && status.asset_version !== '')
+                ? status.asset_version
+                : null;
             const remoteUpdated = (
                 status
                 && status.last_updated !== undefined
@@ -161,6 +171,19 @@ export function createDisplayboardUpdateMonitor({
                 ? status.server_date
                 : null;
             const currentLocalDate = typeof getLocalDateFn === 'function' ? getLocalDateFn() : null;
+
+            if (lastKnownAssetVersion !== null && remoteAssetVersion !== null && remoteAssetVersion !== lastKnownAssetVersion) {
+                lastKnownAssetVersion = remoteAssetVersion;
+                if (remoteUpdated !== null) lastKnownUpdate = remoteUpdated;
+                if (remoteServerDate) lastKnownServerDate = remoteServerDate;
+                if (currentLocalDate) lastKnownLocalDate = currentLocalDate;
+                await onAssetVersionChanged(status);
+                return { refreshed: 'page_reload' };
+            }
+
+            if (lastKnownAssetVersion === null && remoteAssetVersion !== null) {
+                lastKnownAssetVersion = remoteAssetVersion;
+            }
 
             if (lastKnownUpdate !== null && remoteUpdated !== null && remoteUpdated !== lastKnownUpdate) {
                 lastKnownUpdate = remoteUpdated;

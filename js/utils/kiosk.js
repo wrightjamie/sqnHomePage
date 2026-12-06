@@ -129,6 +129,7 @@ export function isKioskModeActive({
  * @param {Storage} [config.storage=globalThis.localStorage] - Storage interface.
  * @param {Function} [config.onEnableSuccess] - Callback executed after kiosk mode is enabled.
  * @param {Function} [config.onExitSuccess] - Callback executed after kiosk mode is cleared.
+ * @param {Function} [config.onReloadPage] - Callback executed when the user clicks Refresh Page in the kiosk dialog.
  * @param {Function} [config.qrCodeFactory] - Optional factory returning an object with `.svg()` for testing.
  * @param {number} [config.pollIntervalMs=2000] - Interval in milliseconds between status polls.
  * @param {string} [config.locationHref] - Optional base URL override for constructing the QR link.
@@ -144,6 +145,7 @@ export function setupKioskExitGesture({
     storage = globalThis.localStorage,
     onEnableSuccess,
     onExitSuccess,
+    onReloadPage = () => globalThis.window?.location?.reload(),
     qrCodeFactory,
     pollIntervalMs = KIOSK_PAIRING_POLL_MS,
     locationHref,
@@ -165,6 +167,7 @@ export function setupKioskExitGesture({
     const usernameInput = dialogEl.querySelector('#kiosk-exit-username');
     const passwordInput = dialogEl.querySelector('#kiosk-exit-password');
     const errorEl = dialogEl.querySelector('#kiosk-exit-error');
+    const reloadPageBtn = dialogEl.querySelector('#btn-reload-kiosk-page');
     const cancelBtn = dialogEl.querySelector('#btn-cancel-kiosk-exit');
     const submitBtn = dialogEl.querySelector('#btn-confirm-kiosk-exit');
 
@@ -177,6 +180,7 @@ export function setupKioskExitGesture({
         if (usernameInput) usernameInput.value = '';
         if (passwordInput) passwordInput.value = '';
         if (errorEl) errorEl.textContent = '';
+        if (reloadPageBtn) reloadPageBtn.disabled = false;
     };
 
     const stopQrPairing = ({ cancelRemote = false } = {}) => {
@@ -478,6 +482,27 @@ export function setupKioskExitGesture({
             tapTimer = null;
         }, tapWindowMs);
     });
+
+    if (reloadPageBtn) {
+        reloadPageBtn.addEventListener('click', async () => {
+            reloadPageBtn.disabled = true;
+            const tokenToCancel = activeToken;
+            activeToken = null;
+            stopQrPairing({ cancelRemote: false });
+            clearFormState();
+            closeDialog();
+            if (tokenToCancel && typeof apiFetchFn === 'function') {
+                try {
+                    await apiFetchFn('api/kiosk_pairing.php?action=cancel', 'POST', { token: tokenToCancel });
+                } catch (_) {
+                    // Continue reloading even if token cancel fails
+                }
+            }
+            if (typeof onReloadPage === 'function') {
+                onReloadPage();
+            }
+        });
+    }
 
     if (cancelBtn) {
         cancelBtn.addEventListener('click', () => {

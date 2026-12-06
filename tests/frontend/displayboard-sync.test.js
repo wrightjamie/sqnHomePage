@@ -138,6 +138,34 @@ describe('createDisplayboardUpdateMonitor', () => {
         expect(onDayRolledOver).toHaveBeenCalledTimes(2);
     });
 
+    it('triggers onAssetVersionChanged ahead of onContentUpdated when asset_version changes', async () => {
+        const fetchUpdatesFn = jest.fn()
+            .mockResolvedValueOnce({ last_updated: 1000, server_date: '2026-12-05', asset_version: 'abc123def456' })
+            .mockResolvedValueOnce({ last_updated: 2000, server_date: '2026-12-05', asset_version: 'fedcba654321' });
+        const onAssetVersionChanged = jest.fn().mockResolvedValue(undefined);
+        const onContentUpdated = jest.fn().mockResolvedValue(undefined);
+
+        const monitor = createDisplayboardUpdateMonitor({
+            fetchUpdatesFn,
+            onAssetVersionChanged,
+            onContentUpdated,
+            getLocalDateFn: () => '2026-12-05'
+        });
+        monitor.recordBaseline({
+            lastUpdated: 1000,
+            serverDate: '2026-12-05',
+            localDate: '2026-12-05',
+            assetVersion: 'abc123def456'
+        });
+
+        expect(await monitor.checkNow()).toEqual({ refreshed: null });
+        expect(onAssetVersionChanged).not.toHaveBeenCalled();
+
+        expect(await monitor.checkNow()).toEqual({ refreshed: 'page_reload' });
+        expect(onAssetVersionChanged).toHaveBeenCalledTimes(1);
+        expect(onContentUpdated).not.toHaveBeenCalled();
+    });
+
     it('defers refreshes when shouldDeferFn is true without losing pending updates', async () => {
         let deferred = true;
         const fetchUpdatesFn = jest.fn().mockResolvedValue({ last_updated: 2000, server_date: '2026-12-05' });

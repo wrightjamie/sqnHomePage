@@ -529,4 +529,46 @@ function touchDisplayboardLastUpdated(PDO $pdo, ?int $nowMs = null): int {
 
     return $next;
 }
+
+/**
+ * Computes a short deterministic fingerprint over VERSION and core displayboard assets
+ * so connected displays can automatically trigger a full page reload after code updates.
+ *
+ * @param string|null $rootDir Optional repository root directory override for testing.
+ * @return string 12-character hex asset version hash.
+ */
+function getDisplayboardAssetVersion(?string $rootDir = null): string {
+    $dir = rtrim($rootDir ?? dirname(__DIR__), '/\\');
+    $relativePaths = [
+        'VERSION',
+        'pages/displayboard.php',
+        'components/menu.php',
+        'components/swoosh.php',
+        'components/kiosk_guard.php',
+        'css/core.css',
+        'css/components.css',
+        'css/pages/index.css',
+        'js/display-board.js',
+        'js/api.js',
+        'js/utils/displayboard-sync.js',
+        'js/utils/kiosk.js',
+        'js/utils/sanitize.js',
+    ];
+
+    $parts = [];
+    foreach ($relativePaths as $relPath) {
+        $fullPath = $dir . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relPath);
+        if (!is_file($fullPath)) {
+            continue;
+        }
+        if ($relPath === 'VERSION') {
+            $parts[] = 'VERSION:' . trim((string)file_get_contents($fullPath));
+        }
+        $mtime = @filemtime($fullPath);
+        $size = @filesize($fullPath);
+        $parts[] = $relPath . ':' . ($mtime !== false ? $mtime : 0) . ':' . ($size !== false ? $size : 0);
+    }
+
+    return substr(sha1(implode('|', $parts)), 0, 12);
+}
 ?>

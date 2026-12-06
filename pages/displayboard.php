@@ -142,6 +142,9 @@ $isKiosk = isKioskModeRequest();
             </div>
 
             <div class="flex-row gap-sm kiosk-dialog-footer">
+                <button type="button" id="btn-reload-kiosk-page" class="btn btn-secondary">
+                    <span class="material-symbols-outlined">refresh</span> Refresh Page
+                </button>
                 <button type="button" id="btn-cancel-kiosk-exit" class="btn btn-secondary" autofocus>Close</button>
             </div>
         </div>

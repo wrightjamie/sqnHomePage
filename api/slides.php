@@ -94,13 +94,15 @@ if ($method === 'GET' && $action === 'active_set') {
         jsonResponse([
             'sets' => $allSets,
             'last_updated' => getDisplayboardLastUpdated($pdo),
-            'server_date' => date('Y-m-d')
+            'server_date' => date('Y-m-d'),
+            'asset_version' => getDisplayboardAssetVersion()
         ]);
     } else {
         jsonResponse([
             'sets' => [],
             'last_updated' => getDisplayboardLastUpdated($pdo),
-            'server_date' => date('Y-m-d')
+            'server_date' => date('Y-m-d'),
+            'asset_version' => getDisplayboardAssetVersion()
         ]);
     }
     exit;
@@ -111,7 +113,8 @@ if ($method === 'GET' && $action === 'check_updates') {
     requirePermission($pdo, 'view_displayboard');
     jsonResponse([
         'last_updated' => getDisplayboardLastUpdated($pdo),
-        'server_date' => date('Y-m-d')
+        'server_date' => date('Y-m-d'),
+        'asset_version' => getDisplayboardAssetVersion()
     ]);
     exit;
 }

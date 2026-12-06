@@ -27,6 +27,7 @@ describe('Display Board Kiosk (Slideshow-Only) Mode', () => {
         expect(phpTemplate).toContain("include 'components/menu.php'");
         expect(phpTemplate).toContain("include 'components/kiosk_guard.php'");
         expect(phpTemplate).toContain('id="kiosk-exit-dialog"');
+        expect(phpTemplate).toContain('id="btn-reload-kiosk-page"');
     });
 
     it('gates navigation menu and user controls in menu.php while keeping slideshow playback controls', () => {
@@ -144,6 +145,7 @@ describe('Kiosk Utility & 5-Tap Logo Exit Gesture', () => {
         let usernameInput;
         let passwordInput;
         let errorEl;
+        let reloadPageBtn;
         let cancelBtn;
         let submitBtn;
 
@@ -174,6 +176,7 @@ describe('Kiosk Utility & 5-Tap Logo Exit Gesture', () => {
                                 </form>
                             </details>
                         </div>
+                        <button type="button" id="btn-reload-kiosk-page">Refresh Page</button>
                         <button type="button" id="btn-cancel-kiosk-exit">Close</button>
                     </div>
                 </dialog>
@@ -192,6 +195,7 @@ describe('Kiosk Utility & 5-Tap Logo Exit Gesture', () => {
             usernameInput = document.getElementById('kiosk-exit-username');
             passwordInput = document.getElementById('kiosk-exit-password');
             errorEl = document.getElementById('kiosk-exit-error');
+            reloadPageBtn = document.getElementById('btn-reload-kiosk-page');
             cancelBtn = document.getElementById('btn-cancel-kiosk-exit');
             submitBtn = document.getElementById('btn-confirm-kiosk-exit');
         };
@@ -572,6 +576,38 @@ describe('Kiosk Utility & 5-Tap Logo Exit Gesture', () => {
             expect(apiFetchMock).toHaveBeenCalledWith('api/auth.php?action=logout', 'POST');
             expect(dialogEl.hasAttribute('open')).toBe(false);
             expect(onEnableSuccess).toHaveBeenCalledTimes(1);
+        });
+
+        it('reloads page via Refresh Page button without auth, cancels active QR token, and preserves kiosk state', async () => {
+            buildDom();
+            setLocalStorageKiosk(true);
+            const onReloadPage = jest.fn();
+            const token = '5'.repeat(48);
+            const apiFetchMock = jest.fn()
+                .mockResolvedValueOnce({ token, action: 'disable' })
+                .mockResolvedValueOnce({ message: 'Cancelled' });
+
+            setupKioskExitGesture({
+                logoEl,
+                dialogEl,
+                isKioskActiveFn: () => true,
+                apiFetchFn: apiFetchMock,
+                onReloadPage,
+                qrCodeFactory: () => ({ svg: () => '<svg></svg>' }),
+                pollIntervalMs: 60000
+            });
+
+            for (let i = 0; i < 5; i++) logoEl.click();
+            await flushPromises();
+            expect(dialogEl.hasAttribute('open')).toBe(true);
+
+            reloadPageBtn.click();
+            await flushPromises();
+
+            expect(apiFetchMock).toHaveBeenCalledWith('api/kiosk_pairing.php?action=cancel', 'POST', { token });
+            expect(dialogEl.hasAttribute('open')).toBe(false);
+            expect(isLocalStorageKioskEnabled()).toBe(true);
+            expect(onReloadPage).toHaveBeenCalledTimes(1);
         });
     });
 });

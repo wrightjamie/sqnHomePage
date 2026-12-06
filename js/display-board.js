@@ -37,6 +37,7 @@ const updateMonitor = createDisplayboardUpdateMonitor({
     fetchUpdatesFn: () => apiFetch('api/slides.php?action=check_updates', 'GET', null, { silent: true }),
     shouldDeferFn: () => editMode || Boolean(document.querySelector('dialog[open], .modal:not(.hidden), .programme-slide-container[data-temp-shifted="true"]')),
     pollIntervalMs: DISPLAY_CONFIG.UPDATE_POLL_INTERVAL_MS,
+    onAssetVersionChanged: () => window.location.reload(),
     onContentUpdated: () => Promise.all([loadGlobalConfig(), loadActiveSet()]),
     onDayRolledOver: () => loadProgrammeSlidesData()
 });
@@ -359,7 +360,8 @@ async function loadActiveSet() {
         if (data) {
             updateMonitor.recordBaseline({
                 lastUpdated: data.last_updated,
-                serverDate: data.server_date
+                serverDate: data.server_date,
+                assetVersion: data.asset_version
             });
         }
         
@@ -576,7 +578,8 @@ setupKioskExitGesture({
     },
     onExitSuccess: () => {
         window.location.href = 'index.php?page=displayboard';
-    }
+    },
+    onReloadPage: () => window.location.reload()
 });
 
 // Load slides on start
