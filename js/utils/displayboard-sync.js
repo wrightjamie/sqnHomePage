@@ -251,3 +251,72 @@ export function createDisplayboardUpdateMonitor({
     };
 }
 
+/**
+ * Expands and sorts programme night activity entries into display rows ordered by
+ * `orderedClassifications`, placing `'All'` first and preserving legacy/unknown
+ * classifications stably at the end.
+ *
+ * @param {Array<Object>} [activities=[]] - Raw `night.activities` array from programme JSON.
+ * @param {Array<string>} [orderedClassifications=[]] - Configured classification order.
+ * @returns {Array<{ classification: string, activity_type: string, name: string, instructor: string }>} Ordered display rows.
+ */
+export function buildOrderedProgrammeActivityRows(activities = [], orderedClassifications = []) {
+    if (!Array.isArray(activities)) {
+        return [];
+    }
+
+    const indexMap = new Map();
+    if (Array.isArray(orderedClassifications)) {
+        orderedClassifications.forEach((cls, idx) => {
+            if (typeof cls === 'string' && cls !== '' && !indexMap.has(cls)) {
+                indexMap.set(cls, idx);
+            }
+        });
+    }
+
+    const items = [];
+    let seq = 0;
+
+    activities.forEach((act) => {
+        if (!act || (!act.name && !act.instructor)) {
+            return;
+        }
+        const classes = Array.isArray(act.classifications) && act.classifications.length > 0
+            ? act.classifications
+            : ['All'];
+
+        classes.forEach((cls) => {
+            const classification = String(cls);
+            items.push({
+                classification,
+                activity_type: act.activity_type || '',
+                name: act.name || '',
+                instructor: act.instructor || '',
+                _seq: seq++
+            });
+        });
+    });
+
+    const rankFor = (item) => {
+        if (indexMap.has(item.classification)) {
+            return indexMap.get(item.classification);
+        }
+        if (item.classification === 'All') {
+            return -1;
+        }
+        return indexMap.size + item._seq;
+    };
+
+    items.sort((a, b) => {
+        const rankDiff = rankFor(a) - rankFor(b);
+        return rankDiff !== 0 ? rankDiff : a._seq - b._seq;
+    });
+
+    return items.map(({ classification, activity_type, name, instructor }) => ({
+        classification,
+        activity_type,
+        name,
+        instructor
+    }));
+}
+

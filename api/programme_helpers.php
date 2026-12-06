@@ -365,6 +365,7 @@ function mergeDutiesOnlyProgramme(
  *     night: array<string, mixed>|null,
  *     month_notes: array<int, mixed>,
  *     month_comments: array<int, mixed>,
+ *     classifications: array<int, string>,
  *     prev_date: string|null,
  *     next_date: string|null
  * }
@@ -391,10 +392,14 @@ function resolveProgrammeSlideNight(
     $configStmt->execute();
     $configResult = $configStmt->fetchColumn();
     $paradeDays = [];
+    $classifications = [];
     if ($configResult) {
         $config = json_decode((string)$configResult, true);
         if (is_array($config) && isset($config['parade_nights']) && is_array($config['parade_nights'])) {
             $paradeDays = array_values(array_filter(array_map('strval', $config['parade_nights']), static fn($d) => $d !== ''));
+        }
+        if (is_array($config) && isset($config['classifications']) && is_array($config['classifications'])) {
+            $classifications = array_values(array_filter(array_map('strval', $config['classifications']), static fn($c) => $c !== ''));
         }
     }
 
@@ -546,6 +551,7 @@ function resolveProgrammeSlideNight(
         'night' => $found['night'],
         'month_notes' => $found['month_notes'],
         'month_comments' => $found['month_notes'],
+        'classifications' => $classifications,
         'prev_date' => $prevDate,
         'next_date' => $nextDate,
     ];

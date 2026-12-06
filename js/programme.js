@@ -1053,6 +1053,14 @@ window.openActivityPopover = function(e, cell, rowData, tr, monthType) {
             });
         });
 
+        rowData.activities.sort((a, b) => {
+            const idxA = config.classifications.indexOf(a.classifications?.[0]);
+            const idxB = config.classifications.indexOf(b.classifications?.[0]);
+            const normA = idxA === -1 ? Number.MAX_SAFE_INTEGER : idxA;
+            const normB = idxB === -1 ? Number.MAX_SAFE_INTEGER : idxB;
+            return normA - normB;
+        });
+
         let newTr = window.ProgState.refreshRow(tr, rowData);
         window.ProgState.autoSave(monthType);
         let newCell = Array.from(newTr.querySelectorAll('.editable-cell')).find(c => parseInt(c.dataset.col) === currentEditColIdx);

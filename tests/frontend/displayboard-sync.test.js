@@ -5,7 +5,8 @@ import {
     parseLocalIsoDate,
     formatProgrammeDateHeading,
     normalizeProgrammeSlideMode,
-    createDisplayboardUpdateMonitor
+    createDisplayboardUpdateMonitor,
+    buildOrderedProgrammeActivityRows
 } from '../../js/utils/displayboard-sync.js';
 
 describe('Display Board Date & Mode Utilities', () => {
@@ -247,5 +248,65 @@ describe('Display Board Source Contracts', () => {
 
         const kioskSection = indexCss.slice(indexCss.indexOf('/* Kiosk (slideshow-only) mode */'));
         expect(kioskSection).not.toMatch(/#[0-9a-fA-F]{3,8}/);
+    });
+});
+
+describe('buildOrderedProgrammeActivityRows', () => {
+    const standardOrder = ['Junior', 'First Class', 'Leading', 'Senior / Master'];
+
+    it('sorts out-of-order and merged/split activities into configured classification order', () => {
+        const activities = [
+            { classifications: ['Senior / Master'], activity_type: 'Project', name: 'Leadership', instructor: 'WO Wright' },
+            { classifications: ['Junior'], activity_type: 'Academic', name: 'Airmanship', instructor: 'Sgt Smith' },
+            { classifications: ['Leading', 'First Class'], activity_type: 'Outdoor', name: 'Fieldcraft', instructor: 'FS Drew' }
+        ];
+
+        const rows = buildOrderedProgrammeActivityRows(activities, standardOrder);
+        expect(rows.map(r => r.classification)).toEqual([
+            'Junior',
+            'First Class',
+            'Leading',
+            'Senior / Master'
+        ]);
+        expect(rows[1].name).toBe('Fieldcraft');
+        expect(rows[2].name).toBe('Fieldcraft');
+    });
+
+    it('respects custom reordered classifications from admin settings', () => {
+        const customOrder = ['Senior / Master', 'Leading', 'First Class', 'Junior'];
+        const activities = [
+            { classifications: ['Junior'], activity_type: 'Academic', name: 'Drill', instructor: 'Cpl A' },
+            { classifications: ['Senior / Master'], activity_type: 'Project', name: 'MOI', instructor: 'WO B' }
+        ];
+
+        const rows = buildOrderedProgrammeActivityRows(activities, customOrder);
+        expect(rows.map(r => r.classification)).toEqual(['Senior / Master', 'Junior']);
+    });
+
+    it('skips blank activities and returns empty array when none have content', () => {
+        const activities = [
+            { classifications: ['Junior'], activity_type: 'Academic', name: '', instructor: '' },
+            { classifications: ['First Class'], activity_type: '', name: '', instructor: '' }
+        ];
+
+        expect(buildOrderedProgrammeActivityRows(activities, standardOrder)).toEqual([]);
+        expect(buildOrderedProgrammeActivityRows(null, standardOrder)).toEqual([]);
+    });
+
+    it('places All first and preserves unknown legacy classifications stably at the end', () => {
+        const activities = [
+            { classifications: ['Legacy Staff'], activity_type: '', name: 'Admin', instructor: 'Flt Lt X' },
+            { classifications: ['Senior / Master'], activity_type: 'Project', name: 'Flight Sim', instructor: 'WO Y' },
+            { classifications: [], activity_type: 'Academic', name: 'CO Parade', instructor: 'Sqn Ldr Z' },
+            { classifications: ['Old Cadet'], activity_type: '', name: 'Extra', instructor: 'CI W' }
+        ];
+
+        const rows = buildOrderedProgrammeActivityRows(activities, standardOrder);
+        expect(rows.map(r => r.classification)).toEqual([
+            'All',
+            'Senior / Master',
+            'Legacy Staff',
+            'Old Cadet'
+        ]);
     });
 });

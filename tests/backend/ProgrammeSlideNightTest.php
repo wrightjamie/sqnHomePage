@@ -13,6 +13,7 @@ class ProgrammeSlideNightTest extends TestCase {
 
         $this->setSetting('programme_config', [
             'parade_nights' => ['Monday', 'Thursday'],
+            'classifications' => ['Junior', 'First Class', 'Leading', 'Senior / Master'],
         ]);
 
         // December 2026: Thu 3, Mon 7, Thu 10, Thu 31
@@ -175,5 +176,11 @@ class ProgrammeSlideNightTest extends TestCase {
         $expected = ['Christmas Dinner 17 Dec', 'No parade 24 Dec'];
         $this->assertSame($expected, $res['month_notes']);
         $this->assertSame($expected, $res['month_comments']);
+    }
+
+    public function testReturnsConfiguredClassificationsOrder(): void {
+        $res = resolveProgrammeSlideNight($this->pdo, 'next', null, '2026-12-05');
+
+        $this->assertSame(['Junior', 'First Class', 'Leading', 'Senior / Master'], $res['classifications']);
     }
 }

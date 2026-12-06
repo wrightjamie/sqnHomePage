@@ -6,6 +6,7 @@ import { setupDragAndDrop } from "./utils/dragDrop.js";
 import { escapeHtml, sanitizeUrl } from "./utils/sanitize.js";
 import { isKioskModeActive, setupKioskExitGesture } from "./utils/kiosk.js";
 import {
+    buildOrderedProgrammeActivityRows,
     createDisplayboardUpdateMonitor,
     formatProgrammeDateHeading,
     normalizeProgrammeSlideMode
@@ -936,6 +937,7 @@ async function selectGalleryImage(url, focusX = 50, focusY = 50) {
 
 // --- Global Config ---
 let PROGRAMME_CONFIG = null;
+let globalConfigPromise = null;
 
 /**
  * Determines if a given hex color is light (returns true) or dark (returns false) based on luma.
@@ -956,28 +958,41 @@ function isLight(hex) {
 
 /**
  * Loads the global configuration settings (e.g. slide speed) and programme configuration.
+ *
+ * @returns {Promise<void>} Resolves when both config requests have settled.
  */
-async function loadGlobalConfig() {
-    try {
-        const data = await apiFetch('api/settings.php?action=global_config');
-        if (data) {
-            if (data.sidebarText) {
-                const sidebarEl = document.querySelector('.swoosh-sidebar-text');
-                if (sidebarEl) sidebarEl.textContent = data.sidebarText;
+function loadGlobalConfig() {
+    globalConfigPromise = (async () => {
+        try {
+            const [globalRes, progRes] = await Promise.allSettled([
+                apiFetch('api/settings.php?action=global_config'),
+                apiFetch('api/programme.php?action=config')
+            ]);
+
+            if (globalRes.status === 'fulfilled' && globalRes.value) {
+                const data = globalRes.value;
+                if (data.sidebarText) {
+                    const sidebarEl = document.querySelector('.swoosh-sidebar-text');
+                    if (sidebarEl) sidebarEl.textContent = data.sidebarText;
+                }
+                if (data.slideSpeed) {
+                    INTERVAL_MS = parseInt(data.slideSpeed, 10) * 1000;
+                    resetInterval();
+                }
+            } else if (globalRes.status === 'rejected') {
+                console.error('Error loading global config', globalRes.reason);
             }
-            if (data.slideSpeed) {
-                INTERVAL_MS = parseInt(data.slideSpeed, 10) * 1000;
-                resetInterval();
+
+            if (progRes.status === 'fulfilled' && progRes.value) {
+                PROGRAMME_CONFIG = progRes.value;
+            } else if (progRes.status === 'rejected') {
+                console.error('Error loading programme config', progRes.reason);
             }
+        } catch (e) {
+            console.error('Error loading global config', e);
         }
-        
-        const progConfig = await apiFetch('api/programme.php?action=config');
-        if (progConfig) {
-            PROGRAMME_CONFIG = progConfig;
-        }
-    } catch (e) {
-        console.error('Error loading global config', e);
-    }
+    })();
+    return globalConfigPromise;
 }
 
 // Initialize global config on load
@@ -990,6 +1005,10 @@ loadGlobalConfig();
 async function loadProgrammeSlidesData() {
     const containers = document.querySelectorAll('.programme-slide-container');
     if (containers.length === 0) return;
+
+    if (!PROGRAMME_CONFIG && globalConfigPromise) {
+        await globalConfigPromise;
+    }
     
     for (const container of containers) {
         const mode = normalizeProgrammeSlideMode(container.getAttribute('data-mode'));
@@ -1148,7 +1167,12 @@ function renderProgrammeNight(container, data) {
     html += `</div>`;
     
     // Activities
-    if (night.activities && night.activities.length > 0) {
+    const orderedClassifications = (Array.isArray(data.classifications) && data.classifications.length > 0)
+        ? data.classifications
+        : (PROGRAMME_CONFIG && Array.isArray(PROGRAMME_CONFIG.classifications) ? PROGRAMME_CONFIG.classifications : []);
+    const activityRows = buildOrderedProgrammeActivityRows(night.activities, orderedClassifications);
+
+    if (activityRows.length > 0) {
         html += `
         <div class="prog-table-wrapper">
             <table class="prog-table">
@@ -1162,34 +1186,27 @@ function renderProgrammeNight(container, data) {
                 <tbody>
         `;
         
-        let rowIndex = 0;
-        night.activities.forEach((act) => {
-            if (!act.name && !act.instructor) return;
-            const classes = act.classifications && act.classifications.length > 0 ? act.classifications : ['All'];
+        activityRows.forEach((row, rowIndex) => {
+            const bg = rowIndex % 2 === 0 ? 'rgba(0,0,0,0.2)' : 'rgba(0,0,0,0.3)';
             
-            classes.forEach((cls) => {
-                const bg = rowIndex % 2 === 0 ? 'rgba(0,0,0,0.2)' : 'rgba(0,0,0,0.3)';
-                
-                let actStyleStr = "";
-                if (PROGRAMME_CONFIG && PROGRAMME_CONFIG.activity_types && act.activity_type) {
-                    let typeObj = PROGRAMME_CONFIG.activity_types.find(t => t.name === act.activity_type);
-                    if (typeObj && typeObj.color) {
-                        actStyleStr = ` style="background-color: ${escapeHtml(typeObj.color)}; color: ${isLight(typeObj.color) ? '#000' : '#fff'};"`;
-                    }
+            let actStyleStr = "";
+            if (PROGRAMME_CONFIG && PROGRAMME_CONFIG.activity_types && row.activity_type) {
+                let typeObj = PROGRAMME_CONFIG.activity_types.find(t => t.name === row.activity_type);
+                if (typeObj && typeObj.color) {
+                    actStyleStr = ` style="background-color: ${escapeHtml(typeObj.color)}; color: ${isLight(typeObj.color) ? '#000' : '#fff'};"`;
                 }
-                
-                html += `
-                    <tr style="background:${bg};">
-                        <td class="class-col">${escapeHtml(cls)}</td>
-                        <td class="act-col">
-                            ${act.activity_type ? `<span class="prog-act-type-tag"${actStyleStr}>${escapeHtml(act.activity_type)}</span>` : ''}
-                            ${escapeHtml(act.name)}
-                        </td>
-                        <td class="inst-col">${escapeHtml(act.instructor || '-')}</td>
-                    </tr>
-                `;
-                rowIndex++;
-            });
+            }
+            
+            html += `
+                <tr style="background:${bg};">
+                    <td class="class-col">${escapeHtml(row.classification)}</td>
+                    <td class="act-col">
+                        ${row.activity_type ? `<span class="prog-act-type-tag"${actStyleStr}>${escapeHtml(row.activity_type)}</span>` : ''}
+                        ${escapeHtml(row.name)}
+                    </td>
+                    <td class="inst-col">${escapeHtml(row.instructor || '-')}</td>
+                </tr>
+            `;
         });
         
         html += `
