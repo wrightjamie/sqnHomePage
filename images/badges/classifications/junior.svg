@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Junior Cadet Badge">
+  <rect x="8" y="8" width="184" height="184" rx="2" fill="#10203B"/>
+  <rect x="16" y="16" width="168" height="168" fill="#172B4D"/>
+  <!-- Minimalist RAF Beret silhouette -->
+  <path d="M40 112 C34 90, 46 66, 78 60 C108 54, 146 66, 162 92 C169 103, 166 116, 155 122 C136 131, 90 131, 48 124 C42 123, 41 118, 40 112 Z" fill="#FFFFFF"/>
+  <!-- Beret crown fold shadow -->
+  <path d="M104 63 C128 69, 150 84, 157 104 C146 95, 128 88, 108 86" fill="none" stroke="#8AB4D8" stroke-width="3.5" stroke-linecap="round"/>
+  <!-- Curved leather headband rim -->
+  <path d="M43 119 C78 130, 124 130, 154 119 L151 131 C122 141, 78 141, 46 131 Z" fill="#8AB4D8"/>
+  <!-- Small minimalist cap badge emblem on left brow -->
+  <ellipse cx="72" cy="96" rx="10" ry="12" fill="#172B4D"/>
+  <path d="M65 95 L72 89 L79 95 L72 103 Z" fill="#8AB4D8"/>
+  <circle cx="72" cy="95" r="2.5" fill="#FFFFFF"/>
+</svg>

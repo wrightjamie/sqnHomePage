@@ -84,6 +84,95 @@ $isKiosk = isKioskModeRequest();
     <?php include 'components/gallery.php'; ?>
     <?php include 'components/image_editor.php'; ?>
 
+    <dialog id="awards-slide-dialog" class="kiosk-exit-dialog awards-slide-dialog" aria-labelledby="awards-slide-dialog-title" closedby="any">
+        <form id="awards-slide-form" class="awards-dialog-form flex-col gap-sm">
+            <h2 id="awards-slide-dialog-title">Awards Slide Settings</h2>
+            <input type="hidden" id="awards-slide-id" value="">
+
+            <label for="awards-slide-mode" class="kiosk-exit-label">Slide Mode</label>
+            <select id="awards-slide-mode" class="awards-dialog-input">
+                <option value="recent">Recent Awards (Cards by Badge &amp; Timeline)</option>
+                <option value="honour">Roll of Honour (Single Category Across All Levels)</option>
+                <option value="summary">Full List / Unit Qualification Summary</option>
+                <option value="individual">Individual Award Spotlight (Photo + Badge)</option>
+            </select>
+
+            <label for="awards-slide-title" class="kiosk-exit-label">Slide Title</label>
+            <input type="text" id="awards-slide-title" class="awards-dialog-input" placeholder="e.g. Recent Cadet Awards">
+
+            <div id="awards-opt-timeline-wrap" class="flex-col gap-xs">
+                <label for="awards-slide-timeline" class="kiosk-exit-label">Timeline Window</label>
+                <select id="awards-slide-timeline" class="awards-dialog-input">
+                    <option value="1m">Last 1 Month</option>
+                    <option value="3m" selected>Last 3 Months</option>
+                    <option value="6m">Last 6 Months</option>
+                    <option value="since">Since Specific Date</option>
+                    <option value="all">All Current Cadets</option>
+                </select>
+                <div id="awards-opt-since-wrap" class="hidden">
+                    <label for="awards-slide-since-date" class="kiosk-exit-label">Since Date</label>
+                    <input type="date" id="awards-slide-since-date" class="awards-dialog-input">
+                </div>
+            </div>
+
+            <div id="awards-opt-category-wrap" class="flex-col gap-xs">
+                <label for="awards-slide-category" class="kiosk-exit-label">Category</label>
+                <select id="awards-slide-category" class="awards-dialog-input"></select>
+            </div>
+
+            <div id="awards-opt-toggles-wrap" class="flex-col gap-xs">
+                <label class="awards-dialog-check">
+                    <input type="checkbox" id="awards-slide-highest-only" checked>
+                    <span>Show each cadet's highest held level only</span>
+                </label>
+                <label id="awards-opt-hide-empty-wrap" class="awards-dialog-check">
+                    <input type="checkbox" id="awards-slide-hide-empty" checked>
+                    <span>Hide categories with 0 holders</span>
+                </label>
+            </div>
+
+            <div id="awards-opt-individual-wrap" class="flex-col gap-xs hidden">
+                <label for="awards-slide-prefill" class="kiosk-exit-label">Pre-fill from Saved Award (Optional)</label>
+                <select id="awards-slide-prefill" class="awards-dialog-input">
+                    <option value="">-- Choose a saved award to auto-fill --</option>
+                </select>
+
+                <div class="awards-dialog-grid2">
+                    <div>
+                        <label for="awards-slide-rank" class="kiosk-exit-label">Rank</label>
+                        <select id="awards-slide-rank" class="awards-dialog-input">
+                            <option value="Cdt">Cdt</option>
+                            <option value="L/Cpl">L/Cpl</option>
+                            <option value="Cpl">Cpl</option>
+                            <option value="Sgt">Sgt</option>
+                            <option value="FS">FS</option>
+                            <option value="CWO">CWO</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="awards-slide-recipient" class="kiosk-exit-label">Cadet (Initial. Surname)</label>
+                        <input type="text" id="awards-slide-recipient" class="awards-dialog-input" placeholder="e.g. A. Major">
+                    </div>
+                </div>
+
+                <label for="awards-slide-level-select" class="kiosk-exit-label">Badge / Achievement</label>
+                <select id="awards-slide-level-select" class="awards-dialog-input"></select>
+                <input type="text" id="awards-slide-level-custom" class="awards-dialog-input hidden" placeholder="e.g. Cadet of the Month">
+
+                <label for="awards-slide-awarded-date" class="kiosk-exit-label">Date Awarded</label>
+                <input type="date" id="awards-slide-awarded-date" class="awards-dialog-input">
+
+                <label for="awards-slide-description" class="kiosk-exit-label">Citation / Notes (Optional)</label>
+                <textarea id="awards-slide-description" class="awards-dialog-input" rows="2" placeholder="Optional citation shown on the plaque..."></textarea>
+            </div>
+
+            <div class="flex-row justify-end gap-sm mt-sm">
+                <button type="button" id="btn-cancel-awards-dialog" class="btn btn-secondary">Cancel</button>
+                <button type="submit" id="btn-save-awards-dialog" class="btn btn-primary" autofocus>Save Slide</button>
+            </div>
+        </form>
+    </dialog>
+
     <script src="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.js"></script>
     <?php endif; ?>
     <dialog id="kiosk-exit-dialog" class="kiosk-exit-dialog" aria-labelledby="kiosk-exit-dialog-title" closedby="any">

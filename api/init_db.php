@@ -123,6 +123,22 @@ try {
         FOREIGN KEY (approved_by) REFERENCES users(id) ON DELETE SET NULL
     )");
 
+    // Create awards table for cadet badges & achievements
+    $pdo->exec("CREATE TABLE IF NOT EXISTS awards (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        cadet_key TEXT NOT NULL,
+        rank TEXT NOT NULL,
+        display_name TEXT NOT NULL,
+        category TEXT NOT NULL,
+        level TEXT NOT NULL,
+        awarded_date DATE NOT NULL,
+        source TEXT NOT NULL DEFAULT 'dashy',
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(cadet_key, category, level)
+    )");
+    $pdo->exec("CREATE INDEX IF NOT EXISTS idx_awards_date ON awards(awarded_date)");
+    $pdo->exec("CREATE INDEX IF NOT EXISTS idx_awards_category ON awards(category)");
+
     // Seed default roles and permissions if they don't exist
     $stmt = $pdo->query("SELECT COUNT(*) FROM roles");
     if ($stmt->fetchColumn() == 0) {
@@ -136,6 +152,7 @@ try {
             ('edit_home'),
             ('edit_programme'),
             ('edit_duties'),
+            ('edit_awards'),
             ('set_kiosk'),
             ('view_home'),
             ('view_displayboard'),
@@ -147,10 +164,10 @@ try {
         $pdo->exec("INSERT INTO role_permissions (role_id, permission_id)
             SELECT r.id, p.id FROM roles r, permissions p WHERE r.name = 'Admin'");
 
-        // Staff gets edit_slides, edit_home, edit_programme, edit_duties, set_kiosk and views
+        // Staff gets edit_slides, edit_home, edit_programme, edit_duties, edit_awards, set_kiosk and views
         $pdo->exec("INSERT INTO role_permissions (role_id, permission_id)
             SELECT r.id, p.id FROM roles r, permissions p
-            WHERE r.name = 'Staff' AND p.name IN ('edit_slides', 'edit_home', 'edit_programme', 'edit_duties', 'set_kiosk', 'view_home', 'view_displayboard', 'view_programme', 'view_documents')");
+            WHERE r.name = 'Staff' AND p.name IN ('edit_slides', 'edit_home', 'edit_programme', 'edit_duties', 'edit_awards', 'set_kiosk', 'view_home', 'view_displayboard', 'view_programme', 'view_documents')");
 
         // NCO gets edit_duties and views
         $pdo->exec("INSERT INTO role_permissions (role_id, permission_id)

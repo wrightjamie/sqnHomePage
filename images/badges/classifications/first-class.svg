@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="First Class Cadet Badge">
+  <rect x="8" y="8" width="184" height="184" rx="2" fill="#10203B"/>
+  <rect x="16" y="16" width="168" height="168" fill="#172B4D"/>
+  <!-- Official 4-pointed curved petal star silhouette -->
+  <path d="M83 83 C70 64, 78 40, 100 24 C122 40, 130 64, 117 83 C136 70, 160 78, 176 100 C160 122, 136 130, 117 117 C130 136, 122 160, 100 176 C78 160, 70 136, 83 117 C64 130, 40 122, 24 100 C40 78, 64 70, 83 83 Z" fill="#FFFFFF"/>
+  <!-- Inner petal crease ribs and center hub -->
+  <circle cx="100" cy="100" r="8.5" fill="#172B4D"/>
+  <polygon points="97.5,94 100,38 102.5,94" fill="#172B4D"/>
+  <polygon points="106,97.5 162,100 106,102.5" fill="#172B4D"/>
+  <polygon points="97.5,106 100,162 102.5,106" fill="#172B4D"/>
+  <polygon points="94,97.5 38,100 94,102.5" fill="#172B4D"/>
+</svg>

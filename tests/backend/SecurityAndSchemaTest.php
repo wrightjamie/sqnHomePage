@@ -79,7 +79,7 @@ class SecurityAndSchemaTest extends TestCase {
         }
     }
 
-    public function testSequentialMigrationsFromV1ToV9HandleMissingTablesAndPermissions(): void {
+    public function testSequentialMigrationsFromV1ToV10HandleMissingTablesAndPermissions(): void {
         $pdo = new PDO('sqlite::memory:');
         $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
@@ -103,11 +103,30 @@ class SecurityAndSchemaTest extends TestCase {
         }
         require __DIR__ . '/../../api/update.php';
 
-        $this->assertSame(9, $currentVersion);
-        $this->assertSame('9', $pdo->query("SELECT value FROM settings WHERE key = 'db_version'")->fetchColumn());
+        $this->assertSame(10, $currentVersion);
+        $this->assertSame('10', $pdo->query("SELECT value FROM settings WHERE key = 'db_version'")->fetchColumn());
 
         $kioskTable = $pdo->query("SELECT name FROM sqlite_master WHERE type='table' AND name='kiosk_pairing_tokens'")->fetchColumn();
         $this->assertSame('kiosk_pairing_tokens', $kioskTable);
+
+        $awardsTable = $pdo->query("SELECT name FROM sqlite_master WHERE type='table' AND name='awards'")->fetchColumn();
+        $this->assertSame('awards', $awardsTable);
+
+        $editAwardsGranted = $pdo->query("
+            SELECT COUNT(*) FROM role_permissions rp
+            JOIN roles r ON r.id = rp.role_id
+            JOIN permissions p ON p.id = rp.permission_id
+            WHERE p.name = 'edit_awards' AND r.name IN ('Admin', 'Staff')
+        ")->fetchColumn();
+        $this->assertEquals(2, $editAwardsGranted);
+
+        $editAwardsNco = $pdo->query("
+            SELECT COUNT(*) FROM role_permissions rp
+            JOIN roles r ON r.id = rp.role_id
+            JOIN permissions p ON p.id = rp.permission_id
+            WHERE p.name = 'edit_awards' AND r.name = 'NCO'
+        ")->fetchColumn();
+        $this->assertEquals(0, $editAwardsNco);
 
         // Verify v4 created ncos with sort_order, v6 lowercased username, v7 created documents.access_roles, images.created_at, and edit_home
         $ncoCols = array_column($pdo->query("PRAGMA table_info(ncos)")->fetchAll(PDO::FETCH_ASSOC), 'name');
@@ -183,6 +202,18 @@ class SecurityAndSchemaTest extends TestCase {
 
             $kioskTable = $pdo->query("SELECT name FROM sqlite_master WHERE type='table' AND name='kiosk_pairing_tokens'")->fetchColumn();
             $this->assertSame('kiosk_pairing_tokens', $kioskTable);
+
+            $awardsTable = $pdo->query("SELECT name FROM sqlite_master WHERE type='table' AND name='awards'")->fetchColumn();
+            $this->assertSame('awards', $awardsTable);
+
+            $rolesWithEditAwards = $pdo->query("
+                SELECT r.name FROM roles r
+                JOIN role_permissions rp ON rp.role_id = r.id
+                JOIN permissions p ON p.id = rp.permission_id
+                WHERE p.name = 'edit_awards'
+                ORDER BY r.name ASC
+            ")->fetchAll(PDO::FETCH_COLUMN);
+            $this->assertSame(['Admin', 'Staff'], $rolesWithEditAwards);
         } finally {
             $pdo = null;
             gc_collect_cycles();

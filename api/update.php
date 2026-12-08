@@ -157,6 +157,32 @@ try {
         $currentVersion = 9;
     }
 
+    if ($currentVersion < 10) {
+        // Version 10: Cadet awards table and edit_awards permission
+        $pdo->exec("CREATE TABLE IF NOT EXISTS awards (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            cadet_key TEXT NOT NULL,
+            rank TEXT NOT NULL,
+            display_name TEXT NOT NULL,
+            category TEXT NOT NULL,
+            level TEXT NOT NULL,
+            awarded_date DATE NOT NULL,
+            source TEXT NOT NULL DEFAULT 'dashy',
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(cadet_key, category, level)
+        )");
+        $pdo->exec("CREATE INDEX IF NOT EXISTS idx_awards_date ON awards(awarded_date)");
+        $pdo->exec("CREATE INDEX IF NOT EXISTS idx_awards_category ON awards(category)");
+
+        $pdo->exec("INSERT OR IGNORE INTO permissions (name) VALUES ('edit_awards')");
+        $pdo->exec("INSERT OR IGNORE INTO role_permissions (role_id, permission_id)
+            SELECT r.id, p.id FROM roles r, permissions p
+            WHERE p.name = 'edit_awards' AND r.name IN ('Admin', 'Staff')");
+
+        $pdo->exec("UPDATE settings SET value = '10' WHERE key = 'db_version'");
+        $currentVersion = 10;
+    }
+
 } catch (PDOException $e) {
     error_log("Database Update Error: " . $e->getMessage());
     die(IS_DEBUG ? "Database Update Error: " . $e->getMessage() : "Database Update Error.");

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Second Class Cadet Badge">
+  <rect x="8" y="8" width="184" height="184" rx="2" fill="#10203B"/>
+  <rect x="16" y="16" width="168" height="168" fill="#172B4D"/>
+  <!-- Top shoulder loop & button -->
+  <path d="M88 30 C88 24, 112 24, 112 30 L114 48 L86 48 Z" fill="#8AB4D8"/>
+  <circle cx="100" cy="37" r="4.5" fill="#172B4D"/>
+  <!-- Brassard body silhouette -->
+  <path d="M62 52 Q100 44, 138 52 L152 152 Q100 168, 48 152 Z" fill="#FFFFFF"/>
+  <!-- Subtle inner border -->
+  <path d="M68 58 Q100 51, 132 58 L144 147 Q100 161, 56 147 Z" fill="#172B4D"/>
+  <!-- Squadron ID flash bar -->
+  <rect x="80" y="64" width="40" height="14" rx="3" fill="#8AB4D8"/>
+  <!-- Curved ATC distinguishing flash arc -->
+  <path d="M66 92 Q100 79, 134 92 L131 106 Q100 94, 69 106 Z" fill="#FFFFFF"/>
+  <!-- Empty badge guide placeholder lines (progressing toward First Class) -->
+  <rect x="84" y="118" width="32" height="24" rx="3" fill="none" stroke="#8AB4D8" stroke-width="2.5" stroke-dasharray="5 3"/>
+</svg>

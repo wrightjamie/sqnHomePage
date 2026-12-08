@@ -5,6 +5,8 @@ import { Pagination } from "./components/Pagination.js";
 import { setupDragAndDrop } from "./utils/dragDrop.js";
 import { escapeHtml, sanitizeUrl } from "./utils/sanitize.js";
 import { isKioskModeActive, setupKioskExitGesture } from "./utils/kiosk.js";
+import { AWARD_CATEGORIES } from "./utils/awards-catalogue.js";
+import { buildAwardsSlidePages } from "./utils/awards-slides.js";
 
 // Configuration
 const DISPLAY_CONFIG = {
@@ -19,6 +21,10 @@ if (isKioskMode) {
 }
 
 let currentSlides = [];
+let renderedSlides = [];
+let awardsDataCache = [];
+let awardsDataLoaded = false;
+const editPreviewPageMap = new Map();
 let currentIndex = 0;
 let slideInterval = null;
 let isPaused = false;
@@ -79,6 +85,10 @@ function renderDummySlide() {
                 <button class="dummy-slide-btn" data-action="createNewSlide" data-type="qr">
                     <span class="material-symbols-outlined">qr_code</span>
                     <span>QR Code</span>
+                </button>
+                <button class="dummy-slide-btn" data-action="openNewAwardsDialog">
+                    <span class="material-symbols-outlined">military_tech</span>
+                    <span>Awards Slide</span>
                 </button>
             </div>
         </div>`;
@@ -323,6 +333,104 @@ function renderSlide(slide) {
     }
 }
 
+/**
+ * Ensures cached awards data is fetched from api/awards.php when needed for `awards` slides.
+ *
+ * @param {boolean} [forceRefresh=false] - Whether to bypass the session cache.
+ * @returns {Promise<Array<Object>>}
+ */
+async function ensureAwardsLoaded(forceRefresh = false) {
+    if (awardsDataLoaded && !forceRefresh) return awardsDataCache;
+    try {
+        const res = await apiFetch('api/awards.php?action=list');
+        awardsDataCache = Array.isArray(res?.awards) ? res.awards : [];
+        awardsDataLoaded = true;
+    } catch (e) {
+        console.error('Failed to load awards dataset', e);
+        awardsDataCache = [];
+    }
+    return awardsDataCache;
+}
+
+/**
+ * Expands `currentSlides` into virtual `renderedSlides`, splitting multi-page `awards` slides
+ * during playback and omitting empty timeline/category slides unless in editMode.
+ *
+ * @param {Array<Object>} slidesToProcess - Active slides in the current set.
+ * @returns {Array<{domId: string, html: string}>}
+ */
+function buildRenderedSlideItems(slidesToProcess) {
+    const output = [];
+
+    for (const slide of slidesToProcess) {
+        if (slide.isDummy) {
+            output.push({ domId: 'slide-dummy', html: renderDummySlide() });
+            continue;
+        }
+
+        if (slide.type !== 'awards') {
+            output.push({ domId: `slide-${slide.id}`, html: renderSlide(slide) });
+            continue;
+        }
+
+        let data = {};
+        try {
+            data = JSON.parse(slide.content);
+        } catch (e) {
+            output.push({
+                domId: `slide-${slide.id}`,
+                html: `<div class="slide" id="slide-${slide.id}"><h1>Error parsing slide</h1></div>`
+            });
+            continue;
+        }
+
+        const built = buildAwardsSlidePages(slide, data, awardsDataCache, { editMode });
+
+        if (!editMode) {
+            if (built.skipInPlayback) {
+                continue;
+            }
+            built.pages.forEach((pageHtml, pageIdx) => {
+                const domId = `slide-${slide.id}-p${pageIdx}`;
+                output.push({
+                    domId,
+                    html: `<div class="slide" id="${escapeHtml(domId)}">${pageHtml}</div>`
+                });
+            });
+        } else {
+            const totalPages = built.pages.length;
+            const currentPage = Math.min(totalPages - 1, Math.max(0, editPreviewPageMap.get(String(slide.id)) || 0));
+            editPreviewPageMap.set(String(slide.id), currentPage);
+
+            const skipBadge = built.skipInPlayback
+                ? `<div class="awards-edit-skip-banner"><span class="material-symbols-outlined">visibility_off</span> 0 matching awards — skipped during playback</div>`
+                : '';
+            const pageNav = totalPages > 1
+                ? `<div class="awards-edit-page-bar">
+                        <button type="button" class="btn-secondary" data-action="previewAwardsPage" data-id="${escapeHtml(slide.id)}" data-delta="-1" title="Previous Page"><span class="material-symbols-outlined">chevron_left</span></button>
+                        <span>Page ${currentPage + 1} / ${totalPages}</span>
+                        <button type="button" class="btn-secondary" data-action="previewAwardsPage" data-id="${escapeHtml(slide.id)}" data-delta="1" title="Next Page"><span class="material-symbols-outlined">chevron_right</span></button>
+                   </div>`
+                : '';
+
+            const domId = `slide-${slide.id}`;
+            output.push({
+                domId,
+                html: `
+                    <div class="slide" id="${escapeHtml(domId)}">
+                        ${renderSlideToolbar(slide)}
+                        ${skipBadge}
+                        ${pageNav}
+                        ${built.pages[currentPage] || ''}
+                    </div>
+                `
+            });
+        }
+    }
+
+    return output;
+}
+
 let allActiveSets = [];
 
 /**
@@ -336,9 +444,9 @@ async function loadActiveSet() {
             allActiveSets = data.sets;
             renderSlideshowMenu();
             if (currentSetId && allActiveSets.find(s => s.id == currentSetId)) {
-                switchToSet(currentSetId, true);
+                await window.switchToSet(currentSetId, true);
             } else {
-                switchToSet(allActiveSets[0].id);
+                await window.switchToSet(allActiveSets[0].id);
             }
         } else {
             allActiveSets = [];
@@ -379,7 +487,7 @@ function renderSlideshowMenu() {
  * @param {number|string} setId - The ID of the set to switch to.
  * @param {boolean} [preserveIndex=false] - Whether to attempt to maintain the current slide index.
  */
-window.switchToSet = function(setId, preserveIndex = false) {
+window.switchToSet = async function(setId, preserveIndex = false) {
     const set = allActiveSets.find(s => s.id == setId);
     if (!set) return;
     
@@ -399,6 +507,10 @@ window.switchToSet = function(setId, preserveIndex = false) {
     document.querySelectorAll('.slideshow-tab').forEach(tab => {
         tab.classList.toggle('active', tab.id === `tab-set-${setId}`);
     });
+
+    if (currentSlides.some(s => s.type === 'awards')) {
+        await ensureAwardsLoaded();
+    }
     
     renderAllSlides();
 }
@@ -412,15 +524,21 @@ function renderAllSlides() {
     if (editMode) {
         slidesToRender.push({ isDummy: true, id: 'dummy' });
     }
-    
-    viewer.innerHTML = slidesToRender.map(renderSlide).join('');
+
+    renderedSlides = buildRenderedSlideItems(slidesToRender);
+
+    if (renderedSlides.length === 0) {
+        viewer.innerHTML = '<div class="slide active"><h1>No Slides Ready</h1><p>All active slides in this set currently have no scheduled items to display.</p></div>';
+    } else {
+        viewer.innerHTML = renderedSlides.map(item => item.html).join('');
+    }
     
     // Now trigger async programme fetch
     setTimeout(loadProgrammeSlidesData, DISPLAY_CONFIG.INITIAL_LOAD_DELAY_MS);
 
-    if (slidesToRender.length > 0) {
+    if (renderedSlides.length > 0) {
         // Ensure index is valid
-        if (currentIndex >= slidesToRender.length) currentIndex = 0;
+        if (currentIndex >= renderedSlides.length) currentIndex = 0;
         showSlide(currentIndex);
     }
     
@@ -435,7 +553,7 @@ function renderAllSlides() {
  * @param {number} index - The index of the slide to show.
  */
 function showSlide(index) {
-    const slidesCount = editMode ? currentSlides.length + 1 : currentSlides.length;
+    const slidesCount = renderedSlides.length;
     if (slidesCount === 0) return;
     
     document.querySelectorAll('.slide').forEach(el => el.classList.remove('active'));
@@ -444,8 +562,8 @@ function showSlide(index) {
     else if (index < 0) currentIndex = slidesCount - 1;
     else currentIndex = index;
 
-    const id = (editMode && currentIndex === currentSlides.length) ? 'dummy' : currentSlides[currentIndex].id;
-    const activeSlide = document.getElementById(`slide-${id}`);
+    const targetDomId = renderedSlides[currentIndex]?.domId;
+    const activeSlide = targetDomId ? document.getElementById(targetDomId) : null;
     if (activeSlide) activeSlide.classList.add('active');
 }
 
@@ -709,7 +827,8 @@ function cancelEdit(e) {
  */
 async function createSlide(type, data) {
     if (!currentSetId) return;
-    const res = await apiFetch('api/slides.php?action=create_slide', 'POST', { slide_set_id: currentSetId, type: type, ...data });
+    await apiFetch('api/slides.php?action=create_slide', 'POST', { slide_set_id: currentSetId, type: type, ...data });
+    if (type === 'awards') await ensureAwardsLoaded(true);
     await loadActiveSet();
     closeAllModals();
 }
@@ -723,6 +842,7 @@ async function createSlide(type, data) {
  */
 async function updateSlide(id, type, contentObj) {
     await apiFetch('api/slides.php?action=update_slide', 'POST', { slide_id: id, type: type, ...contentObj });
+    if (type === 'awards') await ensureAwardsLoaded(true);
     await loadActiveSet();
     closeAllModals();
 }
@@ -747,7 +867,10 @@ function openReorderModal() {
     const list = document.getElementById('reorder-list');
     list.innerHTML = currentSlides.map(s => {
         const title = JSON.parse(s.content).title || 'Untitled Slide';
-        const typeIcon = s.type === 'image' ? 'image' : (s.type === 'text' ? 'article' : 'feed');
+        const typeIcon = s.type === 'image' ? 'image'
+            : (s.type === 'text' ? 'article'
+            : (s.type === 'awards' ? 'military_tech'
+            : (s.type === 'qr' ? 'qr_code' : 'feed')));
         return `
         <div class="set-item reorder-item reorder-item-flex-start" draggable="true" data-id="${escapeHtml(s.id)}">
             <span class="material-symbols-outlined drag-handle mr-sm">drag_indicator</span>
@@ -1229,6 +1352,226 @@ const saveProgrammeSettings = async function() {
     document.getElementById('prog-settings-modal').classList.add('hidden');
 };
 
+// --- Awards Slide Configuration Dialog ---
+const awardsSlideDialog = document.getElementById('awards-slide-dialog');
+if (awardsSlideDialog && typeof HTMLDialogElement !== 'undefined' && !('closedBy' in HTMLDialogElement.prototype)) {
+    const isOutside = (ev) => {
+        const r = awardsSlideDialog.getBoundingClientRect();
+        return ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom;
+    };
+    let pressedOutside = false;
+    awardsSlideDialog.addEventListener('pointerdown', (ev) => { pressedOutside = isOutside(ev); });
+    awardsSlideDialog.addEventListener('pointerup', (ev) => {
+        if (pressedOutside && isOutside(ev)) awardsSlideDialog.close('');
+        pressedOutside = false;
+    });
+}
+
+function populateAwardsDialogCategories(mode, selectedCat = 'all') {
+    const catSelect = document.getElementById('awards-slide-category');
+    if (!catSelect) return;
+    const catOpts = AWARD_CATEGORIES.map((c) => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}</option>`).join('');
+    if (mode === 'honour' || mode === 'individual') {
+        catSelect.innerHTML = `${catOpts}<option value="Special">Special / Other</option>`;
+        catSelect.value = selectedCat && selectedCat !== 'all' ? selectedCat : 'DofE';
+    } else {
+        catSelect.innerHTML = `<option value="all">All Categories</option>${catOpts}`;
+        catSelect.value = selectedCat || 'all';
+    }
+    populateAwardsDialogLevels();
+}
+
+function populateAwardsDialogLevels(selectedLevel = '') {
+    const catSelect = document.getElementById('awards-slide-category');
+    const levelSelect = document.getElementById('awards-slide-level-select');
+    const customLevel = document.getElementById('awards-slide-level-custom');
+    if (!catSelect || !levelSelect || !customLevel) return;
+
+    const catMeta = AWARD_CATEGORIES.find((c) => c.name === catSelect.value);
+    if (catMeta) {
+        levelSelect.classList.remove('hidden');
+        customLevel.classList.add('hidden');
+        levelSelect.innerHTML = catMeta.levels
+            .map((l) => `<option value="${escapeHtml(l.label)}">${escapeHtml(l.label)}</option>`)
+            .join('');
+        if (selectedLevel) levelSelect.value = selectedLevel;
+    } else {
+        levelSelect.classList.add('hidden');
+        customLevel.classList.remove('hidden');
+        customLevel.value = selectedLevel || customLevel.value;
+    }
+}
+
+function syncAwardsDialogVisibility() {
+    const mode = document.getElementById('awards-slide-mode')?.value || 'recent';
+    const timelineVal = document.getElementById('awards-slide-timeline')?.value || '3m';
+
+    document.getElementById('awards-opt-timeline-wrap')?.classList.toggle('hidden', mode === 'individual');
+    document.getElementById('awards-opt-since-wrap')?.classList.toggle('hidden', timelineVal !== 'since' || mode === 'individual');
+    document.getElementById('awards-opt-category-wrap')?.classList.toggle('hidden', mode === 'summary');
+    document.getElementById('awards-opt-toggles-wrap')?.classList.toggle('hidden', mode !== 'honour' && mode !== 'summary');
+    document.getElementById('awards-opt-hide-empty-wrap')?.classList.toggle('hidden', mode !== 'summary');
+    document.getElementById('awards-opt-individual-wrap')?.classList.toggle('hidden', mode !== 'individual');
+}
+
+async function openAwardsSlideDialog(slideId = null) {
+    if (!awardsSlideDialog) return;
+    await ensureAwardsLoaded();
+
+    const form = document.getElementById('awards-slide-form');
+    const modeSelect = document.getElementById('awards-slide-mode');
+    const titleInput = document.getElementById('awards-slide-title');
+    const timelineSelect = document.getElementById('awards-slide-timeline');
+    const sinceInput = document.getElementById('awards-slide-since-date');
+    const highestCheck = document.getElementById('awards-slide-highest-only');
+    const hideEmptyCheck = document.getElementById('awards-slide-hide-empty');
+    const prefillSelect = document.getElementById('awards-slide-prefill');
+    const rankSelect = document.getElementById('awards-slide-rank');
+    const recipientInput = document.getElementById('awards-slide-recipient');
+    const awardedDateInput = document.getElementById('awards-slide-awarded-date');
+    const descInput = document.getElementById('awards-slide-description');
+    const customLevelInput = document.getElementById('awards-slide-level-custom');
+
+    document.getElementById('awards-slide-id').value = slideId ? String(slideId) : '';
+
+    if (prefillSelect) {
+        prefillSelect.innerHTML = `<option value="">-- Choose a saved award to auto-fill --</option>` +
+            awardsDataCache.slice(0, 100).map((a, idx) => (
+                `<option value="${idx}">${escapeHtml(a.rank)} ${escapeHtml(a.display_name)} — ${escapeHtml(a.category)} (${escapeHtml(a.level)}) [${escapeHtml(a.awarded_date)}]</option>`
+            )).join('');
+    }
+
+    if (slideId) {
+        const slide = currentSlides.find((s) => s.id == slideId);
+        const data = slide ? JSON.parse(slide.content) : {};
+        const mode = data.mode || 'recent';
+        modeSelect.value = mode;
+        titleInput.value = data.title || '';
+        timelineSelect.value = data.timeline || (mode === 'summary' ? 'all' : '3m');
+        sinceInput.value = data.sinceDate || '';
+        highestCheck.checked = data.highestOnly !== false;
+        hideEmptyCheck.checked = data.hideEmptyCategories !== false;
+        populateAwardsDialogCategories(mode, data.category || (mode === 'honour' ? 'DofE' : 'all'));
+        populateAwardsDialogLevels(data.level || '');
+        rankSelect.value = data.rank || 'Cdt';
+        recipientInput.value = data.recipient || '';
+        awardedDateInput.value = data.awardedDate || '';
+        descInput.value = data.description || '';
+    } else {
+        form?.reset();
+        document.getElementById('awards-slide-id').value = '';
+        modeSelect.value = 'recent';
+        titleInput.value = 'Recent Cadet Awards';
+        timelineSelect.value = '3m';
+        highestCheck.checked = true;
+        hideEmptyCheck.checked = true;
+        customLevelInput.value = '';
+        populateAwardsDialogCategories('recent', 'all');
+    }
+
+    syncAwardsDialogVisibility();
+    if (typeof awardsSlideDialog.showModal === 'function') {
+        awardsSlideDialog.showModal();
+    } else {
+        awardsSlideDialog.setAttribute('open', '');
+    }
+}
+
+document.getElementById('awards-slide-mode')?.addEventListener('change', (e) => {
+    const mode = e.target.value;
+    const titleInput = document.getElementById('awards-slide-title');
+    const timelineSelect = document.getElementById('awards-slide-timeline');
+    if (mode === 'summary') {
+        timelineSelect.value = 'all';
+        if (!titleInput.value || titleInput.value.startsWith('Recent ') || titleInput.value.includes('Roll of Honour')) {
+            titleInput.value = 'Squadron Qualification Summary';
+        }
+    } else if (mode === 'honour') {
+        timelineSelect.value = 'all';
+        populateAwardsDialogCategories('honour', 'DofE');
+        titleInput.value = 'DofE Roll of Honour';
+    } else if (mode === 'recent') {
+        timelineSelect.value = '3m';
+        populateAwardsDialogCategories('recent', 'all');
+        titleInput.value = 'Recent Cadet Awards';
+    } else if (mode === 'individual') {
+        populateAwardsDialogCategories('individual', 'First Aid');
+        titleInput.value = 'Cadet Achievement';
+    }
+    syncAwardsDialogVisibility();
+});
+
+document.getElementById('awards-slide-timeline')?.addEventListener('change', syncAwardsDialogVisibility);
+document.getElementById('awards-slide-category')?.addEventListener('change', () => {
+    const mode = document.getElementById('awards-slide-mode')?.value;
+    const cat = document.getElementById('awards-slide-category')?.value;
+    if (mode === 'honour' && cat && cat !== 'all') {
+        document.getElementById('awards-slide-title').value = `${cat} Roll of Honour`;
+    }
+    populateAwardsDialogLevels();
+});
+
+document.getElementById('awards-slide-prefill')?.addEventListener('change', (e) => {
+    const idx = e.target.value;
+    if (idx === '') return;
+    const rec = awardsDataCache[Number(idx)];
+    if (!rec) return;
+    document.getElementById('awards-slide-rank').value = rec.rank || 'Cdt';
+    document.getElementById('awards-slide-recipient').value = rec.display_name || '';
+    populateAwardsDialogCategories('individual', rec.category || 'Special');
+    populateAwardsDialogLevels(rec.level || '');
+    document.getElementById('awards-slide-awarded-date').value = rec.awarded_date || '';
+    document.getElementById('awards-slide-title').value = `${rec.rank} ${rec.display_name} — ${rec.level}`;
+});
+
+document.getElementById('btn-cancel-awards-dialog')?.addEventListener('click', () => {
+    awardsSlideDialog?.close('cancel');
+});
+
+awardsSlideDialog?.addEventListener('close', () => {
+    awardsSlideDialog.returnValue = '';
+});
+
+document.getElementById('awards-slide-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const slideId = document.getElementById('awards-slide-id')?.value || '';
+    const mode = document.getElementById('awards-slide-mode')?.value || 'recent';
+    const category = document.getElementById('awards-slide-category')?.value || 'all';
+    const isSpecialCat = category === 'Special';
+    const level = isSpecialCat
+        ? (document.getElementById('awards-slide-level-custom')?.value.trim() || '')
+        : (document.getElementById('awards-slide-level-select')?.value || '');
+
+    let existingData = {};
+    if (slideId) {
+        const existingSlide = currentSlides.find((s) => s.id == slideId);
+        if (existingSlide) existingData = JSON.parse(existingSlide.content);
+    }
+
+    const payload = {
+        ...existingData,
+        mode,
+        title: document.getElementById('awards-slide-title')?.value.trim() || 'Cadet Awards',
+        timeline: document.getElementById('awards-slide-timeline')?.value || '3m',
+        sinceDate: document.getElementById('awards-slide-since-date')?.value || '',
+        category: mode === 'summary' ? 'all' : category,
+        highestOnly: document.getElementById('awards-slide-highest-only')?.checked !== false,
+        hideEmptyCategories: document.getElementById('awards-slide-hide-empty')?.checked !== false,
+        rank: document.getElementById('awards-slide-rank')?.value || 'Cdt',
+        recipient: document.getElementById('awards-slide-recipient')?.value.trim() || '',
+        level,
+        awardedDate: document.getElementById('awards-slide-awarded-date')?.value || '',
+        description: document.getElementById('awards-slide-description')?.value.trim() || ''
+    };
+
+    if (slideId) {
+        await updateSlide(slideId, 'awards', payload);
+    } else {
+        await createSlide('awards', payload);
+    }
+    awardsSlideDialog?.close('save');
+});
+
 // Global Event Delegation
 document.addEventListener('click', (e) => {
     const target = e.target.closest('[data-action]');
@@ -1241,6 +1584,21 @@ document.addEventListener('click', (e) => {
             createSlide(type, { mode: 'next', title: 'Training Programme' });
         } else {
             createSlide(type, {});
+        }
+    } else if (action === 'openNewAwardsDialog') {
+        openAwardsSlideDialog(null);
+    } else if (action === 'openAwardsSettings') {
+        openAwardsSlideDialog(target.getAttribute('data-id'));
+    } else if (action === 'previewAwardsPage') {
+        const id = String(target.getAttribute('data-id'));
+        const delta = parseInt(target.getAttribute('data-delta') || '0', 10);
+        const slide = currentSlides.find((s) => String(s.id) === id);
+        if (slide) {
+            const data = JSON.parse(slide.content);
+            const total = buildAwardsSlidePages(slide, data, awardsDataCache, { editMode }).pages.length;
+            const cur = editPreviewPageMap.get(id) || 0;
+            editPreviewPageMap.set(id, (cur + delta + total) % total);
+            renderAllSlides();
         }
     } else if (action === 'startEdit') {
         startEdit(target, target.getAttribute('data-id'), target.getAttribute('data-field'));

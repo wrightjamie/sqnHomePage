@@ -852,3 +852,716 @@ dialog.kiosk-exit-dialog::backdrop {
     justify-content: flex-end;
     margin-top: var(--space-xs);
 }
+
+/* --- Cadet Awards Slides (4 TV Modes) --- */
+.slide-content-awards {
+    container: awards-slide / inline-size;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+    position: relative;
+}
+
+.awards-slide-header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--space-md);
+    border-bottom: 2px solid color-mix(in srgb, var(--raf-white) 22%, transparent);
+    padding-bottom: var(--space-sm);
+    flex-shrink: 0;
+}
+
+.awards-slide-header h1 {
+    margin-bottom: 0.25rem;
+    font-size: clamp(1.75rem, 3.6vw, 3.5rem);
+}
+
+.awards-slide-subtitle {
+    margin: 0;
+    font-size: clamp(0.95rem, 1.4vw, 1.35rem);
+    color: var(--colour-accent);
+    font-weight: 600;
+    letter-spacing: 0.02em;
+}
+
+.awards-slide-header-meta {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    flex-shrink: 0;
+}
+
+.awards-page-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.35rem 0.85rem;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--raf-white) 16%, transparent);
+    border: 1px solid color-mix(in srgb, var(--raf-white) 30%, transparent);
+    color: var(--raf-white);
+    font-size: clamp(0.85rem, 1.1vw, 1.1rem);
+    font-weight: 700;
+}
+
+.awards-settings-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.45rem 0.7rem;
+    border-radius: 0.4rem;
+}
+
+.awards-settings-floating {
+    position: absolute;
+    top: 0;
+    right: 0;
+    z-index: 25;
+}
+
+/* Edit Mode Helpers */
+.awards-edit-skip-banner {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    align-self: flex-start;
+    padding: 0.35rem 0.85rem;
+    margin-bottom: var(--space-xs);
+    border-radius: 0.375rem;
+    background: color-mix(in srgb, var(--raf-accent-1) 88%, black);
+    color: var(--raf-white);
+    font-size: 0.9rem;
+    font-weight: 700;
+    z-index: 20;
+}
+
+.awards-edit-page-bar {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-sm);
+    align-self: flex-start;
+    padding: 0.25rem 0.6rem;
+    margin-bottom: var(--space-xs);
+    border-radius: 0.375rem;
+    background: rgba(0, 0, 0, 0.45);
+    color: var(--raf-white);
+    font-size: 0.95rem;
+    font-weight: 600;
+    z-index: 20;
+}
+
+/* Tier Theme Accents (using RAF brand tokens) */
+.awards-tier--blue { --tier-accent: var(--raf-accent-3); }
+.awards-tier--bronze { --tier-accent: var(--raf-accent-1); }
+.awards-tier--silver { --tier-accent: var(--raf-supp-6); }
+.awards-tier--gold { --tier-accent: var(--raf-accent-2); }
+.awards-tier--classification { --tier-accent: var(--raf-nav-2); }
+.awards-tier--special { --tier-accent: var(--raf-logo-1); }
+
+/* 3-col TV Grid (adapts 3 -> 2 -> 1 col, intrinsic card heights) */
+.awards-grid-3x2 {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-rows: minmax(min-content, auto);
+    align-content: start;
+    gap: var(--space-md);
+}
+
+.award-badge-card,
+.award-summary-card,
+.award-honour-col {
+    background: color-mix(in srgb, var(--raf-white) 96%, var(--raf-deep-blue));
+    color: var(--color-text);
+    border-radius: 0.65rem;
+    border-top: 6px solid var(--tier-accent, var(--raf-nav-2));
+    padding: var(--space-md);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
+}
+
+.award-badge-card--span-2 {
+    grid-column: span 2;
+}
+
+.award-badge-card--span-3 {
+    grid-column: span 3;
+}
+
+.award-badge-card-head,
+.award-honour-col-head,
+.award-summary-card-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    padding-bottom: var(--space-xs);
+    margin-bottom: var(--space-sm);
+    border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+    flex-shrink: 0;
+}
+
+.award-card-badge {
+    width: 3.25rem;
+    height: 3.25rem;
+    object-fit: contain;
+    flex-shrink: 0;
+}
+
+.award-card-badge-fallback {
+    font-size: 2.5rem;
+    color: var(--tier-accent, var(--raf-deep-blue));
+    flex-shrink: 0;
+}
+
+.award-badge-card-titles,
+.award-honour-col-titles {
+    flex: 1;
+    min-width: 0;
+}
+
+.award-badge-card-titles h3,
+.award-honour-col-titles h3,
+.award-summary-card-head h3 {
+    margin: 0;
+    font-size: clamp(1rem, 1.35vw, 1.4rem);
+    color: var(--raf-deep-blue);
+    line-height: 1.2;
+}
+
+.award-summary-card-head h3 {
+    flex: 1;
+}
+
+.award-count-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2rem;
+    height: 2rem;
+    padding: 0 0.55rem;
+    border-radius: 999px;
+    background: var(--raf-deep-blue);
+    color: var(--raf-white);
+    font-size: 0.95rem;
+    font-weight: 700;
+    flex-shrink: 0;
+}
+
+.award-recipient-list {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 0.4rem;
+    min-height: 0;
+}
+
+.award-recipient-list--cols-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.4rem 0.65rem;
+    align-content: start;
+}
+
+.award-recipient-list--cols-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.4rem 0.65rem;
+    align-content: start;
+}
+
+.award-recipient-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.28rem 0.6rem;
+    border-radius: 0.35rem;
+    background: color-mix(in srgb, var(--raf-deep-blue) 8%, var(--raf-white));
+    color: var(--raf-deep-blue);
+    font-size: clamp(0.85rem, 1.15vw, 1.15rem);
+    font-weight: 600;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.award-recipient-rank {
+    color: var(--raf-logo-1);
+    font-weight: 800;
+}
+
+.award-rank-svg {
+    width: 1rem;
+    height: 1.35rem;
+    object-fit: contain;
+    flex-shrink: 0;
+}
+
+/* Mode 2: Roll of Honour */
+.award-honour-grid {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: repeat(var(--honour-cols, 3), minmax(0, 1fr));
+    gap: var(--space-md);
+}
+
+.award-honour-col .award-recipient-list {
+    flex-direction: column;
+    flex-wrap: nowrap;
+}
+
+.award-honour-col .award-recipient-chip {
+    width: 100%;
+    font-size: clamp(0.95rem, 1.25vw, 1.25rem);
+    padding: 0.35rem 0.7rem;
+}
+
+/* Mode 4: Unit Qualification Summary (2x2 = 4 boxes per slide + Dedicated Classifications Slide) */
+.awards-grid-summary {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    gap: var(--space-md);
+}
+
+.award-summary-card {
+    border-top-color: var(--raf-deep-blue);
+}
+
+.awards-grid-summary .award-summary-card {
+    padding: 0.75rem 0.9rem;
+}
+
+.awards-grid-summary .award-summary-card-head {
+    margin-bottom: 0.4rem;
+    padding-bottom: 0.35rem;
+}
+
+.award-summary-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    flex: 1;
+    min-height: 0;
+    justify-content: space-evenly;
+}
+
+.awards-grid-summary .award-summary-row {
+    padding: 0.2rem 0.5rem;
+}
+
+.awards-grid-summary .award-summary-badge {
+    width: 1.5rem;
+    height: 1.5rem;
+}
+
+.awards-classifications-showcase {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    gap: var(--space-md);
+}
+
+.award-classification-tile {
+    background: color-mix(in srgb, var(--raf-white) 96%, var(--raf-deep-blue));
+    color: var(--color-text);
+    border-radius: 0.65rem;
+    border-top: 6px solid var(--tier-accent, var(--raf-nav-2));
+    padding: var(--space-md);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 0.5rem;
+    min-height: 0;
+    min-width: 0;
+}
+
+.award-classification-tile--zero {
+    opacity: 0.55;
+}
+
+.award-classification-badge {
+    width: clamp(4rem, 9vmin, 7.5rem);
+    height: clamp(4rem, 9vmin, 7.5rem);
+    object-fit: contain;
+    display: block;
+    flex-shrink: 0;
+}
+
+.award-classification-label {
+    margin: 0;
+    font-size: clamp(1rem, 1.5vw, 1.45rem);
+    font-weight: 700;
+    color: var(--raf-deep-blue);
+    line-height: 1.2;
+}
+
+.award-classification-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.5rem;
+    height: 2.2rem;
+    padding: 0 0.75rem;
+    border-radius: 999px;
+    background: var(--raf-deep-blue);
+    color: var(--raf-white);
+    font-size: clamp(1rem, 1.4vw, 1.35rem);
+    font-weight: 800;
+}
+
+.award-summary-row {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.35rem;
+    background: color-mix(in srgb, var(--raf-deep-blue) 5%, var(--raf-white));
+    border-left: 4px solid var(--tier-accent, var(--raf-nav-2));
+}
+
+.award-summary-row--zero {
+    opacity: 0.45;
+}
+
+.award-summary-badge {
+    width: 1.75rem;
+    height: 1.75rem;
+    object-fit: contain;
+    flex-shrink: 0;
+}
+
+.award-summary-badge-fallback {
+    font-size: 1.5rem;
+    color: var(--tier-accent, var(--raf-deep-blue));
+}
+
+.award-summary-label {
+    flex: 1;
+    font-size: clamp(0.85rem, 1.05vw, 1.08rem);
+    font-weight: 600;
+    color: var(--color-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.award-summary-count {
+    font-size: clamp(0.95rem, 1.2vw, 1.25rem);
+    font-weight: 800;
+    color: var(--raf-deep-blue);
+    min-width: 1.75rem;
+    text-align: right;
+}
+
+/* Mode 1: Individual Award Spotlight */
+.slide-content-awards--individual {
+    gap: var(--space-sm);
+}
+
+.awards-individual-topbar h1 {
+    margin-bottom: var(--space-xs);
+    font-size: clamp(1.75rem, 3.5vw, 3.25rem);
+}
+
+.awards-individual-stage {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(18rem, 1fr);
+    gap: var(--space-lg);
+    align-items: center;
+}
+
+.awards-individual-photo-wrap {
+    width: 100%;
+    height: 100%;
+    max-height: 70vh;
+    border-radius: 0.75rem;
+    overflow: hidden;
+    background: rgba(0, 0, 0, 0.3);
+    box-shadow: 0 var(--space-lg) var(--space-xl) rgba(0, 0, 0, 0.55);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.awards-individual-photo-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.awards-individual-photo-placeholder {
+    flex-direction: column;
+    gap: var(--space-sm);
+    color: color-mix(in srgb, var(--raf-white) 75%, transparent);
+    border: 2px dashed color-mix(in srgb, var(--raf-white) 35%, transparent);
+    font-size: 1.2rem;
+    padding: var(--space-xl);
+    text-align: center;
+}
+
+.awards-individual-photo-placeholder .material-symbols-outlined {
+    font-size: 3.5rem;
+}
+
+.awards-individual-plaque {
+    background: var(--raf-white);
+    color: var(--color-text);
+    border-radius: 0.75rem;
+    border-top: 8px solid var(--tier-accent, var(--raf-accent-2));
+    padding: var(--space-xl);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: var(--space-md);
+}
+
+.awards-plaque-badge {
+    width: clamp(5rem, 10vw, 8.5rem);
+    height: clamp(5rem, 10vw, 8.5rem);
+    object-fit: contain;
+    display: block;
+}
+
+.awards-plaque-badge-fallback {
+    font-size: 5rem;
+    color: var(--tier-accent, var(--raf-accent-2));
+}
+
+.awards-plaque-recipient {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    font-size: clamp(1.5rem, 2.4vw, 2.5rem);
+    font-weight: 800;
+    color: var(--raf-deep-blue);
+}
+
+.awards-plaque-rank-svg {
+    width: 1.75rem;
+    height: 2.5rem;
+    object-fit: contain;
+}
+
+.awards-plaque-award {
+    font-size: clamp(1.15rem, 1.75vw, 1.75rem);
+    font-weight: 700;
+    color: var(--raf-logo-1);
+    margin-top: 0.25rem;
+}
+
+.awards-plaque-date {
+    font-size: clamp(0.95rem, 1.2vw, 1.2rem);
+    color: var(--color-muted);
+    font-weight: 600;
+    margin-top: 0.25rem;
+}
+
+.awards-plaque-desc {
+    font-size: clamp(0.95rem, 1.2vw, 1.2rem);
+    color: var(--color-text);
+    line-height: 1.45;
+    margin: var(--space-sm) 0 0;
+}
+
+.awards-empty-state {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: var(--space-sm);
+    color: color-mix(in srgb, var(--raf-white) 85%, transparent);
+    padding: var(--space-xl);
+}
+
+.awards-empty-state .material-symbols-outlined {
+    font-size: 4rem;
+    color: var(--colour-accent);
+}
+
+/* Awards Slide Settings Dialog */
+dialog.awards-slide-dialog {
+    width: min(34rem, calc(100vw - 2rem));
+}
+
+.awards-dialog-form {
+    margin: 0;
+}
+
+.awards-dialog-input {
+    width: 100%;
+    padding: var(--space-sm);
+    border: 1px solid var(--color-secondary);
+    border-radius: var(--space-xs);
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-size: var(--font-md);
+}
+
+.awards-dialog-grid2 {
+    display: grid;
+    grid-template-columns: 7rem minmax(0, 1fr);
+    gap: var(--space-sm);
+}
+
+.awards-dialog-check {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+    font-size: var(--font-sm);
+    color: var(--color-text);
+    cursor: pointer;
+}
+
+.awards-dialog-check input {
+    width: auto;
+    margin: 0;
+}
+
+@container awards-slide (max-inline-size: 1100px) {
+    .awards-grid-3x2 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .award-badge-card--span-2,
+    .award-badge-card--span-3 {
+        grid-column: 1 / -1;
+    }
+
+    .award-recipient-list--cols-3 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .award-honour-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .award-honour-grid[data-cols="1"] {
+        grid-template-columns: 1fr;
+    }
+
+    .awards-classifications-showcase {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: repeat(3, minmax(0, 1fr));
+    }
+
+    .awards-individual-stage {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (orientation: portrait) and (min-width: 561px) {
+    .awards-grid-3x2 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .award-badge-card--span-2,
+    .award-badge-card--span-3 {
+        grid-column: 1 / -1;
+    }
+
+    .award-recipient-list--cols-3 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .award-honour-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .award-honour-grid[data-cols="1"] {
+        grid-template-columns: 1fr;
+    }
+
+    .awards-classifications-showcase {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: repeat(3, minmax(0, 1fr));
+    }
+
+    .awards-individual-stage {
+        grid-template-columns: 1fr;
+    }
+}
+
+@container awards-slide (max-inline-size: 560px) {
+    .slide-content-awards {
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    .awards-grid-3x2,
+    .awards-grid-summary,
+    .award-honour-grid,
+    .awards-individual-stage {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto;
+    }
+
+    .awards-classifications-showcase {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: auto;
+    }
+
+    .award-badge-card--span-2,
+    .award-badge-card--span-3 {
+        grid-column: 1 / -1;
+    }
+
+    .award-recipient-list--cols-2,
+    .award-recipient-list--cols-3 {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 560px) {
+    .slide-content-awards {
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    .awards-grid-3x2,
+    .awards-grid-summary,
+    .award-honour-grid,
+    .awards-individual-stage {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto;
+    }
+
+    .awards-classifications-showcase {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: auto;
+    }
+
+    .award-badge-card--span-2,
+    .award-badge-card--span-3 {
+        grid-column: 1 / -1;
+    }
+
+    .award-recipient-list--cols-2,
+    .award-recipient-list--cols-3 {
+        grid-template-columns: 1fr;
+    }
+}
+

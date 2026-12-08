@@ -41,6 +41,7 @@ require_once 'api/config.php';
                 <button class="tab-btn active" data-target="tab-slides">Slide Sets</button>
                 <button class="tab-btn" data-target="tab-images">Images</button>
                 <button class="tab-btn" data-target="tab-programme">Programme Settings</button>
+                <button class="tab-btn hidden" data-target="tab-awards" id="tab-btn-awards">Awards</button>
                 <button class="tab-btn" data-target="tab-settings" id="tab-btn-settings">System Settings</button>
                 <button class="tab-btn hidden" data-target="tab-users" id="tab-btn-users">Users &amp; Access</button>
             </div>
@@ -194,6 +195,155 @@ require_once 'api/config.php';
                     <div id="nco-manager-container"></div>
                 </div>
             </div> <!-- End tab-programme -->
+
+            <!-- Awards Tab -->
+            <div id="tab-awards" class="tab-content hidden">
+                <div class="flex-row justify-between align-center flex-wrap gap-sm mb-md">
+                    <div>
+                        <h3 class="m-0">Cadet Awards</h3>
+                        <p id="awards-sync-status" class="text-sm text-muted m-0">No Dashy CSV imported yet.</p>
+                    </div>
+                    <button class="btn btn-secondary w-auto m-0" type="button" id="btn-clear-dashy-awards" title="Clear Dashy Imported Awards">
+                        <span class="material-symbols-outlined">delete_sweep</span> Clear Dashy Data
+                    </button>
+                </div>
+
+                <!-- Dashy CSV Import Card -->
+                <section class="awards-admin-card mb-lg" aria-labelledby="awards-import-heading">
+                    <div class="flex-row justify-between align-center flex-wrap gap-sm mb-sm">
+                        <h4 id="awards-import-heading" class="m-0">Import from Dashy! CSV</h4>
+                        <div class="awards-import-mode-wrap">
+                            <label for="awards-import-mode" class="text-sm font-bold m-0">Sync Mode</label>
+                            <select id="awards-import-mode" class="m-0">
+                                <option value="sync_categories">Sync Imported Categories (Keep Manual)</option>
+                                <option value="merge">Merge / Add Only</option>
+                                <option value="replace_all_dashy">Replace All Dashy Data</option>
+                            </select>
+                        </div>
+                    </div>
+                    <p class="text-sm text-muted mb-sm">
+                        CIN, Unit, and full forenames are stripped in your browser before uploading. Only <strong>Rank + Initial + Surname</strong> and a one-way cadet key are saved.
+                    </p>
+
+                    <label for="awards-csv-input" id="awards-csv-dropzone" class="awards-dropzone" tabindex="0">
+                        <span class="material-symbols-outlined awards-dropzone-icon">upload_file</span>
+                        <span class="awards-dropzone-title">Drop your Dashy! CSV export(s) here, or click to browse</span>
+                        <span class="text-sm text-muted">Drop a PTS Awards List, a Cadet Matrix, or both together — safe in any order</span>
+                        <input type="file" id="awards-csv-input" accept=".csv,text/csv" multiple class="awards-file-input">
+                    </label>
+
+                    <div id="awards-import-preview" class="awards-import-preview hidden mt-md">
+                        <div id="awards-import-summary" class="awards-preview-stats mb-sm"></div>
+                        <div id="awards-assume-date-wrap" class="awards-assume-date-opt hidden mb-sm">
+                            <label class="flex-row align-center gap-xs text-sm cursor-pointer m-0">
+                                <input type="checkbox" id="awards-assume-date" class="w-auto m-0">
+                                <span>Assume today's date for newly detected undated awards (existing exact dates are always kept)</span>
+                            </label>
+                        </div>
+                        <div tabindex="0" role="region" aria-label="CSV import sample preview" class="admin-table-container awards-table-scroll mb-sm">
+                            <table class="admin-table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Cadet</th>
+                                        <th scope="col">Category</th>
+                                        <th scope="col">Badge / Level</th>
+                                        <th scope="col">Date Awarded</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="awards-preview-tbody"></tbody>
+                            </table>
+                        </div>
+                        <div class="flex-row justify-end gap-sm">
+                            <button class="btn btn-secondary w-auto m-0" type="button" id="btn-cancel-awards-import">Cancel</button>
+                            <button class="btn btn-primary w-auto m-0" type="button" id="btn-confirm-awards-import">
+                                <span class="material-symbols-outlined">cloud_upload</span> Import Awards
+                            </button>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Manual Award Entry Card -->
+                <section class="awards-admin-card mb-lg" aria-labelledby="awards-manual-heading">
+                    <h4 id="awards-manual-heading" class="m-0 mb-sm">Add Manual Award</h4>
+                    <form id="manual-award-form" class="awards-manual-grid m-0">
+                        <div>
+                            <label for="manual-award-rank" class="text-sm font-bold">Rank</label>
+                            <select id="manual-award-rank" required>
+                                <option value="Cdt">Cdt</option>
+                                <option value="L/Cpl">L/Cpl</option>
+                                <option value="Cpl">Cpl</option>
+                                <option value="Sgt">Sgt</option>
+                                <option value="FS">FS</option>
+                                <option value="CWO">CWO</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="manual-award-name" class="text-sm font-bold">Cadet (Initial. Surname)</label>
+                            <input type="text" id="manual-award-name" placeholder="e.g. A. Major" required>
+                        </div>
+                        <div>
+                            <label for="manual-award-category" class="text-sm font-bold">Category</label>
+                            <select id="manual-award-category" required></select>
+                        </div>
+                        <div>
+                            <label for="manual-award-level" class="text-sm font-bold">Level / Badge</label>
+                            <select id="manual-award-level"></select>
+                            <input type="text" id="manual-award-custom-level" class="hidden mt-xs" placeholder="e.g. Cadet of the Month">
+                        </div>
+                        <div>
+                            <label for="manual-award-date" class="text-sm font-bold">Date Awarded</label>
+                            <input type="date" id="manual-award-date" required>
+                        </div>
+                        <div class="awards-manual-submit">
+                            <button class="btn btn-primary w-100 m-0" type="submit">
+                                <span class="material-symbols-outlined">add</span> Add Award
+                            </button>
+                        </div>
+                    </form>
+                </section>
+
+                <!-- Stored Awards Table -->
+                <section class="awards-admin-card" aria-labelledby="awards-table-heading">
+                    <div class="flex-row justify-between align-center flex-wrap gap-sm mb-sm">
+                        <h4 id="awards-table-heading" class="m-0">Stored Awards (<span id="awards-total-count">0</span>)</h4>
+                    </div>
+                    <div class="awards-filter-row mb-md">
+                        <select id="awards-filter-category" aria-label="Filter by category">
+                            <option value="all">All Categories</option>
+                        </select>
+                        <select id="awards-filter-timeline" aria-label="Filter by timeline">
+                            <option value="all">All Dates</option>
+                            <option value="1m">Last 1 Month</option>
+                            <option value="3m">Last 3 Months</option>
+                            <option value="6m">Last 6 Months</option>
+                        </select>
+                        <select id="awards-filter-source" aria-label="Filter by source">
+                            <option value="all">All Sources</option>
+                            <option value="dashy">Dashy CSV</option>
+                            <option value="manual">Manual</option>
+                        </select>
+                        <input type="search" id="awards-filter-search" placeholder="Search cadet or badge..." aria-label="Search stored awards">
+                    </div>
+
+                    <div tabindex="0" role="region" aria-labelledby="awards-table-heading" class="admin-table-container awards-table-scroll">
+                        <table class="admin-table awards-admin-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Badge</th>
+                                    <th scope="col">Cadet</th>
+                                    <th scope="col">Category</th>
+                                    <th scope="col">Level</th>
+                                    <th scope="col">Date Awarded</th>
+                                    <th scope="col">Source</th>
+                                    <th scope="col" class="center">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="awards-admin-tbody"></tbody>
+                        </table>
+                    </div>
+                    <div id="awards-admin-pagination" class="flex-center gap-sm mt-md"></div>
+                </section>
+            </div> <!-- End tab-awards -->
 
             <!-- Settings Tab -->
             <div id="tab-settings" class="tab-content hidden">
@@ -398,6 +548,18 @@ require_once 'api/config.php';
             <div class="flex-row justify-end gap-sm">
                 <button class="btn btn-secondary" type="submit" value="cancel" autofocus>Cancel</button>
                 <button class="btn btn-primary btn-danger" type="submit" value="delete" id="btn-confirm-role-delete">Delete Role</button>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- Clear Dashy Awards Confirmation Dialog -->
+    <dialog id="awards-clear-dialog" class="programme-rename-dialog" aria-labelledby="awards-clear-dialog-title" closedby="any">
+        <form method="dialog" id="awards-clear-form" class="programme-rename-form">
+            <h2 id="awards-clear-dialog-title" class="m-0 mb-sm">Clear Dashy Awards?</h2>
+            <p class="mb-md">This removes all awards imported from Dashy! CSV files. Any manually added awards will be preserved.</p>
+            <div class="flex-row justify-end gap-sm">
+                <button class="btn btn-secondary" type="submit" value="cancel" autofocus>Cancel</button>
+                <button class="btn btn-primary btn-danger" type="submit" value="clear" id="btn-confirm-awards-clear">Clear Dashy Data</button>
             </div>
         </form>
     </dialog>

@@ -2,6 +2,7 @@
 // api/slides.php
 require_once 'config.php';
 require_once 'utils.php';
+require_once 'awards_helpers.php';
 
 $method = $_SERVER['REQUEST_METHOD'];
 $action = $_GET['action'] ?? '';
@@ -18,7 +19,7 @@ function injectFocusCoordinates($pdo, &$slides) {
     if (!$slides) return;
     $stmtImg = $pdo->prepare("SELECT focus_x, focus_y FROM images WHERE filename = ?");
     foreach ($slides as &$slide) {
-        if ($slide['type'] === 'image' || $slide['type'] === 'gallery') {
+        if ($slide['type'] === 'image' || $slide['type'] === 'gallery' || $slide['type'] === 'awards') {
             $contentObj = json_decode($slide['content'], true);
             if ($contentObj && !empty($contentObj['imageUrl'])) {
                 $filename = basename($contentObj['imageUrl']);
@@ -68,6 +69,41 @@ function buildSlideContent(PDO $pdo, string $type, array $data): string {
     } elseif ($type === 'qr') {
         $contentObj['qrData'] = $data['qr_data'] ?? $data['qrData'] ?? '';
         $contentObj['description'] = $data['description'] ?? '';
+    } elseif ($type === 'awards') {
+        $allowedModes = ['individual', 'honour', 'recent', 'summary'];
+        $mode = in_array(($data['mode'] ?? 'recent'), $allowedModes, true) ? (string)$data['mode'] : 'recent';
+        $allowedTimelines = ['1m', '3m', '6m', 'since', 'all'];
+        $defaultTimeline = $mode === 'summary' ? 'all' : '3m';
+        $timeline = in_array(($data['timeline'] ?? $defaultTimeline), $allowedTimelines, true)
+            ? (string)$data['timeline']
+            : $defaultTimeline;
+
+        $contentObj['mode'] = $mode;
+        $contentObj['timeline'] = $timeline;
+        $contentObj['sinceDate'] = trim((string)($data['sinceDate'] ?? ''));
+        $contentObj['category'] = trim((string)($data['category'] ?? ($mode === 'honour' ? 'DofE' : 'all')));
+        $contentObj['highestOnly'] = array_key_exists('highestOnly', $data) ? (bool)$data['highestOnly'] : true;
+        $contentObj['hideEmptyCategories'] = array_key_exists('hideEmptyCategories', $data) ? (bool)$data['hideEmptyCategories'] : true;
+
+        $uploadedUrl = handleImageUpload($pdo);
+        if ($uploadedUrl) {
+            $contentObj['imageUrl'] = $uploadedUrl;
+        } elseif (!empty($data['existing_image_url'])) {
+            $contentObj['imageUrl'] = (string)$data['existing_image_url'];
+        } elseif (!empty($data['imageUrl'])) {
+            $contentObj['imageUrl'] = (string)$data['imageUrl'];
+        }
+        if (isset($data['focusX'])) {
+            $contentObj['focusX'] = $data['focusX'];
+            $contentObj['focusY'] = $data['focusY'];
+        }
+
+        $contentObj['rank'] = normalizeCadetRank((string)($data['rank'] ?? 'Cdt'));
+        $rawRecipient = trim((string)($data['recipient'] ?? ''));
+        $contentObj['recipient'] = $rawRecipient !== '' ? (normalizeInitialSurname($rawRecipient) ?? '') : '';
+        $contentObj['level'] = trim((string)($data['level'] ?? ''));
+        $contentObj['awardedDate'] = trim((string)($data['awardedDate'] ?? ''));
+        $contentObj['description'] = trim((string)($data['description'] ?? ''));
     }
     return (string)json_encode($contentObj);
 }
@@ -136,7 +172,7 @@ if ($method === 'GET') {
     } elseif ($action === 'create_slide') {
         $setId = $data['slide_set_id'] ?? null;
         $type = $data['type'] ?? '';
-        if (!$setId || !in_array($type, ['text', 'image', 'programme', 'qr'], true)) {
+        if (!$setId || !in_array($type, ['text', 'image', 'programme', 'qr', 'awards'], true)) {
             jsonError('Valid slide_set_id and type required', 400);
         }
         $content = buildSlideContent($pdo, $type, $data);
@@ -151,7 +187,7 @@ if ($method === 'GET') {
     } elseif ($action === 'update_slide') {
         $slideId = $data['slide_id'] ?? null;
         $type = $data['type'] ?? '';
-        if (!$slideId || !in_array($type, ['text', 'image', 'programme', 'qr'], true)) {
+        if (!$slideId || !in_array($type, ['text', 'image', 'programme', 'qr', 'awards'], true)) {
             jsonError('Valid slide_id and type required', 400);
         }
         $content = buildSlideContent($pdo, $type, $data);
