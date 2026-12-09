@@ -1,5 +1,5 @@
 // js/utils/dashy-csv-parser.js
-import { isHiddenAward } from './awards-catalogue.js';
+import { isHiddenAward, normalizeAwardCategoryLevel } from './awards-catalogue.js';
 
 const MONTHS_MAP = {
     jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06',
@@ -454,20 +454,26 @@ export function parseDashyCsv(csvText, options = {}) {
                 continue;
             }
 
-            const dedupeKey = `${cadetKey}|${category}|${level}`;
+            const normalized = normalizeAwardCategoryLevel(category, level);
+            if (isHiddenAward(normalized.category, normalized.level)) {
+                skippedExcluded++;
+                continue;
+            }
+
+            const dedupeKey = `${cadetKey}|${normalized.category}|${normalized.level}`;
             const existing = dedupeMap.get(dedupeKey);
             if (!existing || awardedDate > existing.awarded_date) {
                 dedupeMap.set(dedupeKey, {
                     cadet_key: cadetKey,
                     rank: normalizedRank,
                     display_name: displayName,
-                    category,
-                    level,
+                    category: normalized.category,
+                    level: normalized.level,
                     awarded_date: awardedDate,
                     source: 'dashy'
                 });
             }
-            categoriesSet.add(category);
+            categoriesSet.add(normalized.category);
         } else {
             for (const colMeta of matrixCols) {
                 const parsedCell = parseMatrixCell(cols[colMeta.index] || '', colMeta.category, referenceDate);
@@ -482,19 +488,25 @@ export function parseDashyCsv(csvText, options = {}) {
                     continue;
                 }
 
-                const dedupeKey = `${cadetKey}|${colMeta.category}|${parsedCell.level}`;
+                const normalized = normalizeAwardCategoryLevel(colMeta.category, parsedCell.level);
+                if (isHiddenAward(normalized.category, normalized.level)) {
+                    skippedExcluded++;
+                    continue;
+                }
+
+                const dedupeKey = `${cadetKey}|${normalized.category}|${normalized.level}`;
                 if (!dedupeMap.has(dedupeKey)) {
                     dedupeMap.set(dedupeKey, {
                         cadet_key: cadetKey,
                         rank: normalizedRank,
                         display_name: displayName,
-                        category: colMeta.category,
-                        level: parsedCell.level,
+                        category: normalized.category,
+                        level: normalized.level,
                         awarded_date: '',
                         source: 'dashy'
                     });
                 }
-                categoriesSet.add(colMeta.category);
+                categoriesSet.add(normalized.category);
             }
         }
     }

@@ -6,8 +6,31 @@ import {
     getCategoryMeta,
     getRankMeta,
     compareCadetSeniority,
-    isHiddenAward
+    isHiddenAward,
+    normalizeAwardCategoryLevel
 } from './awards-catalogue.js';
+
+/**
+ * Filters out hidden awards and normalizes legacy category/level pairs.
+ *
+ * @param {Array<Object>} awardsList - Raw award records.
+ * @returns {Array<Object>} Filtered and normalized award records.
+ */
+function prepareVisibleAwards(awardsList) {
+    const prepared = [];
+    for (const award of (awardsList || [])) {
+        if (!award) continue;
+        if (isHiddenAward(award.category, award.level)) continue;
+        const normalized = normalizeAwardCategoryLevel(award.category, award.level);
+        if (isHiddenAward(normalized.category, normalized.level)) continue;
+        prepared.push({
+            ...award,
+            category: normalized.category,
+            level: normalized.level
+        });
+    }
+    return prepared;
+}
 
 /**
  * Subtracts whole calendar months from an ISO YYYY-MM-DD date string, clamping to month-end.
@@ -208,7 +231,7 @@ function describeTimeline(data) {
 /**
  * Renders the top header bar shared by Honour, Recent, and Summary award slides.
  */
-function renderAwardsHeader(slide, data, subtitle, pageIndex, totalPages, editMode) {
+function renderAwardsHeader(slide, data, subtitle, editMode) {
     const titleText = data.title || (
         data.mode === 'honour' ? `${data.category || 'Awards'} Roll of Honour` :
         data.mode === 'summary' ? 'Squadron Qualification Summary' :
@@ -222,12 +245,10 @@ function renderAwardsHeader(slide, data, subtitle, pageIndex, totalPages, editMo
            </div>`
         : `<h1>${escapeHtml(titleText)}</h1>`;
 
-    const pagePill = totalPages > 1
-        ? `<span class="awards-page-pill">Page ${pageIndex + 1} of ${totalPages}</span>`
-        : '';
-
-    const settingsBtn = editMode
-        ? `<button type="button" class="btn-primary awards-settings-btn" data-action="openAwardsSettings" data-id="${escapeHtml(slide.id)}" title="Awards Slide Settings"><span class="material-symbols-outlined">settings</span></button>`
+    const metaHtml = editMode
+        ? `<div class="awards-slide-header-meta">
+                <button type="button" class="btn-primary awards-settings-btn" data-action="openAwardsSettings" data-id="${escapeHtml(slide.id)}" title="Awards Slide Settings"><span class="material-symbols-outlined">settings</span></button>
+           </div>`
         : '';
 
     return `
@@ -236,10 +257,7 @@ function renderAwardsHeader(slide, data, subtitle, pageIndex, totalPages, editMo
                 ${titleHtml}
                 <p class="awards-slide-subtitle">${escapeHtml(subtitle)}</p>
             </div>
-            <div class="awards-slide-header-meta">
-                ${pagePill}
-                ${settingsBtn}
-            </div>
+            ${metaHtml}
         </header>
     `;
 }
@@ -251,7 +269,7 @@ function buildIndividualAwardPage(slide, data, editMode) {
     const badge = getBadgeMeta(data.category, data.level);
     const rankMeta = getRankMeta(data.rank || 'Cdt');
     const recipientText = [rankMeta.rank, data.recipient || ''].filter(Boolean).join(' ').trim() || 'Cadet Recipient';
-    const awardLine = [data.category && data.category !== 'Special' ? data.category : '', data.level || '']
+    const awardLine = [badge.category && badge.category !== 'Special' ? badge.category : '', badge.shortLabel || data.level || '']
         .filter(Boolean)
         .join(' — ');
     const dateText = data.awardedDate ? formatAwardDate(data.awardedDate) : '';
@@ -352,7 +370,9 @@ function buildIndividualAwardPage(slide, data, editMode) {
  */
 function buildHonourPages(slide, data, awardsList, editMode, refDateStr) {
     const category = data.category && data.category !== 'all' ? data.category : 'DofE';
-    let rows = (awardsList || []).filter((a) => !isHiddenAward(a.category, a.level) && String(a.category || '').toLowerCase() === category.toLowerCase());
+    let rows = prepareVisibleAwards(awardsList).filter(
+        (a) => String(a.category || '').toLowerCase() === category.toLowerCase()
+    );
     if (data.timeline && data.timeline !== 'all') {
         rows = filterAwardsByTimeline(rows, data.timeline, data.sinceDate, refDateStr);
     }
@@ -363,7 +383,7 @@ function buildHonourPages(slide, data, awardsList, editMode, refDateStr) {
     if (rows.length === 0) {
         const emptyHtml = `
             <div class="slide-content slide-content-awards">
-                ${renderAwardsHeader(slide, data, `${category} — Roll of Honour`, 0, 1, editMode)}
+                ${renderAwardsHeader(slide, data, `${category} — Roll of Honour`, editMode)}
                 <div class="awards-empty-state">
                     <span class="material-symbols-outlined">emoji_events</span>
                     <h2>No Award Holders Found</h2>
@@ -428,7 +448,7 @@ function buildHonourPages(slide, data, awardsList, editMode, refDateStr) {
     }
 
     const subtitle = `${category} · ${rows.length} ${rows.length === 1 ? 'Holder' : 'Holders'}${data.highestOnly !== false ? ' (Highest Level Held)' : ''}`;
-    const pages = pagesData.map((tierCols, pageIdx) => {
+    const pages = pagesData.map((tierCols) => {
         const colsHtml = tierCols.map((col) => {
             const badgeImg = col.meta.badgeUrl
                 ? `<img src="${escapeHtml(col.meta.badgeUrl)}" alt="" class="award-card-badge">`
@@ -450,7 +470,7 @@ function buildHonourPages(slide, data, awardsList, editMode, refDateStr) {
 
         return `
             <div class="slide-content slide-content-awards">
-                ${renderAwardsHeader(slide, data, subtitle, pageIdx, pagesData.length, editMode)}
+                ${renderAwardsHeader(slide, data, subtitle, editMode)}
                 <div class="award-honour-grid" data-cols="${Math.min(4, Math.max(1, tierCols.length))}" style="--honour-cols: ${Math.min(4, Math.max(1, tierCols.length))};">
                     ${colsHtml}
                 </div>
@@ -466,7 +486,7 @@ function buildHonourPages(slide, data, awardsList, editMode, refDateStr) {
  */
 function buildRecentAwardPages(slide, data, awardsList, editMode, refDateStr) {
     const timeline = data.timeline || '3m';
-    const visibleAwards = (awardsList || []).filter((a) => !isHiddenAward(a.category, a.level));
+    const visibleAwards = prepareVisibleAwards(awardsList);
     let filtered = filterAwardsByTimeline(visibleAwards, timeline, data.sinceDate, refDateStr);
     if (data.category && data.category !== 'all') {
         filtered = filtered.filter((a) => String(a.category || '').toLowerCase() === String(data.category).toLowerCase());
@@ -477,7 +497,7 @@ function buildRecentAwardPages(slide, data, awardsList, editMode, refDateStr) {
     if (filtered.length === 0) {
         const emptyHtml = `
             <div class="slide-content slide-content-awards">
-                ${renderAwardsHeader(slide, data, subtitleBase, 0, 1, editMode)}
+                ${renderAwardsHeader(slide, data, subtitleBase, editMode)}
                 <div class="awards-empty-state">
                     <span class="material-symbols-outlined">workspace_premium</span>
                     <h2>No Awards in This Period</h2>
@@ -539,7 +559,7 @@ function buildRecentAwardPages(slide, data, awardsList, editMode, refDateStr) {
     const pagesData = packRecentCardsIntoGridPages(cards);
     const subtitle = `${subtitleBase} · ${filtered.length} ${filtered.length === 1 ? 'Award' : 'Awards'}`;
 
-    const pages = pagesData.map((pageCards, pageIdx) => {
+    const pages = pagesData.map((pageCards) => {
         const cardsHtml = pageCards.map((card) => {
             const badgeImg = card.meta.badgeUrl
                 ? `<img src="${escapeHtml(card.meta.badgeUrl)}" alt="" class="award-card-badge">`
@@ -567,7 +587,7 @@ function buildRecentAwardPages(slide, data, awardsList, editMode, refDateStr) {
 
         return `
             <div class="slide-content slide-content-awards">
-                ${renderAwardsHeader(slide, data, subtitle, pageIdx, pagesData.length, editMode)}
+                ${renderAwardsHeader(slide, data, subtitle, editMode)}
                 <div class="awards-grid-3x2">
                     ${cardsHtml}
                 </div>
@@ -583,7 +603,7 @@ function buildRecentAwardPages(slide, data, awardsList, editMode, refDateStr) {
  */
 function buildSummaryPages(slide, data, awardsList, editMode, refDateStr) {
     const timeline = data.timeline || 'all';
-    const visibleAwards = (awardsList || []).filter((a) => !isHiddenAward(a.category, a.level));
+    const visibleAwards = prepareVisibleAwards(awardsList);
     let rows = filterAwardsByTimeline(visibleAwards, timeline, data.sinceDate, refDateStr);
     if (data.highestOnly !== false) {
         rows = deduplicateHighestTierPerCadet(rows);
@@ -635,7 +655,7 @@ function buildSummaryPages(slide, data, awardsList, editMode, refDateStr) {
     if (totalHolders === 0) {
         const emptyHtml = `
             <div class="slide-content slide-content-awards">
-                ${renderAwardsHeader(slide, data, subtitleBase, 0, 1, editMode)}
+                ${renderAwardsHeader(slide, data, subtitleBase, editMode)}
                 <div class="awards-empty-state">
                     <span class="material-symbols-outlined">leaderboard</span>
                     <h2>No Award Data Available</h2>
@@ -658,16 +678,15 @@ function buildSummaryPages(slide, data, awardsList, editMode, refDateStr) {
 
     const subtitle = `${subtitleBase} · ${totalHolders} Total Badges${data.highestOnly !== false ? ' (Highest Level per Category)' : ''}`;
 
-    const pages = pageEntries.map((entry, pageIdx) => {
+    const pages = pageEntries.map((entry) => {
         if (entry.type === 'classifications') {
             const cls = entry.card;
             const tilesHtml = cls.levels.map((lvl) => {
                 const badgeImg = lvl.meta.badgeUrl
                     ? `<img src="${escapeHtml(lvl.meta.badgeUrl)}" alt="" class="award-classification-badge">`
                     : `<span class="material-symbols-outlined award-card-badge-fallback">military_tech</span>`;
-                const zeroClass = lvl.count === 0 ? ' award-classification-tile--zero' : '';
                 return `
-                    <article class="award-classification-tile awards-tier--${escapeHtml(lvl.meta.tierTheme)}${zeroClass}">
+                    <article class="award-classification-tile awards-tier--${escapeHtml(lvl.meta.tierTheme)}">
                         ${badgeImg}
                         <h3 class="award-classification-label">${escapeHtml(lvl.meta.shortLabel)}</h3>
                         <span class="award-classification-count">${lvl.count}</span>
@@ -678,7 +697,7 @@ function buildSummaryPages(slide, data, awardsList, editMode, refDateStr) {
             const clsSubtitle = `${subtitleBase} · Classifications (${cls.total} ${cls.total === 1 ? 'Cadet' : 'Cadets'})`;
             return `
                 <div class="slide-content slide-content-awards">
-                    ${renderAwardsHeader(slide, data, clsSubtitle, pageIdx, pageEntries.length, editMode)}
+                    ${renderAwardsHeader(slide, data, clsSubtitle, editMode)}
                     <div class="awards-classifications-showcase">
                         ${tilesHtml}
                     </div>
@@ -691,9 +710,8 @@ function buildSummaryPages(slide, data, awardsList, editMode, refDateStr) {
                 const badgeImg = lvl.meta.badgeUrl
                     ? `<img src="${escapeHtml(lvl.meta.badgeUrl)}" alt="" class="award-summary-badge">`
                     : `<span class="material-symbols-outlined award-summary-badge-fallback">military_tech</span>`;
-                const zeroClass = lvl.count === 0 ? ' award-summary-row--zero' : '';
                 return `
-                    <div class="award-summary-row awards-tier--${escapeHtml(lvl.meta.tierTheme)}${zeroClass}">
+                    <div class="award-summary-row awards-tier--${escapeHtml(lvl.meta.tierTheme)}">
                         ${badgeImg}
                         <span class="award-summary-label">${escapeHtml(lvl.meta.shortLabel)}</span>
                         <span class="award-summary-count">${lvl.count}</span>
@@ -714,7 +732,7 @@ function buildSummaryPages(slide, data, awardsList, editMode, refDateStr) {
 
         return `
             <div class="slide-content slide-content-awards">
-                ${renderAwardsHeader(slide, data, subtitle, pageIdx, pageEntries.length, editMode)}
+                ${renderAwardsHeader(slide, data, subtitle, editMode)}
                 <div class="awards-grid-summary">
                     ${cardsHtml}
                 </div>

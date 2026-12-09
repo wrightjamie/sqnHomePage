@@ -9,6 +9,7 @@ import {
     buildOrderedProgrammeActivityRows,
     getHydratedSlideIndices,
     syncSlideImageHydration,
+    computeSlideMotionTiming,
     computeSlideImageMotion,
     applySlideImageMotion
 } from '../../js/utils/displayboard-sync.js';
@@ -299,7 +300,12 @@ describe('Display Board Source Contracts', () => {
         expect(displayboardJs).toContain('data-slide-src=');
         expect(displayboardJs).toContain('markSlideLeaving');
         expect(displayboardJs).toContain('syncAllSlideImageMotions');
+        expect(displayboardJs).toContain('prog-card-topbar');
+        expect(displayboardJs).toContain('prog-uniform-inline');
+        expect(displayboardJs).toContain('prog-act-instructor');
         expect(displayboardJs).not.toContain('gallery-slide-bg');
+        expect(displayboardJs.indexOf('prog-notes-card')).toBeGreaterThan(displayboardJs.indexOf('prog-table-wrapper'));
+        expect(indexCss).toContain('grid-template-columns: minmax(0, 1fr);');
     });
 
     it('renders large responsive QR codes using RAF blue palette CSS tokens and svg-viewbox', () => {
@@ -453,7 +459,7 @@ describe('Slide Image Hydration Window', () => {
         expect(fitWide.mode).toBe('zoom');
         expect(fitWide.frameWidthPct).toBe(100);
         expect(fitWide.frameHeightPct).toBeCloseTo(94.74, 2);
-        expect(fitWide.durationSec).toBe(12);
+        expect(fitWide.durationSec).toBe(9);
 
         // Slightly taller image fitting within 80-100% width (1500x1000 in 1600x900 => fitW=1350, 84.38%)
         const fitTall = computeSlideImageMotion({
@@ -481,7 +487,8 @@ describe('Slide Image Hydration Window', () => {
         expect(wideLeft.startX).toBe(0);
         expect(wideLeft.endX).toBeCloseTo(-680, 1);
         expect(wideLeft.restX).toBeCloseTo(-170, 1);
-        expect(wideLeft.durationSec).toBeGreaterThanOrEqual(10);
+        expect(wideLeft.durationSec).toBe(9);
+        expect(wideLeft.durationSec).toBeLessThan(10);
 
         // focusX > 50 starts on right-focused side (-overflowX) and pans back to 0
         const wideRight = computeSlideImageMotion({
@@ -529,6 +536,14 @@ describe('Slide Image Hydration Window', () => {
         expect(invalid.mode).toBe('zoom');
         expect(invalid.frameWidthPct).toBe(100);
         expect(invalid.frameHeightPct).toBe(100);
+
+        // Motion timing finishes strictly before slideDurationSec across all speeds
+        for (const slideSec of [1, 5, 10, 15]) {
+            const { delaySec, durationSec } = computeSlideMotionTiming(slideSec);
+            expect(delaySec).toBeGreaterThan(0);
+            expect(durationSec).toBeGreaterThanOrEqual(0.5);
+            expect(delaySec + durationSec).toBeLessThan(slideSec);
+        }
     });
 
     it('applies frame fill percentages and CSS pan properties without compound-shrinking on resync', () => {

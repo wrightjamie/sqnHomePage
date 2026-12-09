@@ -173,4 +173,20 @@ describe('Dashy CSV Parser & PERSEC Scrubber', () => {
             'MOI|Instructor Cadet'
         ]);
     });
+
+    it('remaps Space QAIC and Leadership Junior Leaders to MOI and excludes Aviation Civilian/PNTS', () => {
+        const listCsv = 'CIN,Rank,Full name,Unit,Award category,Award level,Person type,Date awarded,Date expires,Status,Days to expiry\n'
+            + '3000000000001,Sgt,"Alpha, Alice (Sgt)",9999,Space,Qualified Aerospace Instructors Course,Cadet,8 Mar 26,No expiry,Current,\n'
+            + '3000000000002,Cpl,"Bravo, Ben (Cpl)",9999,Leadership,Junior Leaders,Cadet,18 Jan 26,No expiry,Current,\n'
+            + '3000000000003,Cdt,"Charlie, Cara (Cdt)",9999,Aviation,Civilian Wings,Cadet,26 Mar 26,No expiry,Current,\n'
+            + '3000000000003,Cdt,"Charlie, Cara (Cdt)",9999,Aviation,Pilot Navigation Training Scheme,Cadet,26 Mar 26,No expiry,Current,\n';
+
+        const res = parseDashyCsv(listCsv);
+        expect(res.errors).toEqual([]);
+        expect(res.stats.skippedExcluded).toBe(2);
+        expect(res.records.map((r) => `${r.category}|${r.level}`)).toEqual([
+            'MOI|Qualified Aerospace Instructors Course',
+            'MOI|Junior Leaders'
+        ]);
+    });
 });

@@ -65,8 +65,7 @@ export const AWARD_CATEGORIES = [
             { label: 'Blue', tierOrder: 1, tierTheme: 'blue' },
             { label: 'Bronze', tierOrder: 2, tierTheme: 'bronze' },
             { label: 'Silver', tierOrder: 3, tierTheme: 'silver' },
-            { label: 'Gold', tierOrder: 4, tierTheme: 'gold' },
-            { label: 'Qualified Aerospace Instructors Course', shortLabel: 'QAIC', tierOrder: 5, tierTheme: 'gold' }
+            { label: 'Gold', tierOrder: 4, tierTheme: 'gold' }
         ])
     },
     {
@@ -86,8 +85,7 @@ export const AWARD_CATEGORIES = [
             { label: 'Blue', tierOrder: 1, tierTheme: 'blue' },
             { label: 'Bronze', tierOrder: 2, tierTheme: 'bronze' },
             { label: 'Silver', tierOrder: 3, tierTheme: 'silver' },
-            { label: 'Gold', tierOrder: 4, tierTheme: 'gold' },
-            { label: 'Junior Leaders', tierOrder: 5, tierTheme: 'gold' }
+            { label: 'Gold', tierOrder: 4, tierTheme: 'gold' }
         ])
     },
     {
@@ -124,7 +122,9 @@ export const AWARD_CATEGORIES = [
         name: 'MOI',
         slug: 'moi',
         levels: buildLevels('MOI', [
-            { label: 'Instructor Cadet', tierOrder: 1, tierTheme: 'gold' }
+            { label: 'Instructor Cadet', tierOrder: 1, tierTheme: 'gold' },
+            { label: 'Junior Leaders', tierOrder: 2, tierTheme: 'gold' },
+            { label: 'Qualified Aerospace Instructors Course', shortLabel: 'QAIC', tierOrder: 3, tierTheme: 'gold' }
         ])
     },
     {
@@ -134,19 +134,17 @@ export const AWARD_CATEGORIES = [
             { label: 'Blue', tierOrder: 1, tierTheme: 'blue' },
             { label: 'Bronze', tierOrder: 2, tierTheme: 'bronze' },
             { label: 'Silver', tierOrder: 3, tierTheme: 'silver' },
-            { label: 'Gold', tierOrder: 4, tierTheme: 'gold' },
-            { label: 'Civilian Wings', tierOrder: 5, tierTheme: 'gold' },
-            { label: 'Pilot Navigation Training Scheme', shortLabel: 'PNTS', tierOrder: 6, tierTheme: 'gold' }
+            { label: 'Gold', tierOrder: 4, tierTheme: 'gold' }
         ])
     },
     {
         name: 'Radio',
         slug: 'radio',
         levels: buildLevels('Radio', [
-            { label: 'Radio - Basic Operator (Blue)', shortLabel: 'Basic Operator (Blue)', tierOrder: 1, tierTheme: 'blue' },
-            { label: 'Radio - Operator (Bronze)', shortLabel: 'Operator (Bronze)', tierOrder: 2, tierTheme: 'bronze' },
-            { label: 'Radio - Communicator (Silver)', shortLabel: 'Communicator (Silver)', tierOrder: 3, tierTheme: 'silver' },
-            { label: 'Radio - Basic Operator (Gold)', shortLabel: 'Basic Operator (Gold)', tierOrder: 4, tierTheme: 'gold' }
+            { label: 'Radio - Basic Operator (Blue)', shortLabel: 'Blue', tierOrder: 1, tierTheme: 'blue' },
+            { label: 'Radio - Operator (Bronze)', shortLabel: 'Bronze', tierOrder: 2, tierTheme: 'bronze' },
+            { label: 'Radio - Communicator (Silver)', shortLabel: 'Silver', tierOrder: 3, tierTheme: 'silver' },
+            { label: 'Radio - Basic Operator (Gold)', shortLabel: 'Gold', tierOrder: 4, tierTheme: 'gold' }
         ])
     },
     {
@@ -212,8 +210,36 @@ const HIDDEN_AWARD_KEYS = new Set([
     'radio|amateur radio foundation',
     'moi|presentation skills',
     'moi|methods of instruction (training)',
-    'moi|methods of instruction (assessment)'
+    'moi|methods of instruction (assessment)',
+    'aviation|civilian wings',
+    'aviation|pilot navigation training scheme'
 ]);
+
+/**
+ * Remaps legacy category/level pairs (e.g. Space QAIC or Leadership Junior Leaders)
+ * to their canonical category and level.
+ *
+ * @param {string} category - Raw category name.
+ * @param {string} level - Raw level name.
+ * @returns {{category: string, level: string}} Normalized category and level.
+ */
+export function normalizeAwardCategoryLevel(category, level) {
+    const cleanCat = String(category ?? '').trim();
+    const cleanLvl = String(level ?? '').trim();
+    const catNorm = cleanCat.toLowerCase();
+    const lvlNorm = cleanLvl.toLowerCase();
+
+    if (
+        catNorm === 'space' &&
+        (lvlNorm === 'qualified aerospace instructors course' || lvlNorm === 'qaic')
+    ) {
+        return { category: 'MOI', level: 'Qualified Aerospace Instructors Course' };
+    }
+    if (catNorm === 'leadership' && lvlNorm === 'junior leaders') {
+        return { category: 'MOI', level: 'Junior Leaders' };
+    }
+    return { category: cleanCat, level: cleanLvl };
+}
 
 /**
  * Returns true if the given category + level pair is excluded from display and CSV import.
@@ -248,8 +274,9 @@ export function getCategoryMeta(category) {
  * @returns {{category: string, label: string, shortLabel: string, tierOrder: number, tierTheme: string, badgeUrl: string|null}}
  */
 export function getBadgeMeta(category, level) {
-    const catMeta = getCategoryMeta(category);
-    const levelNorm = String(level ?? '').trim().toLowerCase();
+    const normalized = normalizeAwardCategoryLevel(category, level);
+    const catMeta = getCategoryMeta(normalized.category);
+    const levelNorm = normalized.level.toLowerCase();
     if (catMeta) {
         const match = catMeta.levels.find(
             (lvl) => lvl.label.toLowerCase() === levelNorm || lvl.shortLabel.toLowerCase() === levelNorm

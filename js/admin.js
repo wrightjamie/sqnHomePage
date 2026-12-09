@@ -1115,7 +1115,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 customLevelInput.classList.add('hidden');
                 customLevelInput.required = false;
                 levelSelect.innerHTML = catMeta.levels
-                    .map((l) => `<option value="${sanitizeEscapeHtml(l.label)}">${sanitizeEscapeHtml(l.label)}</option>`)
+                    .map((l) => `<option value="${sanitizeEscapeHtml(l.label)}">${sanitizeEscapeHtml(l.shortLabel || l.label)}</option>`)
                     .join('');
             } else {
                 levelSelect.classList.add('hidden');

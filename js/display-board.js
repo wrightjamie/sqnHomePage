@@ -9,6 +9,7 @@ import { AWARD_CATEGORIES } from "./utils/awards-catalogue.js";
 import { buildAwardsSlidePages } from "./utils/awards-slides.js";
 import {
     buildOrderedProgrammeActivityRows,
+    computeSlideMotionTiming,
     createDisplayboardUpdateMonitor,
     formatProgrammeDateHeading,
     normalizeProgrammeSlideMode,
@@ -696,9 +697,21 @@ function prevSlide() {
     if (!isPaused && !editMode) resetInterval();
 }
 /**
+ * Syncs slide pan/zoom CSS animation timing on `#slide-viewer` to `INTERVAL_MS`
+ * so image motion completes cleanly before the next slide transition.
+ */
+function syncSlideMotionTiming() {
+    if (!viewer) return;
+    const { delaySec, durationSec } = computeSlideMotionTiming(INTERVAL_MS / 1000);
+    viewer.style.setProperty('--slide-motion-duration', `${durationSec}s`);
+    viewer.style.setProperty('--slide-motion-delay', `${delaySec}s`);
+}
+
+/**
  * Starts the automatic slideshow carousel if not paused or in edit mode.
  */
 function startCarousel() {
+    syncSlideMotionTiming();
     if (slideInterval) clearInterval(slideInterval);
     viewer?.classList.toggle('slideshow-paused', isPaused);
     if (!isPaused && !editMode) {
@@ -1185,6 +1198,7 @@ function loadGlobalConfig() {
                 }
                 if (data.slideSpeed) {
                     INTERVAL_MS = parseInt(data.slideSpeed, 10) * 1000;
+                    syncSlideMotionTiming();
                     resetInterval();
                 }
             } else if (globalRes.status === 'rejected') {
@@ -1204,6 +1218,7 @@ function loadGlobalConfig() {
 }
 
 // Initialize global config on load
+syncSlideMotionTiming();
 loadGlobalConfig();
 
 // --- Programme Slide Logic ---
@@ -1300,48 +1315,105 @@ function renderProgrammeNight(container, data) {
         editActionHtml = `<button class="btn-primary ml-md" data-action="openProgrammeSettings" data-id="${escapeHtml(slideId)}" title="Slide Settings"><span class="material-symbols-outlined">settings</span></button>`;
     }
 
-    let prevBtnHtml = prevDate ? `<button data-action="shiftProgrammeSlideDate" data-date="${escapeHtml(prevDate)}" class="prog-nav-btn prog-nav-left" title="Previous Parade Night"><span class="material-symbols-outlined">chevron_left</span></button>` : '';
-    let nextBtnHtml = nextDate ? `<button data-action="shiftProgrammeSlideDate" data-date="${escapeHtml(nextDate)}" class="prog-nav-btn prog-nav-right" title="Next Parade Night"><span class="material-symbols-outlined">chevron_right</span></button>` : '';
+    let prevBtnHtml = prevDate ? `<button type="button" data-action="shiftProgrammeSlideDate" data-date="${escapeHtml(prevDate)}" class="prog-nav-btn" aria-label="Previous Parade Night" title="Previous Parade Night"><span class="material-symbols-outlined">chevron_left</span></button>` : '';
+    let nextBtnHtml = nextDate ? `<button type="button" data-action="shiftProgrammeSlideDate" data-date="${escapeHtml(nextDate)}" class="prog-nav-btn" aria-label="Next Parade Night" title="Next Parade Night"><span class="material-symbols-outlined">chevron_right</span></button>` : '';
 
-    let html = `<div class="prog-slide-header">
-        <div class="flex-align-center">
-            ${prevBtnHtml}
-            ${nextBtnHtml}
-            <h2 class="prog-slide-date-title">${escapeHtml(dateFormatted)}</h2>
-        </div>
-        <div>
-            ${editActionHtml}
-        </div>
-    </div>`;
+    let uniformBadgeHtml = '';
+    if (night && night.uniform) {
+        let unifStyleStr = "";
+        if (PROGRAMME_CONFIG && PROGRAMME_CONFIG.uniforms) {
+            const unifObj = PROGRAMME_CONFIG.uniforms.find(u => u.name === night.uniform);
+            if (unifObj && unifObj.color) {
+                unifStyleStr = ` style="background-color: ${escapeHtml(unifObj.color)}; color: ${isLight(unifObj.color) ? '#000' : '#fff'};"`;
+            }
+        }
+        uniformBadgeHtml = `
+        <div class="prog-uniform-inline">
+            <span class="prog-uniform-label"><span class="material-symbols-outlined" aria-hidden="true">checkroom</span> Uniform</span>
+            <span class="prog-uniform-chip"${unifStyleStr}>${escapeHtml(night.uniform)}</span>
+        </div>`;
+    }
+
+    let html = `<div class="prog-slide-body">
+        <div class="prog-card-topbar">
+            <div class="prog-date-nav">
+                ${prevBtnHtml}
+                ${nextBtnHtml}
+                <h2 class="prog-slide-date-title">${escapeHtml(dateFormatted)}</h2>
+                ${editActionHtml}
+            </div>
+            ${uniformBadgeHtml}
+        </div>`;
 
     if (!night) {
-        html += `<div class="prog-empty-msg"><h2>No Programme Found</h2><p>For date: ${escapeHtml(dateStr || 'Unknown')}</p></div>`;
+        html += `<div class="prog-empty-msg"><h3>No Programme Found</h3><p>For date: ${escapeHtml(dateStr || 'Unknown')}</p></div></div>`;
         container.innerHTML = html;
         return;
     }
-    
-    html += `<div class="prog-slide-body">`;
-    
-    // Uniform & Notes side by side or stacked
-    html += `<div class="prog-info-cards">`;
-    
-    
-    if (night.uniform) {
-        let unifStyleStr = "";
-        if (PROGRAMME_CONFIG && PROGRAMME_CONFIG.uniforms) {
-            let unifObj = PROGRAMME_CONFIG.uniforms.find(u => u.name === night.uniform);
-            if (unifObj && unifObj.color) {
-                unifStyleStr = ` style="background-color: ${escapeHtml(unifObj.color)}; color: ${isLight(unifObj.color) ? '#000' : '#fff'}; display: inline-block; padding: 0.25rem 0.75rem; border-radius: 0.5rem;"`;
-            }
-        }
-        
+
+    // Tonight's Duties (2-column grid)
+    if (night.duty_nco || night.duty_cadet) {
         html += `
-        <div class="prog-info-card prog-uniform-card">
-            <h3><span class="material-symbols-outlined vertical-align-middle">checkroom</span> Uniform</h3>
-            <div class="prog-uniform-text"><span${unifStyleStr}>${escapeHtml(night.uniform)}</span></div>
+        <div class="prog-info-card prog-duties-card">
+            <h3><span class="material-symbols-outlined vertical-align-middle" aria-hidden="true">assignment_ind</span> Duties</h3>
+            <div class="prog-duties-grid">
+                ${night.duty_nco ? `<div class="prog-duty-item"><span class="prog-duty-label">Duty NCO</span> <strong>${escapeHtml(night.duty_nco)}</strong></div>` : ""}
+                ${night.duty_cadet ? `<div class="prog-duty-item"><span class="prog-duty-label">Duty Cadet</span> <strong>${escapeHtml(night.duty_cadet)}</strong></div>` : ""}
+            </div>
         </div>`;
     }
     
+    // Activities
+    const orderedClassifications = (Array.isArray(data.classifications) && data.classifications.length > 0)
+        ? data.classifications
+        : (PROGRAMME_CONFIG && Array.isArray(PROGRAMME_CONFIG.classifications) ? PROGRAMME_CONFIG.classifications : []);
+    const activityRows = buildOrderedProgrammeActivityRows(night.activities, orderedClassifications);
+
+    if (activityRows.length > 0) {
+        html += `
+        <div class="prog-table-wrapper" tabindex="0" role="region" aria-label="Parade Night Activities">
+            <table class="prog-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Classification</th>
+                        <th scope="col">Activity</th>
+                    </tr>
+                </thead>
+                <tbody>
+        `;
+        
+        activityRows.forEach((row) => {
+            let actStyleStr = "";
+            if (PROGRAMME_CONFIG && PROGRAMME_CONFIG.activity_types && row.activity_type) {
+                const typeObj = PROGRAMME_CONFIG.activity_types.find(t => t.name === row.activity_type);
+                if (typeObj && typeObj.color) {
+                    actStyleStr = ` style="background-color: ${escapeHtml(typeObj.color)}; color: ${isLight(typeObj.color) ? '#000' : '#fff'};"`;
+                }
+            }
+            
+            html += `
+                <tr>
+                    <th scope="row" class="class-col">
+                        <div class="prog-class-name">${escapeHtml(row.classification)}</div>
+                        ${row.activity_type ? `<span class="prog-act-type-tag"${actStyleStr}>${escapeHtml(row.activity_type)}</span>` : ''}
+                    </th>
+                    <td class="act-col">
+                        <div class="prog-act-name">${escapeHtml(row.name)}</div>
+                        ${row.instructor ? `<div class="prog-act-instructor">${escapeHtml(row.instructor)}</div>` : ''}
+                    </td>
+                </tr>
+            `;
+        });
+        
+        html += `
+                </tbody>
+            </table>
+        </div>`;
+    } else {
+        html += `<p class="prog-empty-msg">No activities scheduled for this night.</p>`;
+    }
+
+    // Notes at bottom of card
     if ((night.notes && night.notes.length > 0) || (monthNotes && monthNotes.length > 0)) {
         let notesHtml = '';
         if (night.notes && night.notes.length > 0) {
@@ -1355,72 +1427,10 @@ function renderProgrammeNight(container, data) {
         if (notesHtml) {
             html += `
             <div class="prog-info-card prog-notes-card">
-                <h3><span class="material-symbols-outlined vertical-align-middle">info</span> Notes</h3>
+                <h3><span class="material-symbols-outlined vertical-align-middle" aria-hidden="true">info</span> Notes</h3>
                 <ul class="prog-notes-list">${notesHtml}</ul>
             </div>`;
         }
-    }
-
-    // Tonight's Duties
-    if (night.duty_nco || night.duty_cadet) {
-        html += `
-        <div class="prog-info-card prog-duties-card">
-            <h3><span class="material-symbols-outlined vertical-align-middle">assignment_ind</span> Duties</h3>
-            <div class="prog-duties-grid">
-                ${night.duty_nco ? `<div class="prog-duty-item"><span class="prog-duty-label">Duty NCO:</span> <strong>${escapeHtml(night.duty_nco)}</strong></div>` : ""}
-                ${night.duty_cadet ? `<div class="prog-duty-item"><span class="prog-duty-label">Duty Cadet:</span> <strong>${escapeHtml(night.duty_cadet)}</strong></div>` : ""}
-            </div>
-        </div>`;
-    }
-    html += `</div>`;
-    
-    // Activities
-    const orderedClassifications = (Array.isArray(data.classifications) && data.classifications.length > 0)
-        ? data.classifications
-        : (PROGRAMME_CONFIG && Array.isArray(PROGRAMME_CONFIG.classifications) ? PROGRAMME_CONFIG.classifications : []);
-    const activityRows = buildOrderedProgrammeActivityRows(night.activities, orderedClassifications);
-
-    if (activityRows.length > 0) {
-        html += `
-        <div class="prog-table-wrapper">
-            <table class="prog-table">
-                <thead>
-                    <tr>
-                        <th>Classification</th>
-                        <th>Activity</th>
-                        <th>Instructor</th>
-                    </tr>
-                </thead>
-                <tbody>
-        `;
-        
-        activityRows.forEach((row, rowIndex) => {
-            const bg = rowIndex % 2 === 0 ? 'rgba(0,0,0,0.2)' : 'rgba(0,0,0,0.3)';
-            
-            let actStyleStr = "";
-            if (PROGRAMME_CONFIG && PROGRAMME_CONFIG.activity_types && row.activity_type) {
-                let typeObj = PROGRAMME_CONFIG.activity_types.find(t => t.name === row.activity_type);
-                if (typeObj && typeObj.color) {
-                    actStyleStr = ` style="background-color: ${escapeHtml(typeObj.color)}; color: ${isLight(typeObj.color) ? '#000' : '#fff'};"`;
-                }
-            }
-            
-            html += `
-                <tr style="background:${bg};">
-                    <td class="class-col">${escapeHtml(row.classification)}</td>
-                    <td class="act-col">
-                        ${row.activity_type ? `<span class="prog-act-type-tag"${actStyleStr}>${escapeHtml(row.activity_type)}</span>` : ''}
-                        ${escapeHtml(row.name)}
-                    </td>
-                    <td class="inst-col">${escapeHtml(row.instructor || '-')}</td>
-                </tr>
-            `;
-        });
-        
-        html += `
-                </tbody>
-            </table>
-        </div>`;
     }
     
 
@@ -1592,7 +1602,7 @@ function populateAwardsDialogLevels(selectedLevel = '') {
         levelSelect.classList.remove('hidden');
         customLevel.classList.add('hidden');
         levelSelect.innerHTML = catMeta.levels
-            .map((l) => `<option value="${escapeHtml(l.label)}">${escapeHtml(l.label)}</option>`)
+            .map((l) => `<option value="${escapeHtml(l.label)}">${escapeHtml(l.shortLabel || l.label)}</option>`)
             .join('');
         if (selectedLevel) levelSelect.value = selectedLevel;
     } else {

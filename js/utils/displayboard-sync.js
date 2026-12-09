@@ -456,7 +456,40 @@ export const DEFAULT_SLIDE_IMAGE_MIN_FILL = 0.8;
  * @param {number} params.frameHeight - Available container height in pixels.
  * @param {number} [params.focusX=50] - Horizontal focus point (0..100).
  * @param {number} [params.focusY=50] - Vertical focus point (0..100).
+/**
+ * Computes slide pan/zoom animation delay and duration so the animation finishes
+ * cleanly before the slide advances.
+ *
+ * @param {number} [slideDurationSec=10] - Total slide display duration in seconds.
+ * @returns {{ delaySec: number, durationSec: number }} Timing values in seconds.
+ */
+export function computeSlideMotionTiming(slideDurationSec = 10) {
+    const parsed = Number(slideDurationSec);
+    const validSlideSec = Number.isFinite(parsed) && parsed > 0 ? parsed : 10;
+    const delaySec = Math.round(Math.min(0.3, validSlideSec * 0.1) * 100) / 100;
+    const settleSec = Math.min(0.7, validSlideSec * 0.15);
+    const durationSec = Math.round(Math.max(0.5, validSlideSec - delaySec - settleSec) * 10) / 10;
+    return { delaySec, durationSec };
+}
+
+/**
+ * Computes the GPU pan/zoom motion mode (`pan-x`, `pan-y`, or `zoom`), frame fill
+ * percentages (`frameWidthPct`, `frameHeightPct`) for a slide image given its natural size
+ * and the available `.slide-image-container` area.
+ *
+ * Images that fit naturally within `[minFillRatio, 100%]` on both axes keep their exact
+ * aspect ratio in `zoom` mode (no cropping). Images that would shrink below `minFillRatio`
+ * clamp to `minFillRatio` on the shorter axis and scroll smoothly across the longer axis.
+ *
+ * @param {Object} params
+ * @param {number} params.naturalWidth - Natural image width in pixels.
+ * @param {number} params.naturalHeight - Natural image height in pixels.
+ * @param {number} params.frameWidth - Available container width in pixels.
+ * @param {number} params.frameHeight - Available container height in pixels.
+ * @param {number} [params.focusX=50] - Horizontal focus point (0..100).
+ * @param {number} [params.focusY=50] - Vertical focus point (0..100).
  * @param {number} [params.minFillRatio=DEFAULT_SLIDE_IMAGE_MIN_FILL] - Minimum axis fill ratio (0.2..1) before scrolling.
+ * @param {number} [params.slideDurationSec=10] - Total slide display duration in seconds.
  * @returns {{ mode: 'pan-x'|'pan-y'|'zoom', frameWidthPct: number, frameHeightPct: number, startX: number, endX: number, restX: number, startY: number, endY: number, restY: number, durationSec: number }}
  */
 export function computeSlideImageMotion({
@@ -466,8 +499,10 @@ export function computeSlideImageMotion({
     frameHeight,
     focusX = 50,
     focusY = 50,
-    minFillRatio = DEFAULT_SLIDE_IMAGE_MIN_FILL
+    minFillRatio = DEFAULT_SLIDE_IMAGE_MIN_FILL,
+    slideDurationSec = 10
 } = {}) {
+    const { durationSec } = computeSlideMotionTiming(slideDurationSec);
     if (
         !Number.isFinite(naturalWidth) || naturalWidth <= 0
         || !Number.isFinite(naturalHeight) || naturalHeight <= 0
@@ -484,7 +519,7 @@ export function computeSlideImageMotion({
             startY: 0,
             endY: 0,
             restY: 0,
-            durationSec: 12
+            durationSec
         };
     }
 
@@ -512,7 +547,7 @@ export function computeSlideImageMotion({
                 startY: 0,
                 endY: 0,
                 restY: 0,
-                durationSec: 12
+                durationSec
             };
         }
 
@@ -531,15 +566,13 @@ export function computeSlideImageMotion({
                 startY: 0,
                 endY: 0,
                 restY: 0,
-                durationSec: 12
+                durationSec
             };
         }
 
         const restX = -(overflowX * fx);
         const startX = fx > 0.5 ? -overflowX : 0;
         const endX = fx > 0.5 ? 0 : -overflowX;
-        const panRatio = renderedW / frameWidth;
-        const durationSec = Math.round(Math.min(20, Math.max(10, 10 + (panRatio - 1) * 4)) * 10) / 10;
         return {
             mode: 'pan-x',
             frameWidthPct: 100,
@@ -567,7 +600,7 @@ export function computeSlideImageMotion({
             startY: 0,
             endY: 0,
             restY: 0,
-            durationSec: 12
+            durationSec
         };
     }
 
@@ -586,15 +619,13 @@ export function computeSlideImageMotion({
             startY: 0,
             endY: 0,
             restY: 0,
-            durationSec: 12
+            durationSec
         };
     }
 
     const restY = -(overflowY * fy);
     const startY = fy > 0.5 ? -overflowY : 0;
     const endY = fy > 0.5 ? 0 : -overflowY;
-    const panRatio = renderedH / frameHeight;
-    const durationSec = Math.round(Math.min(20, Math.max(10, 10 + (panRatio - 1) * 4)) * 10) / 10;
     return {
         mode: 'pan-y',
         frameWidthPct,
@@ -615,7 +646,7 @@ export function computeSlideImageMotion({
  * @param {HTMLImageElement|null} imgEl - Target image element inside `.slide-image-frame`.
  * @returns {Object|null} Applied motion descriptor, or null when dimensions are unavailable.
  */
-export function applySlideImageMotion(imgEl) {
+export function applySlideImageMotion(imgEl, options = {}) {
     if (!imgEl || typeof imgEl.closest !== 'function') return null;
     const frame = imgEl.closest('.slide-image-frame');
     if (!frame) return null;
@@ -649,7 +680,8 @@ export function applySlideImageMotion(imgEl) {
         frameHeight: availHeight,
         focusX,
         focusY,
-        minFillRatio
+        minFillRatio,
+        slideDurationSec: options.slideDurationSec
     });
 
     frame.style.setProperty('--frame-width', `${motion.frameWidthPct.toFixed(2)}%`);
@@ -662,7 +694,11 @@ export function applySlideImageMotion(imgEl) {
     imgEl.style.setProperty('--pan-start-y', `${motion.startY.toFixed(1)}px`);
     imgEl.style.setProperty('--pan-end-y', `${motion.endY.toFixed(1)}px`);
     imgEl.style.setProperty('--pan-rest-y', `${motion.restY.toFixed(1)}px`);
-    imgEl.style.setProperty('--slide-motion-duration', `${motion.durationSec}s`);
+    if (options.slideDurationSec != null) {
+        imgEl.style.setProperty('--slide-motion-duration', `${motion.durationSec}s`);
+    } else {
+        imgEl.style.removeProperty('--slide-motion-duration');
+    }
 
     return motion;
 }

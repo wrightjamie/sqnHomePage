@@ -18,8 +18,16 @@ describe('Awards Catalogue & 4 Slide Renderers', () => {
         expect(radio.badgeUrl).toBe('images/badges/radio/radio-communicator-silver.png');
 
         const qaic = getBadgeMeta('Space', 'Qualified Aerospace Instructors Course');
+        expect(qaic.category).toBe('MOI');
         expect(qaic.shortLabel).toBe('QAIC');
-        expect(qaic.badgeUrl).toBe('images/badges/space/qualified-aerospace-instructors-course.png');
+        expect(qaic.badgeUrl).toBe('images/badges/moi/qualified-aerospace-instructors-course.png');
+
+        const jl = getBadgeMeta('Leadership', 'Junior Leaders');
+        expect(jl.category).toBe('MOI');
+        expect(jl.badgeUrl).toBe('images/badges/moi/junior-leaders.png');
+
+        expect(getCategoryMeta('Radio')?.levels.map((l) => l.shortLabel)).toEqual(['Blue', 'Bronze', 'Silver', 'Gold']);
+        expect(getCategoryMeta('Aviation')?.levels.map((l) => l.label)).toEqual(['Blue', 'Bronze', 'Silver', 'Gold']);
 
         expect(getBadgeMeta('Classifications', 'Junior').badgeUrl).toBe('images/badges/classifications/junior.svg');
         expect(getBadgeMeta('Classifications', 'Second Class').badgeUrl).toBe('images/badges/classifications/second-class.svg');
@@ -106,7 +114,8 @@ describe('Awards Catalogue & 4 Slide Renderers', () => {
         );
         expect(recentRes.skipInPlayback).toBe(false);
         expect(recentRes.pages.length).toBe(2);
-        expect(recentRes.pages[0]).toContain('Page 1 of 2');
+        expect(recentRes.pages[0]).not.toContain('awards-page-pill');
+        expect(recentRes.pages[0]).not.toContain('Page 1 of 2');
         expect(recentRes.pages.join('\n')).toContain('award-badge-card--span-2');
 
         const emptyRes = buildAwardsSlidePages(
@@ -185,11 +194,26 @@ describe('Awards Catalogue & 4 Slide Renderers', () => {
         expect(css).toContain('.awards-grid-summary');
         expect(css).toContain('.awards-classifications-showcase');
         expect(css).toContain('grid-template-columns: repeat(2, minmax(0, 1fr))');
+        expect(css).toContain('.prog-duties-grid');
+        expect(css).toContain('.award-summary-rows');
+        expect(css).not.toContain('.awards-page-pill');
+        expect(css).not.toContain('.award-classification-tile--zero');
+        expect(css).not.toContain('.award-summary-row--zero');
     });
 
-    it('hides Amateur Radio Foundation and non-Instructor MOI levels from catalogue and slides', () => {
+    it('hides Amateur Radio Foundation, non-Instructor MOI levels, and Civilian/PNTS Aviation levels from catalogue and slides', () => {
         const moiLevels = getCategoryMeta('MOI')?.levels.map((l) => l.label);
-        expect(moiLevels).toEqual(['Instructor Cadet']);
+        expect(moiLevels).toEqual([
+            'Instructor Cadet',
+            'Junior Leaders',
+            'Qualified Aerospace Instructors Course'
+        ]);
+
+        const spaceLevels = getCategoryMeta('Space')?.levels.map((l) => l.label);
+        expect(spaceLevels).not.toContain('Qualified Aerospace Instructors Course');
+
+        const leadershipLevels = getCategoryMeta('Leadership')?.levels.map((l) => l.label);
+        expect(leadershipLevels).not.toContain('Junior Leaders');
 
         const radioLevels = getCategoryMeta('Radio')?.levels.map((l) => l.label);
         expect(radioLevels).not.toContain('Amateur Radio Foundation');
@@ -199,7 +223,11 @@ describe('Awards Catalogue & 4 Slide Renderers', () => {
             { cadet_key: 'c1', rank: 'Cpl', display_name: 'A. Alpha', category: 'MOI', level: 'Presentation Skills', awarded_date: '2026-11-01' },
             { cadet_key: 'c1', rank: 'Cpl', display_name: 'A. Alpha', category: 'MOI', level: 'Methods of Instruction (Training)', awarded_date: '2026-11-01' },
             { cadet_key: 'c1', rank: 'Cpl', display_name: 'A. Alpha', category: 'MOI', level: 'Methods of Instruction (Assessment)', awarded_date: '2026-11-01' },
-            { cadet_key: 'c2', rank: 'Sgt', display_name: 'B. Bravo', category: 'MOI', level: 'Instructor Cadet', awarded_date: '2026-11-15' }
+            { cadet_key: 'c1', rank: 'Cpl', display_name: 'A. Alpha', category: 'Aviation', level: 'Civilian Wings', awarded_date: '2026-11-01' },
+            { cadet_key: 'c1', rank: 'Cpl', display_name: 'A. Alpha', category: 'Aviation', level: 'Pilot Navigation Training Scheme', awarded_date: '2026-11-01' },
+            { cadet_key: 'c2', rank: 'Sgt', display_name: 'B. Bravo', category: 'MOI', level: 'Instructor Cadet', awarded_date: '2026-11-15' },
+            { cadet_key: 'c3', rank: 'FS', display_name: 'C. Charlie', category: 'Space', level: 'Qualified Aerospace Instructors Course', awarded_date: '2026-11-20' },
+            { cadet_key: 'c4', rank: 'Cpl', display_name: 'D. Delta', category: 'Leadership', level: 'Junior Leaders', awarded_date: '2026-11-22' }
         ];
 
         const recentRes = buildAwardsSlidePages(
@@ -210,8 +238,12 @@ describe('Awards Catalogue & 4 Slide Renderers', () => {
         );
         expect(recentRes.skipInPlayback).toBe(false);
         expect(recentRes.pages.join('\n')).toContain('Instructor Cadet');
+        expect(recentRes.pages.join('\n')).toContain('MOI — QAIC');
+        expect(recentRes.pages.join('\n')).toContain('MOI — Junior Leaders');
         expect(recentRes.pages.join('\n')).not.toContain('Amateur Radio Foundation');
         expect(recentRes.pages.join('\n')).not.toContain('Presentation Skills');
+        expect(recentRes.pages.join('\n')).not.toContain('Civilian Wings');
+        expect(recentRes.pages.join('\n')).not.toContain('Pilot Navigation Training Scheme');
 
         const honourRes = buildAwardsSlidePages(
             { id: 21 },
@@ -220,8 +252,10 @@ describe('Awards Catalogue & 4 Slide Renderers', () => {
             { editMode: false }
         );
         expect(honourRes.skipInPlayback).toBe(false);
-        expect(honourRes.pages[0]).toContain('1 Holder');
+        expect(honourRes.pages[0]).toContain('3 Holders');
         expect(honourRes.pages[0]).toContain('Instructor Cadet');
+        expect(honourRes.pages[0]).toContain('Junior Leaders');
+        expect(honourRes.pages[0]).toContain('QAIC');
         expect(honourRes.pages[0]).not.toContain('Presentation Skills');
 
         const summaryRes = buildAwardsSlidePages(
