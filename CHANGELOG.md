@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.5.0] - 2026-12-09 (Minor)
+
+Redesign mobile Training Programme and Cadet Awards layouts with collapsible card padding, compact duties/notes, and 2-column grids; move QAIC and Junior Leaders to MOI, simplify Radio labels, exclude Aviation Civilian Wings/PNTS, add tier-tinted backgrounds, remove red rank text, zero-count fading, and Page X of Y pills; sync slide image pan/zoom animation timing to the slideshow interval; add dummy programme seeder CLI utility
+
 ## [1.4.1] - 2026-12-09 (Fix)
 
 Fix image slide transition snap-back with leaving grace period, add configurable 80-100% image fit with GPU translate3d horizontal/vertical pan, fix edit-marker positioning bug, and deduplicate slideshow CSS with full RAF token coverage
