@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.4.1] - 2026-12-09 (Fix)
+
+Fix image slide transition snap-back with leaving grace period, add configurable 80-100% image fit with GPU translate3d horizontal/vertical pan, fix edit-marker positioning bug, and deduplicate slideshow CSS with full RAF token coverage
+
 ## [1.4.0] - 2026-12-09 (Minor)
 
 Add Cadet Awards displayboard slides (Individual, Roll of Honour, Recent Awards, dedicated Classifications showcase, and 2x2 PTS summary), PERSEC-safe Dashy List and Matrix CSV smart sync (DB v11), updated RAFAC badge assets, and portrait 2-column responsive layout

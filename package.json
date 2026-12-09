@@ -1,6 +1,6 @@
 {
   "name": "aircadet-displayboard",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Tests for Air Cadet Displayboard",
   "scripts": {
     "test": "jest",
