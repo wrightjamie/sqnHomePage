@@ -233,20 +233,10 @@ body {
 .slide-content-image {
     padding: 0;
     overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    height: 100%;
     position: relative;
 }
 
 .slide-content-qr {
-    min-height: 0;
-}
-
-.slide-content-qr .image-action-container,
-.slide-content-qr .editable-image-action {
-    width: 100%;
-    flex: 1;
     min-height: 0;
 }
 
@@ -299,21 +289,21 @@ body {
     font-size: 2rem;
     width: 100%;
     padding: var(--space-sm);
-    color: #000;
+    color: var(--color-text);
 }
 
 .inline-edit-textarea {
     font-size: var(--font-lg);
     width: 100%;
     padding: var(--space-sm);
-    color: #000;
+    color: var(--color-text);
     height: 6rem;
     resize: vertical;
 }
 
 .inline-edit-div {
     background: var(--raf-white);
-    color: #000;
+    color: var(--color-text);
 }
 
 /* --- Programme Slide Internal Components --- */
@@ -336,14 +326,13 @@ body {
 
 .prog-nav-left { margin-right: var(--space-sm); }
 .prog-nav-right { margin-right: var(--space-lg); }
-.prog-settings-btn { margin-left: var(--space-md); }
 
 .prog-slide-body {
     display: flex;
     flex-direction: column;
     gap: var(--space-lg);
     background: var(--raf-white);
-    color: #000;
+    color: var(--color-text);
     padding: 2rem;
     border-radius: 0.5rem;
     box-shadow: 0 10px 20px rgba(0,0,0,0.3);
@@ -356,7 +345,7 @@ body {
 }
 
 .prog-info-card {
-    background: #eee;
+    background: var(--color-bg);
     padding: var(--space-md);
     border-radius: 0.5rem;
 }
@@ -375,7 +364,7 @@ body {
 
 .prog-info-card h3 {
     margin-top: 0;
-    color: #555;
+    color: var(--color-muted);
     font-size: 1.2rem;
     text-transform: uppercase;
     margin-bottom: var(--space-sm);
@@ -384,14 +373,14 @@ body {
 .prog-uniform-text {
     font-size: 1.5rem;
     font-weight: bold;
-    color: #000;
+    color: var(--color-text);
 }
 
 .prog-notes-list {
     margin: 0;
     padding-left: 1.5rem;
     font-size: 1.1rem;
-    color: #000;
+    color: var(--color-text);
 }
 
 .prog-notes-list li {
@@ -408,8 +397,6 @@ body {
 }
 
 .prog-table-wrapper {
-    background: transparent;
-    border-radius: 0;
     overflow: hidden;
     margin-top: var(--space-md);
 }
@@ -417,30 +404,30 @@ body {
 .prog-table {
     width: 100%;
     border-collapse: collapse;
-    color: #000;
+    color: var(--color-text);
 }
 
 .prog-table th {
     padding: var(--space-md);
-    border: 1px solid #ccc;
+    border: 1px solid color-mix(in srgb, var(--color-muted) 35%, var(--raf-white));
     text-align: left;
-    background: #eee;
-    color: #000;
+    background: var(--color-bg);
+    color: var(--color-text);
     font-weight: bold;
 }
 
 .prog-table td {
     padding: var(--space-md);
-    border: 1px solid #ccc;
+    border: 1px solid color-mix(in srgb, var(--color-muted) 35%, var(--raf-white));
 }
 
 .prog-table tr:nth-child(even) {
-    background: #fafafa;
+    background: color-mix(in srgb, var(--color-bg) 50%, var(--raf-white));
 }
 
 .prog-table td.class-col {
     font-weight: bold;
-    color: #000;
+    color: var(--color-text);
 }
 
 .prog-table td.act-col {
@@ -448,7 +435,7 @@ body {
 }
 
 .prog-table td.inst-col {
-    color: #555;
+    color: var(--color-muted);
 }
 
 .prog-act-type-tag {
@@ -472,31 +459,7 @@ body {
     margin-top: 2rem;
 }
 
-/* Programme Settings Dialog */
-dialog.prog-settings-dialog {
-    margin: auto;
-    padding: var(--space-lg);
-    width: min(25rem, calc(100vw - 2rem));
-    border: 1px solid var(--color-secondary);
-    border-radius: var(--space-sm);
-    background: var(--raf-white);
-    color: var(--color-text);
-    box-shadow: 0 0.75rem 2rem color-mix(in srgb, var(--color-primary) 35%, transparent);
-}
-
-dialog.prog-settings-dialog:modal {
-    overscroll-behavior: contain;
-    max-height: calc(100dvh - 2rem);
-    overflow-y: auto;
-}
-
-dialog.prog-settings-dialog::backdrop {
-    background: color-mix(in srgb, var(--color-primary) 55%, transparent);
-    backdrop-filter: blur(4px);
-    overflow: hidden;
-    overscroll-behavior: contain;
-}
-
+/* Programme Settings Dialog Body */
 .prog-settings-dialog-body {
     gap: var(--space-sm);
 }
@@ -515,14 +478,9 @@ dialog.prog-settings-dialog::backdrop {
 }
 
 .prog-form-input {
-    width: 100%;
-    padding: var(--space-sm);
     margin-bottom: var(--space-md);
-    border-radius: var(--space-xs);
-    border: 1px solid color-mix(in srgb, var(--color-secondary) 45%, transparent);
+    border-color: color-mix(in srgb, var(--color-secondary) 45%, transparent);
     background: var(--raf-white);
-    color: var(--color-text);
-    font-size: var(--font-md);
 }
 
 /* Logo */
@@ -598,7 +556,7 @@ dialog.prog-settings-dialog::backdrop {
     padding: 0.5rem var(--font-md);
     border-radius: var(--space-lg);
     background: rgba(255,255,255,0.1);
-    color: #ccc;
+    color: color-mix(in srgb, var(--raf-white) 80%, transparent);
     cursor: pointer;
     transition: all 0.2s;
     font-size: 0.875rem;
@@ -606,7 +564,7 @@ dialog.prog-settings-dialog::backdrop {
 }
 .slideshow-tab:hover {
     background: rgba(255,255,255,0.2);
-    color: white;
+    color: var(--raf-white);
 }
 .slideshow-tab.active {
     background: rgba(255,255,255,0.9);
@@ -626,12 +584,12 @@ dialog.prog-settings-dialog::backdrop {
     width: 30px;
     height: 30px;
     background: var(--color-secondary);
-    color: white;
+    color: var(--raf-white);
     border-radius: 50%;
     cursor: pointer;
     position: absolute;
-    top: -var(--space-sm);
-    right: -var(--space-sm);
+    top: calc(-1 * var(--space-sm));
+    right: calc(-1 * var(--space-sm));
     z-index: 20;
     opacity: 0;
     transition: opacity 0.2s;
@@ -666,7 +624,7 @@ dialog.prog-settings-dialog::backdrop {
     height: 280px;
     font-size: 1.25rem;
     background: rgba(255, 255, 255, 0.05);
-    color: white;
+    color: var(--raf-white);
     border: 2px solid rgba(255, 255, 255, 0.2);
     border-radius: var(--space-md);
     cursor: pointer;
@@ -691,23 +649,11 @@ dialog.prog-settings-dialog::backdrop {
 }
 
 
-.accent {
-    color: var(--colour-accent);
-    font-weight: bold;
-}
-
-.swoosh-heading-text {
-    color: var(--colour-swoosh-text);
-    margin: 0;
-    font-size: 2.5rem;
-    font-weight: bold;
-}
-
 /* Programme Slide Navigation Buttons */
 .prog-nav-btn {
     background: rgba(255, 255, 255, 0.2);
     border: none;
-    color: white;
+    color: var(--raf-white);
     border-radius: 50%;
     width: 40px;
     height: 40px;
@@ -734,7 +680,7 @@ dialog.prog-settings-dialog::backdrop {
     flex-direction: column;
     gap: var(--space-sm);
     font-size: 1.1rem;
-    color: #000;
+    color: var(--color-text);
 }
 .prog-duty-item {
     display: flex;
@@ -742,7 +688,7 @@ dialog.prog-settings-dialog::backdrop {
 }
 .prog-duty-label {
     font-size: 0.9rem;
-    color: #555;
+    color: var(--color-muted);
     text-transform: uppercase;
     letter-spacing: 1px;
 }
@@ -800,7 +746,7 @@ dialog.prog-settings-dialog::backdrop {
         writing-mode: horizontal-tb;
         font-size: clamp(1.5rem, 7vw, 2.5rem);
         margin: 0;
-        color: white; 
+        color: var(--raf-white);
         text-transform: none;
         letter-spacing: normal;
         font-weight: bold;
@@ -842,29 +788,43 @@ body.kiosk-mode #slideshow-menu {
     display: none !important;
 }
 
-dialog.kiosk-exit-dialog {
+/* Shared Modal Dialog Shell (Programme Settings, Kiosk Exit, Awards Settings) */
+dialog.prog-settings-dialog,
+dialog.kiosk-exit-dialog,
+dialog.awards-slide-dialog {
     margin: auto;
     padding: var(--space-lg);
-    width: min(30rem, calc(100vw - 2rem));
     border: 1px solid var(--color-secondary);
     border-radius: var(--space-sm);
     background: var(--raf-white);
     color: var(--color-text);
     box-shadow: 0 0.75rem 2rem color-mix(in srgb, var(--color-primary) 35%, transparent);
-    user-select: text;
 }
 
-dialog.kiosk-exit-dialog:modal {
+dialog.prog-settings-dialog:modal,
+dialog.kiosk-exit-dialog:modal,
+dialog.awards-slide-dialog:modal {
     overscroll-behavior: contain;
     max-height: calc(100dvh - 2rem);
     overflow-y: auto;
 }
 
-dialog.kiosk-exit-dialog::backdrop {
+dialog.prog-settings-dialog::backdrop,
+dialog.kiosk-exit-dialog::backdrop,
+dialog.awards-slide-dialog::backdrop {
     background: color-mix(in srgb, var(--color-primary) 55%, transparent);
     backdrop-filter: blur(4px);
     overflow: hidden;
     overscroll-behavior: contain;
+}
+
+dialog.prog-settings-dialog {
+    width: min(25rem, calc(100vw - 2rem));
+}
+
+dialog.kiosk-exit-dialog {
+    width: min(30rem, calc(100vw - 2rem));
+    user-select: text;
 }
 
 .kiosk-dialog-body {
@@ -927,9 +887,6 @@ dialog.kiosk-exit-dialog::backdrop {
 
 .kiosk-qr-code {
     width: min(20rem, 50vh, 78vw);
-    height: min(20rem, 50vh, 78vw);
-    max-width: min(20rem, 50vh, 78vw);
-    max-height: min(20rem, 50vh, 78vw);
     aspect-ratio: 1 / 1;
     margin-inline: auto;
     padding: var(--space-sm);
@@ -942,8 +899,6 @@ dialog.kiosk-exit-dialog::backdrop {
     display: block;
     width: 100%;
     height: 100%;
-    max-width: 100%;
-    max-height: 100%;
 }
 
 .kiosk-qr-status {
@@ -991,8 +946,10 @@ dialog.kiosk-exit-dialog::backdrop {
     color: var(--color-text);
 }
 
+.prog-form-input,
 .kiosk-exit-form input[type="text"],
-.kiosk-exit-form input[type="password"] {
+.kiosk-exit-form input[type="password"],
+.awards-dialog-input {
     width: 100%;
     padding: var(--space-sm);
     border: 1px solid var(--color-secondary);
@@ -1134,7 +1091,8 @@ dialog.kiosk-exit-dialog::backdrop {
 
 .award-badge-card,
 .award-summary-card,
-.award-honour-col {
+.award-honour-col,
+.award-classification-tile {
     background: color-mix(in srgb, var(--raf-white) 96%, var(--raf-deep-blue));
     color: var(--color-text);
     border-radius: 0.65rem;
@@ -1296,13 +1254,10 @@ dialog.kiosk-exit-dialog::backdrop {
 
 .award-summary-card {
     border-top-color: var(--raf-deep-blue);
-}
-
-.awards-grid-summary .award-summary-card {
     padding: 0.75rem 0.9rem;
 }
 
-.awards-grid-summary .award-summary-card-head {
+.award-summary-card-head {
     margin-bottom: 0.4rem;
     padding-bottom: 0.35rem;
 }
@@ -1316,15 +1271,6 @@ dialog.kiosk-exit-dialog::backdrop {
     justify-content: space-evenly;
 }
 
-.awards-grid-summary .award-summary-row {
-    padding: 0.2rem 0.5rem;
-}
-
-.awards-grid-summary .award-summary-badge {
-    width: 1.5rem;
-    height: 1.5rem;
-}
-
 .awards-classifications-showcase {
     flex: 1;
     min-height: 0;
@@ -1335,20 +1281,10 @@ dialog.kiosk-exit-dialog::backdrop {
 }
 
 .award-classification-tile {
-    background: color-mix(in srgb, var(--raf-white) 96%, var(--raf-deep-blue));
-    color: var(--color-text);
-    border-radius: 0.65rem;
-    border-top: 6px solid var(--tier-accent, var(--raf-nav-2));
-    padding: var(--space-md);
-    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
-    display: flex;
-    flex-direction: column;
     align-items: center;
     justify-content: center;
     text-align: center;
     gap: 0.5rem;
-    min-height: 0;
-    min-width: 0;
 }
 
 .award-classification-tile--zero {
@@ -1389,7 +1325,7 @@ dialog.kiosk-exit-dialog::backdrop {
     display: flex;
     align-items: center;
     gap: 0.55rem;
-    padding: 0.25rem 0.5rem;
+    padding: 0.2rem 0.5rem;
     border-radius: 0.35rem;
     background: color-mix(in srgb, var(--raf-deep-blue) 5%, var(--raf-white));
     border-left: 4px solid var(--tier-accent, var(--raf-nav-2));
@@ -1400,8 +1336,8 @@ dialog.kiosk-exit-dialog::backdrop {
 }
 
 .award-summary-badge {
-    width: 1.75rem;
-    height: 1.75rem;
+    width: 1.5rem;
+    height: 1.5rem;
     object-fit: contain;
     flex-shrink: 0;
 }
@@ -1571,16 +1507,6 @@ dialog.awards-slide-dialog {
     margin: 0;
 }
 
-.awards-dialog-input {
-    width: 100%;
-    padding: var(--space-sm);
-    border: 1px solid var(--color-secondary);
-    border-radius: var(--space-xs);
-    background: var(--color-bg);
-    color: var(--color-text);
-    font-size: var(--font-md);
-}
-
 .awards-dialog-grid2 {
     display: grid;
     grid-template-columns: 7rem minmax(0, 1fr);
@@ -1602,7 +1528,10 @@ dialog.awards-slide-dialog {
 }
 
 @container awards-slide (max-inline-size: 1100px) {
-    .awards-grid-3x2 {
+    .awards-grid-3x2,
+    .award-recipient-list--cols-3,
+    .award-honour-grid,
+    .awards-classifications-showcase {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
@@ -1611,20 +1540,11 @@ dialog.awards-slide-dialog {
         grid-column: 1 / -1;
     }
 
-    .award-recipient-list--cols-3 {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .award-honour-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
     .award-honour-grid[data-cols="1"] {
         grid-template-columns: 1fr;
     }
 
     .awards-classifications-showcase {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
         grid-template-rows: repeat(3, minmax(0, 1fr));
     }
 
@@ -1633,8 +1553,12 @@ dialog.awards-slide-dialog {
     }
 }
 
+/* Fallback for 4K portrait kiosks where inline container width > 1100px */
 @media (orientation: portrait) and (min-width: 561px) {
-    .awards-grid-3x2 {
+    .awards-grid-3x2,
+    .award-recipient-list--cols-3,
+    .award-honour-grid,
+    .awards-classifications-showcase {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
@@ -1643,20 +1567,11 @@ dialog.awards-slide-dialog {
         grid-column: 1 / -1;
     }
 
-    .award-recipient-list--cols-3 {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .award-honour-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
     .award-honour-grid[data-cols="1"] {
         grid-template-columns: 1fr;
     }
 
     .awards-classifications-showcase {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
         grid-template-rows: repeat(3, minmax(0, 1fr));
     }
 
@@ -1674,7 +1589,9 @@ dialog.awards-slide-dialog {
     .awards-grid-3x2,
     .awards-grid-summary,
     .award-honour-grid,
-    .awards-individual-stage {
+    .awards-individual-stage,
+    .award-recipient-list--cols-2,
+    .award-recipient-list--cols-3 {
         grid-template-columns: 1fr;
         grid-template-rows: auto;
     }
@@ -1687,41 +1604,6 @@ dialog.awards-slide-dialog {
     .award-badge-card--span-2,
     .award-badge-card--span-3 {
         grid-column: 1 / -1;
-    }
-
-    .award-recipient-list--cols-2,
-    .award-recipient-list--cols-3 {
-        grid-template-columns: 1fr;
-    }
-}
-
-@media (max-width: 560px) {
-    .slide-content-awards {
-        overflow-y: auto;
-        overscroll-behavior: contain;
-    }
-
-    .awards-grid-3x2,
-    .awards-grid-summary,
-    .award-honour-grid,
-    .awards-individual-stage {
-        grid-template-columns: 1fr;
-        grid-template-rows: auto;
-    }
-
-    .awards-classifications-showcase {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        grid-template-rows: auto;
-    }
-
-    .award-badge-card--span-2,
-    .award-badge-card--span-3 {
-        grid-column: 1 / -1;
-    }
-
-    .award-recipient-list--cols-2,
-    .award-recipient-list--cols-3 {
-        grid-template-columns: 1fr;
     }
 }
 
