@@ -53,6 +53,10 @@ body {
     transition: opacity 0.5s ease-in-out, visibility 0s linear 0s;
 }
 
+.slide.leaving {
+    z-index: 5;
+}
+
 .slide h1 {
     font-size: var(--font-heading);
     line-height: 1.1;
@@ -67,6 +71,7 @@ body {
     display: flex;
     flex-direction: column;
     height: 100%;
+    min-height: 0;
 }
 
 .slide-content ul, .slide-content ol {
@@ -75,11 +80,14 @@ body {
 }
 
 .slide-image-container {
+    /* Minimum fill ratio (0.8 = 80%) before switching to horizontal/vertical scroll */
+    --slide-image-min-fill: 0.8;
     position: relative;
     flex: 1;
     display: flex;
     flex-direction: column;
     align-items: center;
+    justify-content: center;
     height: 100%;
     width: 100%;
     min-height: 0; /* allows flexbox to shrink past content size */
@@ -87,11 +95,12 @@ body {
 }
 
 .slide-image-frame {
-    width: 100%;
-    flex: 1;
+    width: var(--frame-width, 100%);
+    height: var(--frame-height, 100%);
+    flex: 0 0 auto;
+    max-width: 100%;
+    max-height: 100%;
     min-height: 0;
-    max-height: 75vh; /* Prevents extremely wide images from zooming in too much vertically */
-    margin-block: auto; /* Vertically center the image within the container */
     border-radius: 0.5rem;
     overflow: hidden;
     box-shadow: 0 var(--space-lg) var(--space-xl) rgba(0, 0, 0, 0.6);
@@ -100,27 +109,84 @@ body {
 }
 
 .slide-image-frame img {
+    position: absolute;
+    top: 0;
+    left: 0;
     display: block;
     width: 100%;
     height: 100%;
     object-fit: cover; /* Cover mode for art direction */
     transform-origin: var(--focus-x, 50%) var(--focus-y, 50%);
-    transform: scale3d(1, 1, 1);
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+}
+
+.slide-image-frame img[data-motion="pan-x"] {
+    width: auto;
+    height: 100%;
+    min-width: 100%;
+    max-width: none;
+    transform: translate3d(var(--pan-rest-x, 0px), 0, 0);
+}
+
+.slide-image-frame img[data-motion="pan-y"] {
+    width: 100%;
+    height: auto;
+    min-height: 100%;
+    max-height: none;
+    transform: translate3d(0, var(--pan-rest-y, 0px), 0);
 }
 
 @media (prefers-reduced-motion: no-preference) {
-    .slide.active .slide-image-frame img {
+    .slide.active .slide-image-frame img,
+    .slide.leaving .slide-image-frame img {
         will-change: transform;
-        animation: kenBurnsTransform 12s ease-in-out infinite alternate;
+        animation: kenBurnsTransform var(--slide-motion-duration, 12s) ease-in-out infinite alternate;
+    }
+
+    .slide.active .slide-image-frame img[data-motion="pan-x"],
+    .slide.leaving .slide-image-frame img[data-motion="pan-x"] {
+        animation-name: slideImageTranslateX;
+    }
+
+    .slide.active .slide-image-frame img[data-motion="pan-y"],
+    .slide.leaving .slide-image-frame img[data-motion="pan-y"] {
+        animation-name: slideImageTranslateY;
+    }
+
+    .slide .editable-image-action .slide-image-frame img {
+        animation: none;
+        will-change: auto;
+    }
+
+    .slideshow-paused .slide-image-frame img {
+        animation-play-state: paused;
     }
 }
 
 @keyframes kenBurnsTransform {
     0% {
-        transform: scale3d(1, 1, 1);
+        transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
     }
     100% {
-        transform: scale3d(1.08, 1.08, 1);
+        transform: translate3d(0, 0, 0) scale3d(1.08, 1.08, 1);
+    }
+}
+
+@keyframes slideImageTranslateX {
+    0% {
+        transform: translate3d(var(--pan-start-x, 0px), 0, 0);
+    }
+    100% {
+        transform: translate3d(var(--pan-end-x, 0px), 0, 0);
+    }
+}
+
+@keyframes slideImageTranslateY {
+    0% {
+        transform: translate3d(0, var(--pan-start-y, 0px), 0);
+    }
+    100% {
+        transform: translate3d(0, var(--pan-end-y, 0px), 0);
     }
 }
 
@@ -150,12 +216,14 @@ body {
 }
 
 .editable-image-action {
+    width: 100%;
     flex: 1;
     margin-top: var(--space-sm);
     min-height: 0;
 }
 
 .image-action-container {
+    width: 100%;
     flex: 1;
     margin-top: var(--space-sm);
     min-height: 0;
@@ -749,9 +817,8 @@ dialog.prog-settings-dialog::backdrop {
         margin-bottom: 1rem;
     }
 
-    .slide-image-frame {
-        max-height: 35vh;
-        width: 100%;
+    .slide-image-container {
+        min-height: min(200px, 40vh);
     }
 
     .qr-svg-wrapper {

@@ -12,6 +12,7 @@ import {
     createDisplayboardUpdateMonitor,
     formatProgrammeDateHeading,
     normalizeProgrammeSlideMode,
+    syncAllSlideImageMotions,
     syncSlideImageHydration
 } from "./utils/displayboard-sync.js";
 
@@ -217,7 +218,7 @@ function renderImageSlide(slide, data, titleHtml) {
     let imgHtml = `
         <div class="slide-image-container">
             <div class="slide-image-frame">
-                <img data-slide-src="${escapeHtml(safeImageUrl)}" alt="${escapeHtml(data.title || 'Slide Image')}" decoding="async" style="object-position: ${focusX}% ${focusY}%; --focus-x: ${focusX}%; --focus-y: ${focusY}%;">
+                <img data-slide-src="${escapeHtml(safeImageUrl)}" data-focus-x="${focusX}" data-focus-y="${focusY}" alt="${escapeHtml(data.title || 'Slide Image')}" decoding="async" style="object-position: ${focusX}% ${focusY}%; --focus-x: ${focusX}%; --focus-y: ${focusY}%;">
             </div>
             ${descriptionHtml}
         </div>`;
@@ -591,6 +592,46 @@ function renderAllSlides() {
     }
 }
 
+const leavingCleanupMap = new WeakMap();
+
+/**
+ * Cancels any pending outgoing fade-out cleanup on a slide element.
+ *
+ * @param {HTMLElement|null} slideEl - Target slide element.
+ */
+function cancelSlideLeaving(slideEl) {
+    if (!slideEl) return;
+    const pending = leavingCleanupMap.get(slideEl);
+    if (pending) {
+        clearTimeout(pending.timer);
+        slideEl.removeEventListener('transitionend', pending.onEnd);
+        leavingCleanupMap.delete(slideEl);
+    }
+    slideEl.classList.remove('leaving');
+}
+
+/**
+ * Keeps an outgoing slide's CSS animation running during its 0.5s opacity fade-out
+ * so it never snaps back to its rest transform mid-transition.
+ *
+ * @param {HTMLElement|null} slideEl - Outgoing slide element.
+ */
+function markSlideLeaving(slideEl) {
+    if (!slideEl) return;
+    cancelSlideLeaving(slideEl);
+    slideEl.classList.add('leaving');
+
+    const cleanup = () => cancelSlideLeaving(slideEl);
+    const onEnd = (e) => {
+        if (e.target === slideEl && e.propertyName === 'opacity') {
+            cleanup();
+        }
+    };
+    const timer = setTimeout(cleanup, 600);
+    leavingCleanupMap.set(slideEl, { timer, onEnd });
+    slideEl.addEventListener('transitionend', onEnd);
+}
+
 /**
  * Sets the active slide by index, updating DOM classes.
  *
@@ -599,17 +640,43 @@ function renderAllSlides() {
 function showSlide(index) {
     const slidesCount = renderedSlides.length;
     if (slidesCount === 0) return;
-    
-    document.querySelectorAll('.slide').forEach(el => el.classList.remove('active'));
-    
+
     if (index >= slidesCount) currentIndex = 0;
     else if (index < 0) currentIndex = slidesCount - 1;
     else currentIndex = index;
 
     const targetDomId = renderedSlides[currentIndex]?.domId;
     const activeSlide = targetDomId ? document.getElementById(targetDomId) : null;
-    if (activeSlide) activeSlide.classList.add('active');
+
+    if (activeSlide) {
+        activeSlide.classList.add('active');
+        cancelSlideLeaving(activeSlide);
+    }
+
+    document.querySelectorAll('.slide').forEach((el) => {
+        if (el === activeSlide) return;
+        if (el.classList.contains('active')) {
+            markSlideLeaving(el);
+            el.classList.remove('active');
+        } else {
+            cancelSlideLeaving(el);
+        }
+    });
+
     syncSlideImageHydration(viewer, currentIndex, 1);
+}
+
+let slideMotionResizeTimer = null;
+function scheduleSlideImageMotionSync() {
+    if (slideMotionResizeTimer) clearTimeout(slideMotionResizeTimer);
+    slideMotionResizeTimer = setTimeout(() => {
+        syncAllSlideImageMotions(viewer);
+    }, 150);
+}
+window.addEventListener('resize', scheduleSlideImageMotionSync);
+if (typeof ResizeObserver !== 'undefined' && viewer) {
+    const slideViewerResizeObserver = new ResizeObserver(scheduleSlideImageMotionSync);
+    slideViewerResizeObserver.observe(viewer);
 }
 
 // --- Carousel Controls ---
@@ -633,6 +700,7 @@ function prevSlide() {
  */
 function startCarousel() {
     if (slideInterval) clearInterval(slideInterval);
+    viewer?.classList.toggle('slideshow-paused', isPaused);
     if (!isPaused && !editMode) {
         slideInterval = setInterval(nextSlide, INTERVAL_MS);
         if (btnPausePlay) btnPausePlay.innerHTML = '<span class="material-symbols-outlined">pause</span>';
@@ -654,6 +722,7 @@ function resetInterval() {
 function togglePause() {
     if (editMode) return; // Disable pause/play in edit mode
     isPaused = !isPaused;
+    viewer?.classList.toggle('slideshow-paused', isPaused);
     if (isPaused) {
         clearInterval(slideInterval);
         if (btnPausePlay) btnPausePlay.innerHTML = '<span class="material-symbols-outlined">play_arrow</span>';
@@ -757,6 +826,7 @@ function exitEditMode() {
         btnPausePlay.style.pointerEvents = 'auto';
     }
     isPaused = false;
+    viewer?.classList.remove('slideshow-paused');
     
     renderAllSlides();
     startCarousel();

@@ -8,7 +8,9 @@ import {
     createDisplayboardUpdateMonitor,
     buildOrderedProgrammeActivityRows,
     getHydratedSlideIndices,
-    syncSlideImageHydration
+    syncSlideImageHydration,
+    computeSlideImageMotion,
+    applySlideImageMotion
 } from '../../js/utils/displayboard-sync.js';
 
 describe('Display Board Date & Mode Utilities', () => {
@@ -283,11 +285,20 @@ describe('Display Board Source Contracts', () => {
     it('uses active-only GPU transform animation, hides inactive slides, hydrates via data-slide-src, and keeps blur intact', () => {
         expect(indexCss).toContain('visibility: hidden;');
         expect(indexCss).toContain('.slide.active .slide-image-frame img');
+        expect(indexCss).toContain('.slide.leaving .slide-image-frame img');
         expect(indexCss).toContain('kenBurnsTransform');
+        expect(indexCss).toContain('slideImageTranslateX');
+        expect(indexCss).toContain('slideImageTranslateY');
+        expect(indexCss).toContain('--slide-image-min-fill: 0.8;');
+        expect(indexCss).toContain('slideshow-paused');
         expect(indexCss).not.toContain('kenBurnsPan');
+        expect(indexCss).not.toContain('max-height: 35vh');
+        expect(indexCss).not.toContain('max-height: 75vh');
         expect(indexCss).toContain('backdrop-filter: blur(12px);');
 
         expect(displayboardJs).toContain('data-slide-src=');
+        expect(displayboardJs).toContain('markSlideLeaving');
+        expect(displayboardJs).toContain('syncAllSlideImageMotions');
         expect(displayboardJs).not.toContain('gallery-slide-bg');
     });
 
@@ -429,5 +440,152 @@ describe('Slide Image Hydration Window', () => {
         expect(imgs[2].getAttribute('fetchpriority')).toBe('low');
         expect(decodeMocks[2]).toHaveBeenCalledTimes(1);
         expect(imgs[5].hasAttribute('src')).toBe(false);
+    });
+
+    it('keeps 80-100% fitting images in zoom mode and scrolls wider/taller images from the 80% floor', () => {
+        // Slightly wider image fitting within 80-100% height (1920x1080 in 1600x950 => fitH=900, 94.74%)
+        const fitWide = computeSlideImageMotion({
+            naturalWidth: 1920,
+            naturalHeight: 1080,
+            frameWidth: 1600,
+            frameHeight: 950
+        });
+        expect(fitWide.mode).toBe('zoom');
+        expect(fitWide.frameWidthPct).toBe(100);
+        expect(fitWide.frameHeightPct).toBeCloseTo(94.74, 2);
+        expect(fitWide.durationSec).toBe(12);
+
+        // Slightly taller image fitting within 80-100% width (1500x1000 in 1600x900 => fitW=1350, 84.38%)
+        const fitTall = computeSlideImageMotion({
+            naturalWidth: 1500,
+            naturalHeight: 1000,
+            frameWidth: 1600,
+            frameHeight: 900
+        });
+        expect(fitTall.mode).toBe('zoom');
+        expect(fitTall.frameWidthPct).toBeCloseTo(84.38, 2);
+        expect(fitTall.frameHeightPct).toBe(100);
+
+        // Wide 16:9 image on portrait 600x900 => clamped to 80% height (720px), renderedW=1280, overflow=680
+        const wideLeft = computeSlideImageMotion({
+            naturalWidth: 1920,
+            naturalHeight: 1080,
+            frameWidth: 600,
+            frameHeight: 900,
+            focusX: 25,
+            focusY: 50
+        });
+        expect(wideLeft.mode).toBe('pan-x');
+        expect(wideLeft.frameWidthPct).toBe(100);
+        expect(wideLeft.frameHeightPct).toBe(80);
+        expect(wideLeft.startX).toBe(0);
+        expect(wideLeft.endX).toBeCloseTo(-680, 1);
+        expect(wideLeft.restX).toBeCloseTo(-170, 1);
+        expect(wideLeft.durationSec).toBeGreaterThanOrEqual(10);
+
+        // focusX > 50 starts on right-focused side (-overflowX) and pans back to 0
+        const wideRight = computeSlideImageMotion({
+            naturalWidth: 1920,
+            naturalHeight: 1080,
+            frameWidth: 600,
+            frameHeight: 900,
+            focusX: 80,
+            focusY: 50
+        });
+        expect(wideRight.mode).toBe('pan-x');
+        expect(wideRight.startX).toBeCloseTo(-680, 1);
+        expect(wideRight.endX).toBe(0);
+        expect(wideRight.restX).toBeCloseTo(-544, 1);
+
+        // Tall 9:16 image on landscape 1600x900 => clamped to 80% width (1280px), renderedH=2275.56, overflow=1375.56
+        const tall = computeSlideImageMotion({
+            naturalWidth: 900,
+            naturalHeight: 1600,
+            frameWidth: 1600,
+            frameHeight: 900,
+            focusX: 50,
+            focusY: 60
+        });
+        expect(tall.mode).toBe('pan-y');
+        expect(tall.frameWidthPct).toBe(80);
+        expect(tall.frameHeightPct).toBe(100);
+        expect(tall.startY).toBeCloseTo(-1375.56, 1);
+        expect(tall.endY).toBe(0);
+
+        // Configurable minFillRatio (0.75) lets a 4:3 image inside 1600x900 stay in zoom mode
+        const customThreshold = computeSlideImageMotion({
+            naturalWidth: 1600,
+            naturalHeight: 1200,
+            frameWidth: 1600,
+            frameHeight: 900,
+            minFillRatio: 0.75
+        });
+        expect(customThreshold.mode).toBe('zoom');
+        expect(customThreshold.frameWidthPct).toBe(75);
+        expect(customThreshold.frameHeightPct).toBe(100);
+
+        // Zero/invalid dimensions fall back safely to zoom at 100% x 100%
+        const invalid = computeSlideImageMotion({ naturalWidth: 0, naturalHeight: 100, frameWidth: 500, frameHeight: 500 });
+        expect(invalid.mode).toBe('zoom');
+        expect(invalid.frameWidthPct).toBe(100);
+        expect(invalid.frameHeightPct).toBe(100);
+    });
+
+    it('applies frame fill percentages and CSS pan properties without compound-shrinking on resync', () => {
+        document.body.innerHTML = `
+            <div id="slide-viewer">
+                <div class="slide active" id="slide-0">
+                    <div class="slide-image-container">
+                        <div class="slide-image-frame">
+                            <img data-slide-src="uploads/wide.jpg" data-focus-x="30" data-focus-y="50" alt="Wide">
+                        </div>
+                    </div>
+                </div>
+                <div class="slide" id="slide-1">
+                    <div class="slide-image-container">
+                        <div class="slide-image-frame">
+                            <img data-slide-src="uploads/b.jpg" alt="B">
+                        </div>
+                    </div>
+                </div>
+                <div class="slide leaving" id="slide-2">
+                    <div class="slide-image-container">
+                        <div class="slide-image-frame">
+                            <img data-slide-src="uploads/leaving.jpg" src="uploads/leaving.jpg" alt="Leaving">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+        const viewer = document.getElementById('slide-viewer');
+        const container0 = viewer.querySelector('#slide-0 .slide-image-container');
+        const frame0 = container0.querySelector('.slide-image-frame');
+        const img0 = frame0.querySelector('img');
+        const img2 = viewer.querySelector('#slide-2 img');
+
+        // 2:1 image inside 500x900 container => 80% height = 720px, renderedW = 1440, overflow = 940
+        Object.defineProperty(container0, 'clientWidth', { configurable: true, value: 500 });
+        Object.defineProperty(container0, 'clientHeight', { configurable: true, value: 900 });
+        Object.defineProperty(frame0, 'clientWidth', { configurable: true, value: 500 });
+        Object.defineProperty(frame0, 'clientHeight', { configurable: true, value: 720 });
+        Object.defineProperty(img0, 'complete', { configurable: true, value: true });
+        Object.defineProperty(img0, 'naturalWidth', { configurable: true, value: 1600 });
+        Object.defineProperty(img0, 'naturalHeight', { configurable: true, value: 800 });
+
+        syncSlideImageHydration(viewer, 0, 1);
+
+        expect(frame0.style.getPropertyValue('--frame-width')).toBe('100.00%');
+        expect(frame0.style.getPropertyValue('--frame-height')).toBe('80.00%');
+        expect(img0.dataset.motion).toBe('pan-x');
+        expect(img0.style.getPropertyValue('--pan-start-x')).toBe('0.0px');
+        expect(img0.style.getPropertyValue('--pan-end-x')).toBe('-940.0px');
+        expect(img0.style.getPropertyValue('--pan-rest-x')).toBe('-282.0px');
+        // Leaving slide keeps its src even though it is outside active radius
+        expect(img2.getAttribute('src')).toBe('uploads/leaving.jpg');
+
+        // Repeated calls still read container0 (500x900) rather than frame0 (500x720)
+        const applied = applySlideImageMotion(img0);
+        expect(applied?.mode).toBe('pan-x');
+        expect(applied?.endX).toBeCloseTo(-940, 1);
     });
 });

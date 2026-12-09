@@ -398,11 +398,20 @@ export function syncSlideImageHydration(viewerEl, activeIndex, preloadRadius = 1
             if (!targetSrc) return;
             img.setAttribute('decoding', 'async');
             img.setAttribute('fetchpriority', priority);
+            if (img.closest?.('.slide-image-frame') && img.dataset.motionBound !== 'true') {
+                img.dataset.motionBound = 'true';
+                img.addEventListener('load', () => {
+                    applySlideImageMotion(img);
+                });
+            }
             if (img.getAttribute('src') !== targetSrc) {
                 img.setAttribute('src', targetSrc);
                 if (decodeNeighbor && typeof img.decode === 'function') {
                     img.decode().catch(() => {});
                 }
+            }
+            if (img.closest?.('.slide-image-frame') && img.complete && img.naturalWidth > 0) {
+                applySlideImageMotion(img);
             }
         });
     };
@@ -418,7 +427,7 @@ export function syncSlideImageHydration(viewerEl, activeIndex, preloadRadius = 1
 
     // Unload distant slides so decoded bitmaps can be reclaimed
     slides.forEach((slideEl, idx) => {
-        if (keepSet.has(idx)) return;
+        if (keepSet.has(idx) || slideEl.classList?.contains('leaving')) return;
         const imgs = slideEl.querySelectorAll('img[data-slide-src]');
         imgs.forEach((img) => {
             img.setAttribute('fetchpriority', 'low');
@@ -426,6 +435,249 @@ export function syncSlideImageHydration(viewerEl, activeIndex, preloadRadius = 1
                 img.removeAttribute('src');
             }
         });
+    });
+}
+
+export const DEFAULT_SLIDE_IMAGE_MIN_FILL = 0.8;
+
+/**
+ * Computes GPU-composited motion parameters (`pan-x`, `pan-y`, or `zoom`) and frame fill
+ * percentages (`frameWidthPct`, `frameHeightPct`) for a slide image given its natural size
+ * and the available `.slide-image-container` area.
+ *
+ * Images that fit naturally within `[minFillRatio, 100%]` on both axes keep their exact
+ * aspect ratio in `zoom` mode (no cropping). Images that would shrink below `minFillRatio`
+ * clamp to `minFillRatio` on the shorter axis and scroll smoothly across the longer axis.
+ *
+ * @param {Object} params
+ * @param {number} params.naturalWidth - Natural image width in pixels.
+ * @param {number} params.naturalHeight - Natural image height in pixels.
+ * @param {number} params.frameWidth - Available container width in pixels.
+ * @param {number} params.frameHeight - Available container height in pixels.
+ * @param {number} [params.focusX=50] - Horizontal focus point (0..100).
+ * @param {number} [params.focusY=50] - Vertical focus point (0..100).
+ * @param {number} [params.minFillRatio=DEFAULT_SLIDE_IMAGE_MIN_FILL] - Minimum axis fill ratio (0.2..1) before scrolling.
+ * @returns {{ mode: 'pan-x'|'pan-y'|'zoom', frameWidthPct: number, frameHeightPct: number, startX: number, endX: number, restX: number, startY: number, endY: number, restY: number, durationSec: number }}
+ */
+export function computeSlideImageMotion({
+    naturalWidth,
+    naturalHeight,
+    frameWidth,
+    frameHeight,
+    focusX = 50,
+    focusY = 50,
+    minFillRatio = DEFAULT_SLIDE_IMAGE_MIN_FILL
+} = {}) {
+    if (
+        !Number.isFinite(naturalWidth) || naturalWidth <= 0
+        || !Number.isFinite(naturalHeight) || naturalHeight <= 0
+        || !Number.isFinite(frameWidth) || frameWidth <= 0
+        || !Number.isFinite(frameHeight) || frameHeight <= 0
+    ) {
+        return {
+            mode: 'zoom',
+            frameWidthPct: 100,
+            frameHeightPct: 100,
+            startX: 0,
+            endX: 0,
+            restX: 0,
+            startY: 0,
+            endY: 0,
+            restY: 0,
+            durationSec: 12
+        };
+    }
+
+    const parsedFill = Number(minFillRatio);
+    const minFill = Math.min(1, Math.max(0.2, Number.isFinite(parsedFill) ? parsedFill : DEFAULT_SLIDE_IMAGE_MIN_FILL));
+    const clampedX = Math.min(100, Math.max(0, Number.isFinite(Number(focusX)) ? Number(focusX) : 50));
+    const clampedY = Math.min(100, Math.max(0, Number.isFinite(Number(focusY)) ? Number(focusY) : 50));
+    const fx = clampedX / 100;
+    const fy = clampedY / 100;
+
+    const imgRatio = naturalWidth / naturalHeight;
+    const availRatio = frameWidth / frameHeight;
+
+    if (imgRatio >= availRatio) {
+        const fitH = frameWidth / imgRatio;
+        if (fitH >= frameHeight * minFill) {
+            const frameHeightPct = Math.min(100, (fitH / frameHeight) * 100);
+            return {
+                mode: 'zoom',
+                frameWidthPct: 100,
+                frameHeightPct,
+                startX: 0,
+                endX: 0,
+                restX: 0,
+                startY: 0,
+                endY: 0,
+                restY: 0,
+                durationSec: 12
+            };
+        }
+
+        const clampedH = frameHeight * minFill;
+        const renderedW = clampedH * imgRatio;
+        const overflowX = Math.max(0, renderedW - frameWidth);
+        const frameHeightPct = minFill * 100;
+        if (overflowX < 2) {
+            return {
+                mode: 'zoom',
+                frameWidthPct: 100,
+                frameHeightPct,
+                startX: 0,
+                endX: 0,
+                restX: 0,
+                startY: 0,
+                endY: 0,
+                restY: 0,
+                durationSec: 12
+            };
+        }
+
+        const restX = -(overflowX * fx);
+        const startX = fx > 0.5 ? -overflowX : 0;
+        const endX = fx > 0.5 ? 0 : -overflowX;
+        const panRatio = renderedW / frameWidth;
+        const durationSec = Math.round(Math.min(20, Math.max(10, 10 + (panRatio - 1) * 4)) * 10) / 10;
+        return {
+            mode: 'pan-x',
+            frameWidthPct: 100,
+            frameHeightPct,
+            startX,
+            endX,
+            restX,
+            startY: 0,
+            endY: 0,
+            restY: 0,
+            durationSec
+        };
+    }
+
+    const fitW = frameHeight * imgRatio;
+    if (fitW >= frameWidth * minFill) {
+        const frameWidthPct = Math.min(100, (fitW / frameWidth) * 100);
+        return {
+            mode: 'zoom',
+            frameWidthPct,
+            frameHeightPct: 100,
+            startX: 0,
+            endX: 0,
+            restX: 0,
+            startY: 0,
+            endY: 0,
+            restY: 0,
+            durationSec: 12
+        };
+    }
+
+    const clampedW = frameWidth * minFill;
+    const renderedH = clampedW / imgRatio;
+    const overflowY = Math.max(0, renderedH - frameHeight);
+    const frameWidthPct = minFill * 100;
+    if (overflowY < 2) {
+        return {
+            mode: 'zoom',
+            frameWidthPct,
+            frameHeightPct: 100,
+            startX: 0,
+            endX: 0,
+            restX: 0,
+            startY: 0,
+            endY: 0,
+            restY: 0,
+            durationSec: 12
+        };
+    }
+
+    const restY = -(overflowY * fy);
+    const startY = fy > 0.5 ? -overflowY : 0;
+    const endY = fy > 0.5 ? 0 : -overflowY;
+    const panRatio = renderedH / frameHeight;
+    const durationSec = Math.round(Math.min(20, Math.max(10, 10 + (panRatio - 1) * 4)) * 10) / 10;
+    return {
+        mode: 'pan-y',
+        frameWidthPct,
+        frameHeightPct: 100,
+        startX: 0,
+        endX: 0,
+        restX: 0,
+        startY,
+        endY,
+        restY,
+        durationSec
+    };
+}
+
+/**
+ * Applies computed GPU pan/zoom CSS variables, frame dimensions, and `data-motion` mode to a `.slide-image-frame img`.
+ *
+ * @param {HTMLImageElement|null} imgEl - Target image element inside `.slide-image-frame`.
+ * @returns {Object|null} Applied motion descriptor, or null when dimensions are unavailable.
+ */
+export function applySlideImageMotion(imgEl) {
+    if (!imgEl || typeof imgEl.closest !== 'function') return null;
+    const frame = imgEl.closest('.slide-image-frame');
+    if (!frame) return null;
+
+    const container = frame.closest('.slide-image-container') || frame;
+    const naturalWidth = imgEl.naturalWidth;
+    const naturalHeight = imgEl.naturalHeight;
+    const availWidth = container.clientWidth || frame.clientWidth;
+    const availHeight = container.clientHeight || frame.clientHeight;
+    if (naturalWidth <= 0 || naturalHeight <= 0 || availWidth <= 0 || availHeight <= 0) {
+        return null;
+    }
+
+    let minFillRatio = DEFAULT_SLIDE_IMAGE_MIN_FILL;
+    if (typeof getComputedStyle === 'function') {
+        const rawCssFill = getComputedStyle(container).getPropertyValue('--slide-image-min-fill').trim();
+        if (rawCssFill !== '') {
+            const parsed = Number.parseFloat(rawCssFill);
+            if (Number.isFinite(parsed) && parsed > 0) {
+                minFillRatio = parsed;
+            }
+        }
+    }
+
+    const focusX = imgEl.dataset?.focusX ?? 50;
+    const focusY = imgEl.dataset?.focusY ?? 50;
+    const motion = computeSlideImageMotion({
+        naturalWidth,
+        naturalHeight,
+        frameWidth: availWidth,
+        frameHeight: availHeight,
+        focusX,
+        focusY,
+        minFillRatio
+    });
+
+    frame.style.setProperty('--frame-width', `${motion.frameWidthPct.toFixed(2)}%`);
+    frame.style.setProperty('--frame-height', `${motion.frameHeightPct.toFixed(2)}%`);
+
+    imgEl.dataset.motion = motion.mode;
+    imgEl.style.setProperty('--pan-start-x', `${motion.startX.toFixed(1)}px`);
+    imgEl.style.setProperty('--pan-end-x', `${motion.endX.toFixed(1)}px`);
+    imgEl.style.setProperty('--pan-rest-x', `${motion.restX.toFixed(1)}px`);
+    imgEl.style.setProperty('--pan-start-y', `${motion.startY.toFixed(1)}px`);
+    imgEl.style.setProperty('--pan-end-y', `${motion.endY.toFixed(1)}px`);
+    imgEl.style.setProperty('--pan-rest-y', `${motion.restY.toFixed(1)}px`);
+    imgEl.style.setProperty('--slide-motion-duration', `${motion.durationSec}s`);
+
+    return motion;
+}
+
+/**
+ * Recalculates image motion parameters for all loaded slide images inside the viewer.
+ *
+ * @param {HTMLElement|null} viewerEl - Slide viewer container (`#slide-viewer`).
+ */
+export function syncAllSlideImageMotions(viewerEl) {
+    if (!viewerEl || typeof viewerEl.querySelectorAll !== 'function') return;
+    viewerEl.querySelectorAll('.slide-image-frame img').forEach((img) => {
+        if (img.complete && img.naturalWidth > 0) {
+            applySlideImageMotion(img);
+        }
     });
 }
 
