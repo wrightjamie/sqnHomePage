@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.4.0] - 2026-12-09 (Minor)
+
+Add Cadet Awards displayboard slides (Individual, Roll of Honour, Recent Awards, dedicated Classifications showcase, and 2x2 PTS summary), PERSEC-safe Dashy List and Matrix CSV smart sync (DB v11), updated RAFAC badge assets, and portrait 2-column responsive layout
+
 ## [1.3.1] - 2026-12-06 (Fix)
 
 Optimize kiosk performance with active-only GPU slide transforms, sliding-window image hydration, server-side editor asset stripping in localStorage kiosk mode, and early GET session lock release, plus enlarge QR codes with RAF blue palette styling
