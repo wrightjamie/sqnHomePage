@@ -129,6 +129,7 @@ export function isKioskModeActive({
  * @param {Storage} [config.storage=globalThis.localStorage] - Storage interface.
  * @param {Function} [config.onEnableSuccess] - Callback executed after kiosk mode is enabled.
  * @param {Function} [config.onExitSuccess] - Callback executed after kiosk mode is cleared.
+ * @param {Function} [config.onReloadPage] - Callback executed when the user clicks Refresh Page in the kiosk dialog.
  * @param {Function} [config.qrCodeFactory] - Optional factory returning an object with `.svg()` for testing.
  * @param {number} [config.pollIntervalMs=2000] - Interval in milliseconds between status polls.
  * @param {string} [config.locationHref] - Optional base URL override for constructing the QR link.
@@ -144,6 +145,7 @@ export function setupKioskExitGesture({
     storage = globalThis.localStorage,
     onEnableSuccess,
     onExitSuccess,
+    onReloadPage = () => globalThis.window?.location?.reload(),
     qrCodeFactory,
     pollIntervalMs = KIOSK_PAIRING_POLL_MS,
     locationHref,
@@ -165,6 +167,7 @@ export function setupKioskExitGesture({
     const usernameInput = dialogEl.querySelector('#kiosk-exit-username');
     const passwordInput = dialogEl.querySelector('#kiosk-exit-password');
     const errorEl = dialogEl.querySelector('#kiosk-exit-error');
+    const reloadPageBtn = dialogEl.querySelector('#btn-reload-kiosk-page');
     const cancelBtn = dialogEl.querySelector('#btn-cancel-kiosk-exit');
     const submitBtn = dialogEl.querySelector('#btn-confirm-kiosk-exit');
 
@@ -177,6 +180,7 @@ export function setupKioskExitGesture({
         if (usernameInput) usernameInput.value = '';
         if (passwordInput) passwordInput.value = '';
         if (errorEl) errorEl.textContent = '';
+        if (reloadPageBtn) reloadPageBtn.disabled = false;
     };
 
     const stopQrPairing = ({ cancelRemote = false } = {}) => {
@@ -300,14 +304,6 @@ export function setupKioskExitGesture({
     const renderQrSvg = (approveUrl) => {
         if (!qrCodeEl) return;
 
-        let fgColor = '#002F5F';
-        let bgColor = '#FFFFFF';
-        if (typeof globalThis.getComputedStyle === 'function' && globalThis.document?.documentElement) {
-            const styles = globalThis.getComputedStyle(globalThis.document.documentElement);
-            fgColor = styles.getPropertyValue('--color-primary').trim() || fgColor;
-            bgColor = styles.getPropertyValue('--raf-white').trim() || bgColor;
-        }
-
         const createQr = typeof qrCodeFactory === 'function'
             ? qrCodeFactory
             : (opts) => (typeof globalThis.QRCode === 'function' ? new globalThis.QRCode(opts) : null);
@@ -315,10 +311,10 @@ export function setupKioskExitGesture({
         const qr = createQr({
             content: approveUrl,
             padding: 2,
-            width: 220,
-            height: 220,
-            color: fgColor,
-            background: bgColor,
+            width: 320,
+            height: 320,
+            color: 'var(--qr-fg)',
+            background: 'var(--qr-bg)',
             ecl: 'M',
             join: true
         });
@@ -478,6 +474,27 @@ export function setupKioskExitGesture({
             tapTimer = null;
         }, tapWindowMs);
     });
+
+    if (reloadPageBtn) {
+        reloadPageBtn.addEventListener('click', async () => {
+            reloadPageBtn.disabled = true;
+            const tokenToCancel = activeToken;
+            activeToken = null;
+            stopQrPairing({ cancelRemote: false });
+            clearFormState();
+            closeDialog();
+            if (tokenToCancel && typeof apiFetchFn === 'function') {
+                try {
+                    await apiFetchFn('api/kiosk_pairing.php?action=cancel', 'POST', { token: tokenToCancel });
+                } catch (_) {
+                    // Continue reloading even if token cancel fails
+                }
+            }
+            if (typeof onReloadPage === 'function') {
+                onReloadPage();
+            }
+        });
+    }
 
     if (cancelBtn) {
         cancelBtn.addEventListener('click', () => {

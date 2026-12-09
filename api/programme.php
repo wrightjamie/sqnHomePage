@@ -16,6 +16,10 @@ if ($method === 'POST') {
     $data = $_GET;
 }
 
+if ($method === 'GET' && session_status() === PHP_SESSION_ACTIVE) {
+    session_write_close();
+}
+
 if ($method === 'GET' && $action === 'config') {
     if (!hasPermission($pdo, 'view_programme') && !hasPermission($pdo, 'view_displayboard')) {
         jsonError('Forbidden: You do not have permission to perform this action.', 403);
@@ -61,82 +65,10 @@ if ($method === 'GET' && $action === 'night') {
     if (!hasPermission($pdo, 'view_programme') && !hasPermission($pdo, 'view_displayboard')) {
         jsonError('Forbidden: You do not have permission to perform this action.', 403);
     }
-    $mode = $_GET['mode'] ?? 'next';
-    $targetDate = '';
-    
-    // Always fetch config to know the parade days
-    $stmt = $pdo->prepare("SELECT value FROM settings WHERE key = 'programme_config'");
-    $stmt->execute();
-    $configResult = $stmt->fetchColumn();
-    $paradeDays = [];
-    if ($configResult) {
-        $config = json_decode($configResult, true);
-        $paradeDays = $config['parade_nights'] ?? [];
-    }
-    
-    if ($mode === 'specific') {
-        $targetDate = $_GET['date'] ?? date('Y-m-d');
-    } elseif ($mode === 'today') {
-        $targetDate = date('Y-m-d');
-    } else {
-        $targetDate = date('Y-m-d'); // Default fallback
-        if (!empty($paradeDays)) {
-            for ($i = 1; $i <= 7; $i++) {
-                $testDate = date('Y-m-d', strtotime("+$i days"));
-                $dayOfWeek = date('l', strtotime($testDate));
-                if (in_array($dayOfWeek, $paradeDays)) {
-                    $targetDate = $testDate;
-                    break;
-                }
-            }
-        }
-    }
-    
-    // Calculate prev and next dates relative to the targetDate
-    $prevDate = null;
-    $nextDate = null;
-    if (!empty($paradeDays)) {
-        for ($i = 1; $i <= 7; $i++) {
-            $testDate = date('Y-m-d', strtotime("$targetDate -$i days"));
-            if (in_array(date('l', strtotime($testDate)), $paradeDays)) {
-                $prevDate = $testDate;
-                break;
-            }
-        }
-        for ($i = 1; $i <= 7; $i++) {
-            $testDate = date('Y-m-d', strtotime("$targetDate +$i days"));
-            if (in_array(date('l', strtotime($testDate)), $paradeDays)) {
-                $nextDate = $testDate;
-                break;
-            }
-        }
-    }
-    
-    $year = date('Y', strtotime($targetDate));
-    $month = date('n', strtotime($targetDate));
-    
-    $stmt = $pdo->prepare("SELECT value FROM settings WHERE key = ?");
-    $stmt->execute(["programme_{$year}_{$month}"]);
-    $monthResult = $stmt->fetchColumn();
-    
-    $nightData = null;
-    $monthNotes = [];
-    if ($monthResult) {
-        $monthData = json_decode($monthResult, true);
-        if (isset($monthData['month_comments'])) {
-            $monthNotes = $monthData['month_comments'];
-        }
-        if (isset($monthData['parade_nights'])) {
-            foreach ($monthData['parade_nights'] as $night) {
-                if (isset($night['date']) && $night['date'] === $targetDate) {
-                    $nightData = $night;
-                    break;
-                }
-            }
-        }
-    }
-    
-    jsonResponse(['date' => $targetDate, 'night' => $nightData, 'month_notes' => $monthNotes, 'prev_date' => $prevDate, 'next_date' => $nextDate]);
+    $mode = (string)($_GET['mode'] ?? 'next');
+    $specificDate = isset($_GET['date']) ? (string)$_GET['date'] : null;
+
+    jsonResponse(resolveProgrammeSlideNight($pdo, $mode, $specificDate));
 }
 
 if ($method === 'GET' && $action === 'autocomplete') {
@@ -179,6 +111,7 @@ if ($method === 'POST' && $action === 'config') {
     $jsonConfig = json_encode($data);
     $stmt = $pdo->prepare("INSERT OR REPLACE INTO settings (`key`, `value`) VALUES ('programme_config', ?)");
     $stmt->execute([$jsonConfig]);
+    touchDisplayboardLastUpdated($pdo);
     jsonResponse(['success' => true, 'message' => 'Config saved']);
 }
 
@@ -194,6 +127,9 @@ if ($method === 'POST' && $action === 'rename_references') {
 
     try {
         $result = propagateProgrammeRename($pdo, $type, $oldValue, $newValue, true);
+        if ($result['updated_months'] > 0) {
+            touchDisplayboardLastUpdated($pdo);
+        }
         jsonResponse([
             'success' => true,
             'updated_nights' => $result['matching_nights'],
@@ -318,6 +254,7 @@ if ($method === 'POST' && $action === 'month') {
     $stmt->execute([json_encode($newCache)]);
     } // End of if (hasPermission($pdo, 'edit_programme'))
     
+    touchDisplayboardLastUpdated($pdo);
     jsonResponse(['success' => true, 'message' => 'Month saved']);
 }
 

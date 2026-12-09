@@ -776,10 +776,24 @@
     box-shadow: 0 0.125rem 0.25rem rgba(0,0,0,0.2);
 }
 .qr-svg-wrapper {
-    max-width: 400px;
+    height: 100%;
+    width: auto;
+    max-width: min(62vh, 65vw, 42rem);
+    max-height: min(62vh, 65vw, 42rem);
+    min-height: 0;
+    aspect-ratio: 1 / 1;
+    padding: var(--space-md);
+    background: var(--qr-bg);
+    border: 3px solid var(--qr-border);
+    border-radius: var(--space-md);
+    box-shadow: 0 var(--space-md) var(--space-xl) color-mix(in srgb, var(--raf-logo-2) 55%, transparent);
+}
+.qr-svg-wrapper svg {
+    display: block;
     width: 100%;
-    aspect-ratio: 1;
-    background: transparent;
+    height: 100%;
+    max-width: 100%;
+    max-height: 100%;
 }
 .reorder-item-flex-start {
     justify-content: flex-start;

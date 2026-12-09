@@ -3,8 +3,14 @@ import { Toast } from './components/Toast.js';
 /**
  * Generic wrapper for API fetch requests.
  * Automatically unpacks the {success: true, data: ...} PHP wrapper.
+ *
+ * @param {string} endpoint - API URL to fetch.
+ * @param {string} [method='GET'] - HTTP method.
+ * @param {Object|FormData|null} [bodyObj=null] - Optional request payload.
+ * @param {{ silent?: boolean }} [options={}] - Optional settings (`silent: true` suppresses error toast).
+ * @returns {Promise<any>} Unwrapped API response data.
  */
-export async function apiFetch(endpoint, method = 'GET', bodyObj = null) {
+export async function apiFetch(endpoint, method = 'GET', bodyObj = null, { silent = false } = {}) {
     const options = { method, credentials: 'include' };
     if (bodyObj) {
         if (bodyObj instanceof FormData) {
@@ -34,8 +40,10 @@ export async function apiFetch(endpoint, method = 'GET', bodyObj = null) {
             return;
         }
 
-        // Use imported Toast
-        Toast.show(errorMsg, 'error');
+        // Use imported Toast unless suppressed for background polling
+        if (!silent) {
+            Toast.show(errorMsg, 'error');
+        }
 
         throw new Error(errorMsg);
     }

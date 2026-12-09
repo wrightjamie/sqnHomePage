@@ -47,6 +47,7 @@ if ($method === 'POST' && $action === 'import') {
             'matrix_categories' => $data['matrix_categories'] ?? [],
             'assume_date_for_new' => !empty($data['assume_date_for_new']),
         ]);
+        touchDisplayboardLastUpdated($pdo);
         jsonResponse($result);
     } catch (Throwable $e) {
         error_log('Awards import failed: ' . $e->getMessage());
@@ -81,7 +82,9 @@ if ($method === 'POST' && $action === 'create') {
             $clean['source'],
         ]);
 
-        jsonResponse(['id' => (int)$pdo->lastInsertId(), 'award' => $clean]);
+        $newId = (int)$pdo->lastInsertId();
+        touchDisplayboardLastUpdated($pdo);
+        jsonResponse(['id' => $newId, 'award' => $clean]);
     } catch (PDOException $e) {
         jsonError(IS_DEBUG ? $e->getMessage() : 'Database error', 500);
     }
@@ -120,6 +123,7 @@ if ($method === 'POST' && $action === 'update') {
             $clean['awarded_date'],
             $id,
         ]);
+        touchDisplayboardLastUpdated($pdo);
         jsonResponse(['updated' => true]);
     } catch (PDOException $e) {
         jsonError(IS_DEBUG ? $e->getMessage() : 'Database error', 500);
@@ -130,6 +134,7 @@ if ($method === 'POST' && $action === 'clear_dashy') {
     try {
         $stmt = $pdo->exec("DELETE FROM awards WHERE source = 'dashy'");
         $pdo->exec("DELETE FROM settings WHERE key = 'awards_last_imported_at'");
+        touchDisplayboardLastUpdated($pdo);
         jsonResponse(['deleted' => (int)$stmt]);
     } catch (PDOException $e) {
         jsonError(IS_DEBUG ? $e->getMessage() : 'Database error', 500);
@@ -144,7 +149,11 @@ if ($method === 'DELETE' && $action === 'delete') {
 
     $stmt = $pdo->prepare("DELETE FROM awards WHERE id = ?");
     $stmt->execute([$id]);
-    jsonResponse(['deleted' => $stmt->rowCount()]);
+    $deleted = $stmt->rowCount();
+    if ($deleted > 0) {
+        touchDisplayboardLastUpdated($pdo);
+    }
+    jsonResponse(['deleted' => $deleted]);
 }
 
 jsonError('Invalid action or method', 400);

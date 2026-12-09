@@ -158,7 +158,16 @@ try {
     }
 
     if ($currentVersion < 10) {
-        // Version 10: Cadet awards table and edit_awards permission
+        // Version 10: Track displayboard_last_updated timestamp for automatic slideshow refresh
+        $stmt = $pdo->prepare("INSERT OR IGNORE INTO settings (`key`, `value`) VALUES ('displayboard_last_updated', ?)");
+        $stmt->execute([(string)(int)round(microtime(true) * 1000)]);
+
+        $pdo->exec("UPDATE settings SET value = '10' WHERE key = 'db_version'");
+        $currentVersion = 10;
+    }
+
+    if ($currentVersion < 11) {
+        // Version 11: Cadet awards table and edit_awards permission
         $pdo->exec("CREATE TABLE IF NOT EXISTS awards (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             cadet_key TEXT NOT NULL,
@@ -179,8 +188,8 @@ try {
             SELECT r.id, p.id FROM roles r, permissions p
             WHERE p.name = 'edit_awards' AND r.name IN ('Admin', 'Staff')");
 
-        $pdo->exec("UPDATE settings SET value = '10' WHERE key = 'db_version'");
-        $currentVersion = 10;
+        $pdo->exec("UPDATE settings SET value = '11' WHERE key = 'db_version'");
+        $currentVersion = 11;
     }
 
 } catch (PDOException $e) {

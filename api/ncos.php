@@ -82,6 +82,9 @@ if ($method === 'PUT') {
             $propResult = propagateProgrammeRename($pdo, 'nco', $oldDisplay, $newDisplay, true);
             $updatedNights = $propResult['matching_nights'];
             $updatedMonths = $propResult['updated_months'];
+            if ($updatedMonths > 0) {
+                touchDisplayboardLastUpdated($pdo);
+            }
         }
 
         $pdo->commit();

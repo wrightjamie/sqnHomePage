@@ -7,12 +7,20 @@ import { escapeHtml, sanitizeUrl } from "./utils/sanitize.js";
 import { isKioskModeActive, setupKioskExitGesture } from "./utils/kiosk.js";
 import { AWARD_CATEGORIES } from "./utils/awards-catalogue.js";
 import { buildAwardsSlidePages } from "./utils/awards-slides.js";
+import {
+    buildOrderedProgrammeActivityRows,
+    createDisplayboardUpdateMonitor,
+    formatProgrammeDateHeading,
+    normalizeProgrammeSlideMode,
+    syncSlideImageHydration
+} from "./utils/displayboard-sync.js";
 
 // Configuration
 const DISPLAY_CONFIG = {
     DEFAULT_INTERVAL_MS: 10000,
     INITIAL_LOAD_DELAY_MS: 50,
-    PROGRAMME_REVERT_TIMEOUT_MS: 30000
+    PROGRAMME_REVERT_TIMEOUT_MS: 30000,
+    UPDATE_POLL_INTERVAL_MS: 60000
 };
 
 const isKioskMode = isKioskModeActive();
@@ -32,6 +40,15 @@ let editMode = false;
 let currentSetId = null;
 let INTERVAL_MS = DISPLAY_CONFIG.DEFAULT_INTERVAL_MS;
 
+const updateMonitor = createDisplayboardUpdateMonitor({
+    fetchUpdatesFn: () => apiFetch('api/slides.php?action=check_updates', 'GET', null, { silent: true }),
+    shouldDeferFn: () => editMode || Boolean(document.querySelector('dialog[open], .modal:not(.hidden), .programme-slide-container[data-temp-shifted="true"]')),
+    pollIntervalMs: DISPLAY_CONFIG.UPDATE_POLL_INTERVAL_MS,
+    onAssetVersionChanged: () => window.location.reload(),
+    onContentUpdated: () => Promise.all([loadGlobalConfig(), ensureAwardsLoaded(true)]).then(() => loadActiveSet()),
+    onDayRolledOver: () => loadProgrammeSlidesData()
+});
+
 // DOM Elements
 const viewer = document.getElementById('slide-viewer');
 const btnPrev = document.getElementById('btn-prev');
@@ -47,12 +64,28 @@ const galleryModal = document.getElementById('gallery-modal');
 const reorderModal = document.getElementById('reorder-modal');
 
 /**
- * Closes all open modals (login, gallery, reorder) by adding the 'hidden' class.
+ * Closes all open modals (login, gallery, reorder, programme settings).
  */
 function closeAllModals() {
     [loginModal, galleryModal, reorderModal].forEach(m => {
         if (m) m.classList.add('hidden');
     });
+    const progDialog = document.getElementById('prog-settings-dialog');
+    if (progDialog) {
+        if (typeof progDialog.close === 'function') {
+            if (progDialog.open) progDialog.close();
+        } else {
+            progDialog.removeAttribute('open');
+        }
+    }
+    const awardsDialog = document.getElementById('awards-slide-dialog');
+    if (awardsDialog) {
+        if (typeof awardsDialog.close === 'function') {
+            if (awardsDialog.open) awardsDialog.close();
+        } else {
+            awardsDialog.removeAttribute('open');
+        }
+    }
 }
 
 
@@ -179,9 +212,13 @@ function renderImageSlide(slide, data, titleHtml) {
     }
 
     const safeImageUrl = sanitizeUrl(data.imageUrl);
+    const focusX = Number(data.focusX ?? 50);
+    const focusY = Number(data.focusY ?? 50);
     let imgHtml = `
         <div class="slide-image-container">
-            <img src="${escapeHtml(safeImageUrl)}" alt="${escapeHtml(data.title || 'Slide Image')}" style="object-position: ${Number(data.focusX ?? 50)}% ${Number(data.focusY ?? 50)}%;">
+            <div class="slide-image-frame">
+                <img data-slide-src="${escapeHtml(safeImageUrl)}" alt="${escapeHtml(data.title || 'Slide Image')}" decoding="async" style="object-position: ${focusX}% ${focusY}%; --focus-x: ${focusX}%; --focus-y: ${focusY}%;">
+            </div>
             ${descriptionHtml}
         </div>`;
     
@@ -198,7 +235,6 @@ function renderImageSlide(slide, data, titleHtml) {
     
     return `
         <div class="slide-content slide-content-image">
-            <div class="gallery-slide-bg" style="background-image: url('${escapeHtml(encodeURI(safeImageUrl).replace(/'/g, '%27'))}'); background-position: ${Number(data.focusX ?? 50)}% ${Number(data.focusY ?? 50)}%;"></div>
             ${titleHtml}
             ${imageActionHtml}
         </div>`;
@@ -213,10 +249,12 @@ function renderImageSlide(slide, data, titleHtml) {
  * @returns {string} The HTML string for the programme slide container.
  */
 function renderProgrammeSlide(slide, data, titleHtml) {
+    const mode = normalizeProgrammeSlideMode(data.mode);
+    const specificDate = data.specificDate || '';
     return `
         <div class="slide-content slide-content-programme">
             ${titleHtml}
-            <div class="programme-slide-container" id="prog-container-${slide.id}" data-slide-id="${slide.id}" data-mode="${data.mode || 'next'}" data-date="${data.specificDate || ''}" data-orig-mode="${data.mode || 'next'}" data-orig-date="${data.specificDate || ''}">
+            <div class="programme-slide-container" id="prog-container-${escapeHtml(slide.id)}" data-slide-id="${escapeHtml(slide.id)}" data-mode="${escapeHtml(mode)}" data-date="${escapeHtml(specificDate)}" data-orig-mode="${escapeHtml(mode)}" data-orig-date="${escapeHtml(specificDate)}">
                 <div class="programme-loading-container"><span class="material-symbols-outlined programme-loading-spinner">autorenew</span></div>
             </div>
         </div>`;
@@ -236,12 +274,12 @@ function renderQRSlide(slide, data, titleHtml) {
         let innerDesc = data.description ? escapeHtml(data.description) : (editMode ? 'Click to add a description...' : '');
         if (innerDesc) {
             if (editMode) {
-                descriptionHtml = `<div class="editable-container slide-description-banner editable-desc mt-sm" data-action="startEdit" data-id="${escapeHtml(slide.id)}" data-field="description">
+                descriptionHtml = `<div class="editable-container slide-description-banner editable-desc" data-action="startEdit" data-id="${escapeHtml(slide.id)}" data-field="description">
                     ${innerDesc}
                     <span class="material-symbols-outlined edit-marker">edit</span>
                 </div>`;
             } else {
-                descriptionHtml = `<div class="slide-description-banner mt-sm">
+                descriptionHtml = `<div class="slide-description-banner">
                     ${innerDesc}
                 </div>`;
             }
@@ -249,27 +287,26 @@ function renderQRSlide(slide, data, titleHtml) {
     }
 
     const qrData = data.qrData || window.location.href;
-    const styles = getComputedStyle(document.documentElement);
-    const fgColor = styles.getPropertyValue('--text-light').trim() || '#FFFFFF';
     let qrSvg = '';
     try {
         const qr = new QRCode({
             content: qrData,
-            padding: 4,
-            width: 300,
-            height: 300,
-            color: fgColor,
-            background: 'transparent',
+            padding: 2,
+            width: 320,
+            height: 320,
+            color: 'var(--qr-fg)',
+            background: 'var(--qr-bg)',
+            ecl: 'M',
             join: true
         });
-        qrSvg = qr.svg();
+        qrSvg = qr.svg({ container: 'svg-viewbox' });
     } catch (e) {
         console.error("QR Code Error:", e);
         qrSvg = '<div class="slide-placeholder">[Invalid QR Code Data]</div>';
     }
 
     let qrHtml = `
-        <div class="slide-qr-container flex-col align-center mt-lg mb-lg">
+        <div class="slide-qr-container flex-col align-center">
             <div class="qr-svg-wrapper flex-center">
                 ${qrSvg}
             </div>
@@ -279,7 +316,7 @@ function renderQRSlide(slide, data, titleHtml) {
     let qrActionHtml = '';
     if (editMode) {
         qrActionHtml = `
-            <div class="editable-container editable-image-action flex-center" data-action="startEdit" data-id="${slide.id}" data-field="qrData">
+            <div class="editable-container editable-image-action flex-center" data-action="startEdit" data-id="${escapeHtml(slide.id)}" data-field="qrData">
                 ${qrHtml}
                 <span class="material-symbols-outlined edit-marker">qr_code</span>
             </div>`;
@@ -439,6 +476,13 @@ let allActiveSets = [];
 async function loadActiveSet() {
     try {
         const data = await apiFetch('api/slides.php?action=active_set');
+        if (data) {
+            updateMonitor.recordBaseline({
+                lastUpdated: data.last_updated,
+                serverDate: data.server_date,
+                assetVersion: data.asset_version
+            });
+        }
         
         if (data && data.sets && data.sets.length > 0) {
             allActiveSets = data.sets;
@@ -565,6 +609,7 @@ function showSlide(index) {
     const targetDomId = renderedSlides[currentIndex]?.domId;
     const activeSlide = targetDomId ? document.getElementById(targetDomId) : null;
     if (activeSlide) activeSlide.classList.add('active');
+    syncSlideImageHydration(viewer, currentIndex, 1);
 }
 
 // --- Carousel Controls ---
@@ -659,15 +704,17 @@ setupKioskExitGesture({
     isGestureAllowedFn: () => !editMode,
     apiFetchFn: apiFetch,
     onEnableSuccess: () => {
-        window.location.href = 'index.php?page=displayboard';
+        window.location.href = 'index.php?page=displayboard&kiosk=1';
     },
     onExitSuccess: () => {
         window.location.href = 'index.php?page=displayboard';
-    }
+    },
+    onReloadPage: () => window.location.reload()
 });
 
 // Load slides on start
 loadActiveSet();
+updateMonitor.start();
 
 
 // --- Edit Mode Logic ---
@@ -713,6 +760,7 @@ function exitEditMode() {
     
     renderAllSlides();
     startCarousel();
+    updateMonitor.checkNow();
 }
 
 // --- Inline Editing ---
@@ -1027,6 +1075,7 @@ async function selectGalleryImage(url, focusX = 50, focusY = 50) {
 
 // --- Global Config ---
 let PROGRAMME_CONFIG = null;
+let globalConfigPromise = null;
 
 /**
  * Determines if a given hex color is light (returns true) or dark (returns false) based on luma.
@@ -1047,28 +1096,41 @@ function isLight(hex) {
 
 /**
  * Loads the global configuration settings (e.g. slide speed) and programme configuration.
+ *
+ * @returns {Promise<void>} Resolves when both config requests have settled.
  */
-async function loadGlobalConfig() {
-    try {
-        const data = await apiFetch('api/settings.php?action=global_config');
-        if (data) {
-            if (data.sidebarText) {
-                const sidebarEl = document.querySelector('.swoosh-sidebar-text');
-                if (sidebarEl) sidebarEl.textContent = data.sidebarText;
+function loadGlobalConfig() {
+    globalConfigPromise = (async () => {
+        try {
+            const [globalRes, progRes] = await Promise.allSettled([
+                apiFetch('api/settings.php?action=global_config'),
+                apiFetch('api/programme.php?action=config')
+            ]);
+
+            if (globalRes.status === 'fulfilled' && globalRes.value) {
+                const data = globalRes.value;
+                if (data.sidebarText) {
+                    const sidebarEl = document.querySelector('.swoosh-sidebar-text');
+                    if (sidebarEl) sidebarEl.textContent = data.sidebarText;
+                }
+                if (data.slideSpeed) {
+                    INTERVAL_MS = parseInt(data.slideSpeed, 10) * 1000;
+                    resetInterval();
+                }
+            } else if (globalRes.status === 'rejected') {
+                console.error('Error loading global config', globalRes.reason);
             }
-            if (data.slideSpeed) {
-                INTERVAL_MS = parseInt(data.slideSpeed, 10) * 1000;
-                resetInterval();
+
+            if (progRes.status === 'fulfilled' && progRes.value) {
+                PROGRAMME_CONFIG = progRes.value;
+            } else if (progRes.status === 'rejected') {
+                console.error('Error loading programme config', progRes.reason);
             }
+        } catch (e) {
+            console.error('Error loading global config', e);
         }
-        
-        const progConfig = await apiFetch('api/programme.php?action=config');
-        if (progConfig) {
-            PROGRAMME_CONFIG = progConfig;
-        }
-    } catch (e) {
-        console.error('Error loading global config', e);
-    }
+    })();
+    return globalConfigPromise;
 }
 
 // Initialize global config on load
@@ -1081,22 +1143,26 @@ loadGlobalConfig();
 async function loadProgrammeSlidesData() {
     const containers = document.querySelectorAll('.programme-slide-container');
     if (containers.length === 0) return;
+
+    if (!PROGRAMME_CONFIG && globalConfigPromise) {
+        await globalConfigPromise;
+    }
     
     for (const container of containers) {
-        const mode = container.getAttribute('data-mode');
+        const mode = normalizeProgrammeSlideMode(container.getAttribute('data-mode'));
         const specificDate = container.getAttribute('data-date');
         
-        let url = `api/programme.php?action=night&mode=${mode}`;
+        let url = `api/programme.php?action=night&mode=${encodeURIComponent(mode)}`;
         if (mode === 'specific' && specificDate) {
-            url += `&date=${specificDate}`;
+            url += `&date=${encodeURIComponent(specificDate)}`;
         }
         
         try {
             const data = await apiFetch(url);
-            if (data && data.night) {
+            if (data) {
                 renderProgrammeNight(container, data);
             } else {
-                container.innerHTML = `<div class="prog-empty-msg"><h2>No Programme Found</h2><p>For date: ${escapeHtml(data ? data.date : 'Unknown')}</p></div>`;
+                container.innerHTML = `<div class="prog-empty-msg"><h2>No Programme Found</h2><p>For date: Unknown</p></div>`;
             }
         } catch (e) {
             console.error("loadProgrammeSlidesData error:", e);
@@ -1117,6 +1183,7 @@ const shiftProgrammeSlideDate = function(btn, targetDate) {
     if (c) {
         c.setAttribute('data-mode', 'specific');
         c.setAttribute('data-date', targetDate);
+        c.setAttribute('data-temp-shifted', 'true');
         loadProgrammeSlidesData();
         
         // Pause slideshow if not already paused
@@ -1127,15 +1194,17 @@ const shiftProgrammeSlideDate = function(btn, targetDate) {
         
         if (c.revertTimeout) clearTimeout(c.revertTimeout);
         c.revertTimeout = setTimeout(() => {
+            c.removeAttribute('data-temp-shifted');
             c.setAttribute('data-mode', c.getAttribute('data-orig-mode'));
             c.setAttribute('data-date', c.getAttribute('data-orig-date'));
-            window.loadProgrammeSlidesData();
+            loadProgrammeSlidesData();
             
             // Resume if we auto-paused it
             if (c.autoPaused) {
                 if (typeof isPaused !== 'undefined' && isPaused) togglePause();
                 c.autoPaused = false;
             }
+            updateMonitor.checkNow();
         }, DISPLAY_CONFIG.PROGRAMME_REVERT_TIMEOUT_MS);
     }
 };
@@ -1151,36 +1220,41 @@ function renderProgrammeNight(container, data) {
     const dateStr = data.date;
     const prevDate = data.prev_date;
     const nextDate = data.next_date;
-    const monthNotes = data.month_comments || [];
+    const monthNotes = data.month_notes || data.month_comments || [];
 
     const slideId = container.getAttribute('data-slide-id');
-    const d = new Date(dateStr);
-    const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
-    const dateFormatted = d.toLocaleDateString(undefined, options);
+    const dateFormatted = formatProgrammeDateHeading(dateStr);
     
     let editActionHtml = '';
     if (!isKioskMode && typeof editMode !== 'undefined' && editMode) {
-        editActionHtml = `<button class="btn-primary ml-md" data-action="openProgrammeSettings" data-id="${slideId}" title="Slide Settings"><span class="material-symbols-outlined">settings</span></button>`;
+        editActionHtml = `<button class="btn-primary ml-md" data-action="openProgrammeSettings" data-id="${escapeHtml(slideId)}" title="Slide Settings"><span class="material-symbols-outlined">settings</span></button>`;
     }
 
-    let prevBtnHtml = prevDate ? `<button data-action="shiftProgrammeSlideDate" data-date="${prevDate}" class="prog-nav-btn prog-nav-left" title="Previous Parade Night"><span class="material-symbols-outlined">chevron_left</span></button>` : '';
-    let nextBtnHtml = nextDate ? `<button data-action="shiftProgrammeSlideDate" data-date="${nextDate}" class="prog-nav-btn prog-nav-right" title="Next Parade Night"><span class="material-symbols-outlined">chevron_right</span></button>` : '';
+    let prevBtnHtml = prevDate ? `<button data-action="shiftProgrammeSlideDate" data-date="${escapeHtml(prevDate)}" class="prog-nav-btn prog-nav-left" title="Previous Parade Night"><span class="material-symbols-outlined">chevron_left</span></button>` : '';
+    let nextBtnHtml = nextDate ? `<button data-action="shiftProgrammeSlideDate" data-date="${escapeHtml(nextDate)}" class="prog-nav-btn prog-nav-right" title="Next Parade Night"><span class="material-symbols-outlined">chevron_right</span></button>` : '';
 
     let html = `<div class="prog-slide-header">
         <div class="flex-align-center">
             ${prevBtnHtml}
             ${nextBtnHtml}
-            <h2 class="prog-slide-date-title">${dateFormatted}</h2>
+            <h2 class="prog-slide-date-title">${escapeHtml(dateFormatted)}</h2>
         </div>
         <div>
             ${editActionHtml}
         </div>
     </div>`;
+
+    if (!night) {
+        html += `<div class="prog-empty-msg"><h2>No Programme Found</h2><p>For date: ${escapeHtml(dateStr || 'Unknown')}</p></div>`;
+        container.innerHTML = html;
+        return;
+    }
     
     html += `<div class="prog-slide-body">`;
     
     // Uniform & Notes side by side or stacked
     html += `<div class="prog-info-cards">`;
+    
     
     if (night.uniform) {
         let unifStyleStr = "";
@@ -1231,7 +1305,12 @@ function renderProgrammeNight(container, data) {
     html += `</div>`;
     
     // Activities
-    if (night.activities && night.activities.length > 0) {
+    const orderedClassifications = (Array.isArray(data.classifications) && data.classifications.length > 0)
+        ? data.classifications
+        : (PROGRAMME_CONFIG && Array.isArray(PROGRAMME_CONFIG.classifications) ? PROGRAMME_CONFIG.classifications : []);
+    const activityRows = buildOrderedProgrammeActivityRows(night.activities, orderedClassifications);
+
+    if (activityRows.length > 0) {
         html += `
         <div class="prog-table-wrapper">
             <table class="prog-table">
@@ -1245,34 +1324,27 @@ function renderProgrammeNight(container, data) {
                 <tbody>
         `;
         
-        let rowIndex = 0;
-        night.activities.forEach((act) => {
-            if (!act.name && !act.instructor) return;
-            const classes = act.classifications && act.classifications.length > 0 ? act.classifications : ['All'];
+        activityRows.forEach((row, rowIndex) => {
+            const bg = rowIndex % 2 === 0 ? 'rgba(0,0,0,0.2)' : 'rgba(0,0,0,0.3)';
             
-            classes.forEach((cls) => {
-                const bg = rowIndex % 2 === 0 ? 'rgba(0,0,0,0.2)' : 'rgba(0,0,0,0.3)';
-                
-                let actStyleStr = "";
-                if (PROGRAMME_CONFIG && PROGRAMME_CONFIG.activity_types && act.activity_type) {
-                    let typeObj = PROGRAMME_CONFIG.activity_types.find(t => t.name === act.activity_type);
-                    if (typeObj && typeObj.color) {
-                        actStyleStr = ` style="background-color: ${escapeHtml(typeObj.color)}; color: ${isLight(typeObj.color) ? '#000' : '#fff'};"`;
-                    }
+            let actStyleStr = "";
+            if (PROGRAMME_CONFIG && PROGRAMME_CONFIG.activity_types && row.activity_type) {
+                let typeObj = PROGRAMME_CONFIG.activity_types.find(t => t.name === row.activity_type);
+                if (typeObj && typeObj.color) {
+                    actStyleStr = ` style="background-color: ${escapeHtml(typeObj.color)}; color: ${isLight(typeObj.color) ? '#000' : '#fff'};"`;
                 }
-                
-                html += `
-                    <tr style="background:${bg};">
-                        <td class="class-col">${escapeHtml(cls)}</td>
-                        <td class="act-col">
-                            ${act.activity_type ? `<span class="prog-act-type-tag"${actStyleStr}>${escapeHtml(act.activity_type)}</span>` : ''}
-                            ${escapeHtml(act.name)}
-                        </td>
-                        <td class="inst-col">${escapeHtml(act.instructor || '-')}</td>
-                    </tr>
-                `;
-                rowIndex++;
-            });
+            }
+            
+            html += `
+                <tr style="background:${bg};">
+                    <td class="class-col">${escapeHtml(row.classification)}</td>
+                    <td class="act-col">
+                        ${row.activity_type ? `<span class="prog-act-type-tag"${actStyleStr}>${escapeHtml(row.activity_type)}</span>` : ''}
+                        ${escapeHtml(row.name)}
+                    </td>
+                    <td class="inst-col">${escapeHtml(row.instructor || '-')}</td>
+                </tr>
+            `;
         });
         
         html += `
@@ -1287,69 +1359,127 @@ function renderProgrammeNight(container, data) {
     container.innerHTML = html;
 }
 
-// Setup Programme Slide edit modal
-function openProgrammeSettings(slideId) {
-    // We can inject a modal or just prompt for now. Let's create a custom modal for this.
-    let modal = document.getElementById('prog-settings-modal');
-    if (!modal) {
-        modal = document.createElement('div');
-        modal.id = 'prog-settings-modal';
-        modal.className = 'modal';
-        modal.innerHTML = `
-            <div class="modal-content prog-settings-modal">
-                <h2>Programme Slide Settings</h2>
+/**
+ * Returns the native `<dialog id="prog-settings-dialog">` element, creating and wiring it once if missing.
+ *
+ * @returns {HTMLDialogElement} The programme settings dialog element.
+ */
+function ensureProgrammeSettingsDialog() {
+    let dialog = document.getElementById('prog-settings-dialog');
+    if (!dialog) {
+        dialog = document.createElement('dialog');
+        dialog.id = 'prog-settings-dialog';
+        dialog.className = 'prog-settings-dialog';
+        dialog.setAttribute('aria-labelledby', 'prog-settings-dialog-title');
+        dialog.setAttribute('closedby', 'any');
+        dialog.innerHTML = `
+            <div class="prog-settings-dialog-body flex-col">
+                <h2 id="prog-settings-dialog-title">Programme Slide Settings</h2>
                 <input type="hidden" id="prog-slide-id">
-                
-                <label class="prog-form-label">Date Mode</label>
+
+                <label for="prog-slide-mode" class="prog-form-label">Date Mode</label>
                 <select id="prog-slide-mode" class="prog-form-input">
-                    <option value="next">Next Parade Night</option>
-                    <option value="today">Today</option>
+                    <option value="next">Tonight / Next Parade Night</option>
+                    <option value="following">Following Parade Night (After Tonight)</option>
                     <option value="specific">Specific Date</option>
                 </select>
-                
+
                 <div id="prog-slide-date-container" class="hidden">
-                    <label class="prog-form-label">Specific Date</label>
+                    <label for="prog-slide-date" class="prog-form-label">Specific Date</label>
                     <input type="date" id="prog-slide-date" class="prog-form-input">
                 </div>
-                
-                <div class="flex-justify-end">
-                    <button class="btn btn-secondary" data-action="closeProgrammeSettings">Cancel</button>
-                    <button class="btn btn-primary" data-action="saveProgrammeSettings">Save</button>
+
+                <div class="flex-row gap-sm justify-end">
+                    <button type="button" class="btn btn-secondary" data-action="closeProgrammeSettings">Cancel</button>
+                    <button type="button" class="btn btn-primary" data-action="saveProgrammeSettings">Save</button>
                 </div>
             </div>
         `;
-        document.body.appendChild(modal);
-        
-        document.getElementById('prog-slide-mode').addEventListener('change', (e) => {
-            document.getElementById('prog-slide-date-container').style.display = e.target.value === 'specific' ? 'block' : 'none';
-        });
+        document.body.appendChild(dialog);
     }
-    
+
+    if (!dialog.dataset.bound) {
+        dialog.dataset.bound = 'true';
+        const modeSelect = document.getElementById('prog-slide-mode');
+        const dateContainer = document.getElementById('prog-slide-date-container');
+        if (modeSelect && dateContainer) {
+            modeSelect.addEventListener('change', (e) => {
+                dateContainer.classList.toggle('hidden', e.target.value !== 'specific');
+            });
+        }
+
+        if (typeof HTMLDialogElement !== 'undefined' && !('closedBy' in HTMLDialogElement.prototype)) {
+            const isOutside = (e) => {
+                const rect = dialog.getBoundingClientRect();
+                return e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom;
+            };
+            let pressedOutside = false;
+            dialog.addEventListener('pointerdown', (e) => {
+                pressedOutside = isOutside(e);
+            });
+            dialog.addEventListener('pointerup', (e) => {
+                if (pressedOutside && isOutside(e)) {
+                    closeProgrammeSettings();
+                }
+                pressedOutside = false;
+            });
+        }
+    }
+
+    return dialog;
+}
+
+/**
+ * Closes the programme slide settings dialog.
+ */
+function closeProgrammeSettings() {
+    const dialog = document.getElementById('prog-settings-dialog');
+    if (!dialog) return;
+    if (typeof dialog.close === 'function') {
+        if (dialog.open) dialog.close();
+    } else {
+        dialog.removeAttribute('open');
+    }
+}
+
+/**
+ * Opens the programme slide settings dialog populated with the target slide's configuration.
+ *
+ * @param {number|string} slideId - The ID of the programme slide being configured.
+ */
+function openProgrammeSettings(slideId) {
+    const dialog = ensureProgrammeSettingsDialog();
     const slide = currentSlides.find(s => s.id == slideId);
+    if (!slide) return;
     const data = JSON.parse(slide.content);
-    
+    const normalizedMode = normalizeProgrammeSlideMode(data.mode);
+
     document.getElementById('prog-slide-id').value = slideId;
-    document.getElementById('prog-slide-mode').value = data.mode || 'next';
+    document.getElementById('prog-slide-mode').value = normalizedMode;
     document.getElementById('prog-slide-date').value = data.specificDate || '';
-    
-    document.getElementById('prog-slide-date-container').style.display = (data.mode === 'specific') ? 'block' : 'none';
-    
-    modal.classList.remove('hidden');
+    document.getElementById('prog-slide-date-container').classList.toggle('hidden', normalizedMode !== 'specific');
+
+    if (typeof dialog.showModal === 'function') {
+        if (!dialog.open) dialog.showModal();
+    } else {
+        dialog.setAttribute('open', '');
+    }
 }
 
 const saveProgrammeSettings = async function() {
     const slideId = document.getElementById('prog-slide-id').value;
-    const mode = document.getElementById('prog-slide-mode').value;
+    const mode = normalizeProgrammeSlideMode(document.getElementById('prog-slide-mode').value);
     const specificDate = document.getElementById('prog-slide-date').value;
     
     const slide = currentSlides.find(s => s.id == slideId);
+    if (!slide) return;
     const data = JSON.parse(slide.content);
     
     data.mode = mode;
-    data.specificDate = specificDate;
+    data.specificDate = mode === 'specific' ? specificDate : '';
     
     await updateSlide(slide.id, slide.type, data);
-    document.getElementById('prog-settings-modal').classList.add('hidden');
+    closeProgrammeSettings();
 };
 
 // --- Awards Slide Configuration Dialog ---
@@ -1625,7 +1755,7 @@ document.addEventListener('click', (e) => {
     } else if (action === 'shiftProgrammeSlideDate') {
         shiftProgrammeSlideDate(target, target.getAttribute('data-date'));
     } else if (action === 'closeProgrammeSettings') {
-        document.getElementById('prog-settings-modal').classList.add('hidden');
+        closeProgrammeSettings();
     } else if (action === 'saveProgrammeSettings') {
         saveProgrammeSettings();
     }

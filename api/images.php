@@ -120,6 +120,7 @@ if ($action === 'list') {
     // Delete from DB
     $stmt = $pdo->prepare("DELETE FROM images WHERE filename = ?");
     $stmt->execute([$filename]);
+    touchDisplayboardLastUpdated($pdo);
     
     jsonResponse(['deleted' => $deleted]);
 } elseif ($action === 'update_metadata') {
@@ -137,6 +138,7 @@ if ($action === 'list') {
     $tagsJson = json_encode($tags);
     $stmt = $pdo->prepare("UPDATE images SET title = ?, description = ?, tags = ?, focus_x = ?, focus_y = ? WHERE id = ?");
     $stmt->execute([$title, $description, $tagsJson, $focusX, $focusY, $id]);
+    touchDisplayboardLastUpdated($pdo);
     
     jsonResponse(['message' => 'Success']);
 } elseif ($action === 'set_focus') {
@@ -150,6 +152,7 @@ if ($action === 'list') {
     
     $stmt = $pdo->prepare("UPDATE images SET focus_x = ?, focus_y = ? WHERE id = ?");
     $stmt->execute([$focusX, $focusY, $id]);
+    touchDisplayboardLastUpdated($pdo);
     
     jsonResponse(['message' => 'Success']);
 } elseif ($action === 'get_tags') {

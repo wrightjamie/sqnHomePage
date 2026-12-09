@@ -293,7 +293,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isInstalled) {
         
         // Establish initial database version matching current schema
         $verStmt = $pdo->prepare("INSERT OR REPLACE INTO settings (`key`, `value`) VALUES ('db_version', ?)");
-        $verStmt->execute([(string)($target_db_version ?? 9)]);
+        $verStmt->execute([(string)($target_db_version ?? 10)]);
         // ----------------------------------------
 
         $isInstalled = true;

@@ -487,4 +487,88 @@ function isKioskModeRequest(): bool {
     $val = strtolower(trim((string)$_GET['kiosk']));
     return !in_array($val, ['0', 'false', 'off', 'no'], true);
 }
+
+const DISPLAYBOARD_LAST_UPDATED_KEY = 'displayboard_last_updated';
+
+/**
+ * Reads the monotonic millisecond timestamp tracking the latest displayboard-relevant DB update.
+ *
+ * @param PDO $pdo Active SQLite PDO connection.
+ * @return int Monotonic millisecond timestamp, or 0 if not yet initialized.
+ */
+function getDisplayboardLastUpdated(PDO $pdo): int {
+    try {
+        $stmt = $pdo->prepare("SELECT `value` FROM settings WHERE `key` = ?");
+        $stmt->execute([DISPLAYBOARD_LAST_UPDATED_KEY]);
+        $val = $stmt->fetchColumn();
+        if ($val !== false && is_numeric($val)) {
+            return (int)$val;
+        }
+    } catch (PDOException $e) {
+        return 0;
+    }
+    return 0;
+}
+
+/**
+ * Advances and persists the monotonic displayboard_last_updated timestamp in settings.
+ *
+ * Guarantees strict monotonicity (`max($current + 1, $nowMs)`) even across sub-millisecond writes.
+ *
+ * @param PDO      $pdo   Active SQLite PDO connection.
+ * @param int|null $nowMs Optional millisecond timestamp override for deterministic tests.
+ * @return int Newly persisted millisecond timestamp.
+ */
+function touchDisplayboardLastUpdated(PDO $pdo, ?int $nowMs = null): int {
+    $current = getDisplayboardLastUpdated($pdo);
+    $candidate = $nowMs ?? (int)round(microtime(true) * 1000);
+    $next = max($current + 1, $candidate);
+
+    $stmt = $pdo->prepare("INSERT OR REPLACE INTO settings (`key`, `value`) VALUES (?, ?)");
+    $stmt->execute([DISPLAYBOARD_LAST_UPDATED_KEY, (string)$next]);
+
+    return $next;
+}
+
+/**
+ * Computes a short deterministic fingerprint over VERSION and core displayboard assets
+ * so connected displays can automatically trigger a full page reload after code updates.
+ *
+ * @param string|null $rootDir Optional repository root directory override for testing.
+ * @return string 12-character hex asset version hash.
+ */
+function getDisplayboardAssetVersion(?string $rootDir = null): string {
+    $dir = rtrim($rootDir ?? dirname(__DIR__), '/\\');
+    $relativePaths = [
+        'VERSION',
+        'pages/displayboard.php',
+        'components/menu.php',
+        'components/swoosh.php',
+        'components/kiosk_guard.php',
+        'css/core.css',
+        'css/components.css',
+        'css/pages/index.css',
+        'js/display-board.js',
+        'js/api.js',
+        'js/utils/displayboard-sync.js',
+        'js/utils/kiosk.js',
+        'js/utils/sanitize.js',
+    ];
+
+    $parts = [];
+    foreach ($relativePaths as $relPath) {
+        $fullPath = $dir . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relPath);
+        if (!is_file($fullPath)) {
+            continue;
+        }
+        if ($relPath === 'VERSION') {
+            $parts[] = 'VERSION:' . trim((string)file_get_contents($fullPath));
+        }
+        $mtime = @filemtime($fullPath);
+        $size = @filesize($fullPath);
+        $parts[] = $relPath . ':' . ($mtime !== false ? $mtime : 0) . ':' . ($size !== false ? $size : 0);
+    }
+
+    return substr(sha1(implode('|', $parts)), 0, 12);
+}
 ?>

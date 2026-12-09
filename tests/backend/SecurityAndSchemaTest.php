@@ -103,8 +103,12 @@ class SecurityAndSchemaTest extends TestCase {
         }
         require __DIR__ . '/../../api/update.php';
 
-        $this->assertSame(10, $currentVersion);
-        $this->assertSame('10', $pdo->query("SELECT value FROM settings WHERE key = 'db_version'")->fetchColumn());
+        $this->assertSame(11, $currentVersion);
+        $this->assertSame('11', $pdo->query("SELECT value FROM settings WHERE key = 'db_version'")->fetchColumn());
+
+        $lastUpdated = $pdo->query("SELECT value FROM settings WHERE key = 'displayboard_last_updated'")->fetchColumn();
+        $this->assertNotFalse($lastUpdated);
+        $this->assertTrue(is_numeric($lastUpdated) && (int)$lastUpdated > 0);
 
         $kioskTable = $pdo->query("SELECT name FROM sqlite_master WHERE type='table' AND name='kiosk_pairing_tokens'")->fetchColumn();
         $this->assertSame('kiosk_pairing_tokens', $kioskTable);
@@ -214,6 +218,10 @@ class SecurityAndSchemaTest extends TestCase {
                 ORDER BY r.name ASC
             ")->fetchAll(PDO::FETCH_COLUMN);
             $this->assertSame(['Admin', 'Staff'], $rolesWithEditAwards);
+
+            $lastUpdated = $pdo->query("SELECT value FROM settings WHERE key = 'displayboard_last_updated'")->fetchColumn();
+            $this->assertNotFalse($lastUpdated);
+            $this->assertTrue(is_numeric($lastUpdated) && (int)$lastUpdated > 0);
         } finally {
             $pdo = null;
             gc_collect_cycles();
@@ -293,6 +301,64 @@ class SecurityAndSchemaTest extends TestCase {
                 if (file_exists($f)) {
                     @unlink($f);
                 }
+            }
+            @rmdir($tmpDir);
+        }
+    }
+
+    public function testDisplayboardLastUpdatedHelpersEnforceMonotonicity(): void {
+        $pdo = new PDO('sqlite::memory:');
+        $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+
+        // Missing settings table safely yields 0
+        $this->assertSame(0, getDisplayboardLastUpdated($pdo));
+
+        $pdo->exec("CREATE TABLE settings (`key` TEXT PRIMARY KEY, `value` TEXT NOT NULL)");
+        $this->assertSame(0, getDisplayboardLastUpdated($pdo));
+
+        $first = touchDisplayboardLastUpdated($pdo, 1700000000000);
+        $this->assertSame(1700000000000, $first);
+        $this->assertSame(1700000000000, getDisplayboardLastUpdated($pdo));
+
+        // Passing the exact same millisecond timestamp still strictly increments
+        $second = touchDisplayboardLastUpdated($pdo, 1700000000000);
+        $this->assertSame(1700000000001, $second);
+        $this->assertSame(1700000000001, getDisplayboardLastUpdated($pdo));
+
+        // Older clock reading never moves timestamp backwards
+        $third = touchDisplayboardLastUpdated($pdo, 1600000000000);
+        $this->assertSame(1700000000002, $third);
+    }
+
+    public function testGetDisplayboardAssetVersionChangesWhenTrackedFileChanges(): void {
+        $tmpDir = sys_get_temp_dir() . '/sqn_asset_ver_' . bin2hex(random_bytes(4));
+        mkdir($tmpDir . '/js', 0755, true);
+
+        try {
+            file_put_contents($tmpDir . '/VERSION', "1.2.0\n");
+            file_put_contents($tmpDir . '/js/display-board.js', "console.log('v1');\n");
+
+            $initial = getDisplayboardAssetVersion($tmpDir);
+            $this->assertMatchesRegularExpression('/^[a-f0-9]{12}$/', $initial);
+            $this->assertSame($initial, getDisplayboardAssetVersion($tmpDir));
+
+            // Updating tracked JS file changes fingerprint
+            file_put_contents($tmpDir . '/js/display-board.js', "console.log('v2-updated');\n");
+            $afterJsChange = getDisplayboardAssetVersion($tmpDir);
+            $this->assertMatchesRegularExpression('/^[a-f0-9]{12}$/', $afterJsChange);
+            $this->assertNotSame($initial, $afterJsChange);
+
+            // Updating VERSION changes fingerprint
+            file_put_contents($tmpDir . '/VERSION', "1.3.0\n");
+            $afterVersionChange = getDisplayboardAssetVersion($tmpDir);
+            $this->assertNotSame($afterJsChange, $afterVersionChange);
+        } finally {
+            $iterator = new RecursiveIteratorIterator(
+                new RecursiveDirectoryIterator($tmpDir, RecursiveDirectoryIterator::SKIP_DOTS),
+                RecursiveIteratorIterator::CHILD_FIRST
+            );
+            foreach ($iterator as $item) {
+                $item->isDir() ? @rmdir($item->getPathname()) : @unlink($item->getPathname());
             }
             @rmdir($tmpDir);
         }

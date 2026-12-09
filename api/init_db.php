@@ -91,6 +91,10 @@ try {
         `value` TEXT NOT NULL
     )");
 
+    // Seed initial displayboard update timestamp
+    $initUpdatedStmt = $pdo->prepare("INSERT OR IGNORE INTO settings (`key`, `value`) VALUES ('displayboard_last_updated', ?)");
+    $initUpdatedStmt->execute([(string)(int)round(microtime(true) * 1000)]);
+
     // Create documents table
     $pdo->exec("CREATE TABLE IF NOT EXISTS documents (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
