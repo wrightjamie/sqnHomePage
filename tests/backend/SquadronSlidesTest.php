@@ -84,4 +84,38 @@ class SquadronSlidesTest extends TestCase {
         $this->assertSame(5, $slide['orgChartId']);
         $this->assertSame('Staff Structure', $slide['title']);
     }
+
+    public function testFlightAndMemberSanitizationEnforcesPersecAndPositions(): void {
+        $badFlight = sanitizeFlightPayload(['name' => '']);
+        $this->assertFalse($badFlight['ok']);
+
+        $validFlight = sanitizeFlightPayload([
+            'name' => 'Tornado',
+            'position' => 'LEFT',
+            'accent_color' => 'light-blue',
+            'sort_order' => 2
+        ]);
+        $this->assertTrue($validFlight['ok']);
+        $this->assertSame('left', $validFlight['payload']['position']);
+        $this->assertSame('light-blue', $validFlight['payload']['accent_color']);
+
+        $invalidPos = sanitizeFlightPayload(['name' => 'Reserve', 'position' => 'center']);
+        $this->assertTrue($invalidPos['ok']);
+        $this->assertSame('left', $invalidPos['payload']['position']);
+
+        $member = sanitizeFlightMemberPayload([
+            'flight_id' => 2,
+            'member_type' => 'nco',
+            'rank' => 'fsgt',
+            'display_name' => 'Taylor, Emily (FS)',
+            'role_label' => 'Flight Sgt'
+        ]);
+        $this->assertTrue($member['ok']);
+        $this->assertSame('FS', $member['payload']['rank']);
+        $this->assertSame('E. Taylor', $member['payload']['display_name']);
+
+        $slide = buildFlightsSlideContent(['title' => 'Flights', 'layout' => 'per_flight', 'showCounts' => false]);
+        $this->assertSame('per_flight', $slide['layout']);
+        $this->assertFalse($slide['showCounts']);
+    }
 }

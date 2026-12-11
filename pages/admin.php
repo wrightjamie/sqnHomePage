@@ -494,7 +494,41 @@ require_once 'api/config.php';
                 </div>
 
                 <div id="subtab-flights" class="sub-tab-content hidden">
-                    <p class="text-muted">Flights manager will be added in Stage 3.</p>
+                    <form id="flight-edit-form" class="card p-md mb-md flex-col gap-sm">
+                        <h3 id="flight-form-title" class="m-0">Add Flight / Group</h3>
+                        <input type="hidden" id="flight-edit-id">
+                        <div class="squadron-form-row">
+                            <label class="flex-1">
+                                <span class="text-sm font-bold">Flight / Group Name</span>
+                                <input type="text" id="flight-edit-name" required placeholder="e.g. SNCO Team, Tornado, Typhoon, Lightning">
+                            </label>
+                            <label>
+                                <span class="text-sm font-bold">Board Position</span>
+                                <select id="flight-edit-position">
+                                    <option value="top">Top (Full Width)</option>
+                                    <option value="left" selected>Left Column</option>
+                                    <option value="right">Right Column</option>
+                                    <option value="bottom">Bottom (Full Width)</option>
+                                </select>
+                            </label>
+                            <label>
+                                <span class="text-sm font-bold">Accent</span>
+                                <select id="flight-edit-accent">
+                                    <option value="gold">Gold</option>
+                                    <option value="deep-blue" selected>Deep Blue</option>
+                                    <option value="light-blue">Light Blue</option>
+                                    <option value="red">Red</option>
+                                </select>
+                            </label>
+                            <label>
+                                <span class="text-sm font-bold">Order</span>
+                                <input type="number" id="flight-edit-order" value="0" min="0" max="99">
+                            </label>
+                            <button type="button" id="btn-cancel-flight-edit" class="btn btn-secondary w-auto hidden">Cancel</button>
+                            <button type="submit" class="btn btn-primary w-auto">Save Flight</button>
+                        </div>
+                    </form>
+                    <div id="flights-admin-cards" class="flex-col gap-md"></div>
                 </div>
             </div> <!-- End tab-squadron -->
 

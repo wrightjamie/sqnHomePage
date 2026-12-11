@@ -109,6 +109,8 @@ function buildSlideContent(PDO $pdo, string $type, array $data): string {
         $contentObj = buildMapSlideContent($data);
     } elseif ($type === 'org_chart') {
         $contentObj = buildOrgChartSlideContent($data);
+    } elseif ($type === 'flights') {
+        $contentObj = buildFlightsSlideContent($data);
     }
     return (string)json_encode($contentObj);
 }
@@ -206,7 +208,7 @@ if ($method === 'GET') {
     } elseif ($action === 'create_slide') {
         $setId = $data['slide_set_id'] ?? null;
         $type = $data['type'] ?? '';
-        if (!$setId || !in_array($type, ['text', 'image', 'programme', 'qr', 'awards', 'map', 'org_chart'], true)) {
+        if (!$setId || !in_array($type, ['text', 'image', 'programme', 'qr', 'awards', 'map', 'org_chart', 'flights'], true)) {
             jsonError('Valid slide_set_id and type required', 400);
         }
         $content = buildSlideContent($pdo, $type, $data);
@@ -223,7 +225,7 @@ if ($method === 'GET') {
     } elseif ($action === 'update_slide') {
         $slideId = $data['slide_id'] ?? null;
         $type = $data['type'] ?? '';
-        if (!$slideId || !in_array($type, ['text', 'image', 'programme', 'qr', 'awards', 'map', 'org_chart'], true)) {
+        if (!$slideId || !in_array($type, ['text', 'image', 'programme', 'qr', 'awards', 'map', 'org_chart', 'flights'], true)) {
             jsonError('Valid slide_id and type required', 400);
         }
         $content = buildSlideContent($pdo, $type, $data);

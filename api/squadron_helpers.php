@@ -197,3 +197,101 @@ function buildOrgChartSlideContent(array $data): array {
         'orgChartId' => $orgChartId
     ];
 }
+
+const FLIGHT_POSITIONS = ['top', 'left', 'right', 'bottom'];
+const FLIGHT_ACCENTS = ['gold', 'deep-blue', 'light-blue', 'red'];
+
+/**
+ * Validates and sanitizes a flight payload for insert/update.
+ *
+ * @param array $data Raw request payload.
+ * @return array{ok: bool, error?: string, payload?: array}
+ */
+function sanitizeFlightPayload(array $data): array {
+    $name = mb_substr(trim((string)($data['name'] ?? '')), 0, 80);
+    if ($name === '') {
+        return ['ok' => false, 'error' => 'Flight name is required'];
+    }
+
+    $rawPos = strtolower(trim((string)($data['position'] ?? 'left')));
+    $position = in_array($rawPos, FLIGHT_POSITIONS, true) ? $rawPos : 'left';
+
+    $rawAccent = strtolower(trim((string)($data['accent_color'] ?? 'deep-blue')));
+    $accent = in_array($rawAccent, FLIGHT_ACCENTS, true) ? $rawAccent : 'deep-blue';
+
+    $sortOrder = isset($data['sort_order']) && is_numeric($data['sort_order'])
+        ? (int)$data['sort_order']
+        : 0;
+
+    return [
+        'ok' => true,
+        'payload' => [
+            'name' => $name,
+            'position' => $position,
+            'accent_color' => $accent,
+            'sort_order' => $sortOrder
+        ]
+    ];
+}
+
+/**
+ * Validates and sanitizes a flight member (NCO or Cadet) with PERSEC-safe Initial. Surname formatting.
+ *
+ * @param array $data Raw member payload.
+ * @return array{ok: bool, error?: string, payload?: array}
+ */
+function sanitizeFlightMemberPayload(array $data): array {
+    $flightId = isset($data['flight_id']) && is_numeric($data['flight_id']) ? (int)$data['flight_id'] : 0;
+    if ($flightId <= 0) {
+        return ['ok' => false, 'error' => 'Valid flight_id is required'];
+    }
+
+    $rawType = strtolower(trim((string)($data['member_type'] ?? 'cadet')));
+    $memberType = $rawType === 'nco' ? 'nco' : 'cadet';
+
+    $rawRank = trim((string)($data['rank'] ?? 'Cdt'));
+    $rank = function_exists('normalizeCadetRank') ? normalizeCadetRank($rawRank) : ($rawRank !== '' ? $rawRank : 'Cdt');
+
+    $rawName = trim((string)($data['display_name'] ?? ''));
+    if ($rawName === '') {
+        return ['ok' => false, 'error' => 'Member name is required'];
+    }
+
+    $displayName = function_exists('normalizeInitialSurname')
+        ? (normalizeInitialSurname($rawName) ?? $rawName)
+        : $rawName;
+    $displayName = mb_substr($displayName, 0, 80);
+
+    $roleLabel = mb_substr(trim((string)($data['role_label'] ?? '')), 0, 80);
+    $sortOrder = isset($data['sort_order']) && is_numeric($data['sort_order'])
+        ? (int)$data['sort_order']
+        : 0;
+
+    return [
+        'ok' => true,
+        'payload' => [
+            'flight_id' => $flightId,
+            'member_type' => $memberType,
+            'rank' => $rank,
+            'display_name' => $displayName,
+            'role_label' => $roleLabel,
+            'sort_order' => $sortOrder
+        ]
+    ];
+}
+
+/**
+ * Normalizes the JSON content payload for a Flights slide.
+ *
+ * @param array $data Raw slide payload.
+ * @return array Normalized flights slide content fields.
+ */
+function buildFlightsSlideContent(array $data): array {
+    $title = trim((string)($data['title'] ?? ''));
+    $layout = ($data['layout'] ?? 'board') === 'per_flight' ? 'per_flight' : 'board';
+    return [
+        'title' => $title !== '' ? $title : 'Squadron Flights',
+        'layout' => $layout,
+        'showCounts' => array_key_exists('showCounts', $data) ? (bool)$data['showCounts'] : true
+    ];
+}

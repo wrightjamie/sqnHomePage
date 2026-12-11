@@ -262,6 +262,33 @@ $isKiosk = isKioskModeRequest();
         </form>
     </dialog>
 
+    <!-- Flights Slide Settings Dialog -->
+    <dialog id="flights-slide-dialog" class="kiosk-exit-dialog" aria-labelledby="flights-slide-dialog-title" closedby="any">
+        <form id="flights-slide-form" class="awards-dialog-form flex-col gap-sm">
+            <h2 id="flights-slide-dialog-title">Flights Slide Settings</h2>
+            <input type="hidden" id="flights-slide-id">
+
+            <label class="awards-dialog-label" for="flights-slide-title">Slide Title</label>
+            <input type="text" id="flights-slide-title" class="awards-dialog-input" placeholder="e.g. Squadron Flights">
+
+            <label class="awards-dialog-label" for="flights-slide-layout">Layout Mode</label>
+            <select id="flights-slide-layout" class="awards-dialog-input">
+                <option value="board">All Flights Board (Top / Left &amp; Right / Bottom)</option>
+                <option value="per_flight">Split: One Flight per Page (best for portrait kiosks)</option>
+            </select>
+
+            <label class="awards-dialog-check">
+                <input type="checkbox" id="flights-slide-show-counts" checked>
+                <span>Show member counts</span>
+            </label>
+
+            <div class="flex-row justify-end gap-sm mt-xs">
+                <button type="button" id="btn-cancel-flights-dialog" class="btn btn-secondary">Cancel</button>
+                <button type="submit" id="btn-save-flights-dialog" class="btn btn-primary" autofocus>Save Slide</button>
+            </div>
+        </form>
+    </dialog>
+
     <script src="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.js"></script>
     <?php endif; ?>
     <dialog id="kiosk-exit-dialog" class="kiosk-exit-dialog" aria-labelledby="kiosk-exit-dialog-title" closedby="any">

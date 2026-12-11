@@ -6,6 +6,7 @@ import { setupDragAndDrop } from "./utils/dragDrop.js";
 import { escapeHtml as sanitizeEscapeHtml, sanitizeUrl } from "./utils/sanitize.js";
 import { initMapLocationsAdmin, refreshMapLocationsAdmin } from "./admin/squadron-maps-admin.js";
 import { initOrgChartsAdmin, refreshOrgChartsAdmin } from "./admin/squadron-org-charts-admin.js";
+import { initFlightsAdmin, refreshFlightsAdmin } from "./admin/squadron-flights-admin.js";
 import {
     DEFAULT_STAFF_RANKS,
     escapeHtml,
@@ -174,6 +175,9 @@ document.addEventListener('DOMContentLoaded', () => {
                     initMapLocationsAdmin();
                     initOrgChartsAdmin();
                 }
+                if (canEditFlights) {
+                    initFlightsAdmin();
+                }
 
                 if (currentUserPermissions.includes('manage_users')) {
                     document.getElementById('tab-btn-users').classList.remove('hidden');
@@ -329,6 +333,8 @@ document.addEventListener('DOMContentLoaded', () => {
             refreshMapLocationsAdmin();
         } else if (targetId === 'subtab-org-charts' && currentUserPermissions.includes('edit_squadron_info')) {
             refreshOrgChartsAdmin();
+        } else if (targetId === 'subtab-flights' && currentUserPermissions.includes('edit_flights')) {
+            refreshFlightsAdmin();
         }
     }
 

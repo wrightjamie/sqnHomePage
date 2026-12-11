@@ -1118,3 +1118,39 @@ dialog.programme-rename-dialog h2 {
     flex-wrap: wrap;
 }
 
+.flight-admin-columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-md);
+}
+
+@media (max-width: 800px) {
+    .flight-admin-columns {
+        grid-template-columns: 1fr;
+    }
+}
+
+.flight-admin-section {
+    background: #f8fafc;
+    border: 1px solid #e1e4e8;
+    border-radius: 0.45rem;
+    padding: var(--space-sm);
+}
+
+.flight-admin-cadets-scroll {
+    max-height: 220px;
+    overflow-y: auto;
+}
+
+.flight-admin-member-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-xs);
+    padding: 0.2rem 0.4rem;
+    background: var(--raf-white);
+    border: 1px solid #e1e4e8;
+    border-radius: 0.3rem;
+    font-size: 0.86rem;
+}
+

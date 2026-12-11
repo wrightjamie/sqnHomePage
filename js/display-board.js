@@ -17,6 +17,7 @@ import {
     selectSlideLocations
 } from "./utils/map-slides.js";
 import { buildOrgChartSlideMarkup } from "./utils/org-chart-slides.js";
+import { buildFlightsSlidePages } from "./utils/flights-slides.js";
 import {
     buildOrderedProgrammeActivityRows,
     computeSlideMotionTiming,
@@ -48,6 +49,8 @@ let mapLocationsCache = [];
 let mapLocationsLoaded = false;
 let orgChartsCache = [];
 let orgChartsLoaded = false;
+let flightsDataCache = [];
+let flightsDataLoaded = false;
 const editPreviewPageMap = new Map();
 let currentIndex = 0;
 let slideInterval = null;
@@ -61,7 +64,7 @@ const updateMonitor = createDisplayboardUpdateMonitor({
     shouldDeferFn: () => editMode || Boolean(document.querySelector('dialog[open], .modal:not(.hidden), .programme-slide-container[data-temp-shifted="true"]')),
     pollIntervalMs: DISPLAY_CONFIG.UPDATE_POLL_INTERVAL_MS,
     onAssetVersionChanged: () => window.location.reload(),
-    onContentUpdated: () => Promise.all([loadGlobalConfig(), ensureAwardsLoaded(true), ensureMapLocationsLoaded(true), ensureOrgChartsLoaded(true)]).then(() => loadActiveSet()),
+    onContentUpdated: () => Promise.all([loadGlobalConfig(), ensureAwardsLoaded(true), ensureMapLocationsLoaded(true), ensureOrgChartsLoaded(true), ensureFlightsLoaded(true)]).then(() => loadActiveSet()),
     onDayRolledOver: () => loadProgrammeSlidesData()
 });
 
@@ -146,6 +149,10 @@ function renderDummySlide() {
                 <button class="dummy-slide-btn" data-action="openNewOrgChartDialog">
                     <span class="material-symbols-outlined">account_tree</span>
                     <span>Org Chart</span>
+                </button>
+                <button class="dummy-slide-btn" data-action="openNewFlightsDialog">
+                    <span class="material-symbols-outlined">groups</span>
+                    <span>Flights</span>
                 </button>
             </div>
         </div>`;
@@ -466,6 +473,25 @@ async function ensureOrgChartsLoaded(forceRefresh = false) {
 }
 
 /**
+ * Ensures cached flights data is fetched from api/flights.php when needed for `flights` slides.
+ *
+ * @param {boolean} [forceRefresh=false] - Whether to bypass the session cache.
+ * @returns {Promise<Array<Object>>}
+ */
+async function ensureFlightsLoaded(forceRefresh = false) {
+    if (flightsDataLoaded && !forceRefresh) return flightsDataCache;
+    try {
+        const res = await apiFetch('api/flights.php?action=list');
+        flightsDataCache = Array.isArray(res?.flights) ? res.flights : [];
+        flightsDataLoaded = true;
+    } catch (e) {
+        console.error('Failed to load flights data', e);
+        flightsDataCache = [];
+    }
+    return flightsDataCache;
+}
+
+/**
  * Expands `currentSlides` into virtual `renderedSlides`, splitting multi-page `awards` slides
  * during playback and omitting empty timeline/category slides unless in editMode.
  *
@@ -481,7 +507,7 @@ function buildRenderedSlideItems(slidesToProcess) {
             continue;
         }
 
-        if (slide.type !== 'awards') {
+        if (slide.type !== 'awards' && slide.type !== 'flights') {
             output.push({ domId: `slide-${slide.id}`, html: renderSlide(slide) });
             continue;
         }
@@ -497,7 +523,9 @@ function buildRenderedSlideItems(slidesToProcess) {
             continue;
         }
 
-        const built = buildAwardsSlidePages(slide, data, awardsDataCache, { editMode });
+        const built = slide.type === 'flights'
+            ? buildFlightsSlidePages(slide, data, flightsDataCache, { editMode })
+            : buildAwardsSlidePages(slide, data, awardsDataCache, { editMode });
 
         if (!editMode) {
             if (built.skipInPlayback) {
@@ -636,6 +664,9 @@ window.switchToSet = async function(setId, preserveIndex = false) {
     }
     if (currentSlides.some(s => s.type === 'org_chart')) {
         await ensureOrgChartsLoaded();
+    }
+    if (currentSlides.some(s => s.type === 'flights')) {
+        await ensureFlightsLoaded();
     }
     
     renderAllSlides();
@@ -2166,6 +2197,53 @@ document.getElementById('org-chart-slide-form')?.addEventListener('submit', asyn
     orgChartSlideDialog?.close('save');
 });
 
+// --- Flights Slide Settings Dialog ---
+const flightsSlideDialog = document.getElementById('flights-slide-dialog');
+
+function openFlightsSlideDialog(slideId = null) {
+    if (!flightsSlideDialog) return;
+    document.getElementById('flights-slide-id').value = slideId ? String(slideId) : '';
+    const titleEl = document.getElementById('flights-slide-title');
+    const layoutEl = document.getElementById('flights-slide-layout');
+    const countsEl = document.getElementById('flights-slide-show-counts');
+
+    if (slideId) {
+        const slide = currentSlides.find((s) => s.id == slideId);
+        const data = slide ? JSON.parse(slide.content || '{}') : {};
+        if (titleEl) titleEl.value = data.title || 'Squadron Flights';
+        if (layoutEl) layoutEl.value = data.layout === 'per_flight' ? 'per_flight' : 'board';
+        if (countsEl) countsEl.checked = data.showCounts !== false;
+    } else {
+        if (titleEl) titleEl.value = 'Squadron Flights';
+        if (layoutEl) layoutEl.value = 'board';
+        if (countsEl) countsEl.checked = true;
+    }
+
+    if (!flightsSlideDialog.open) {
+        flightsSlideDialog.showModal();
+    }
+}
+
+document.getElementById('btn-cancel-flights-dialog')?.addEventListener('click', () => {
+    flightsSlideDialog?.close('cancel');
+});
+
+document.getElementById('flights-slide-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const slideId = document.getElementById('flights-slide-id')?.value || '';
+    const payload = {
+        title: document.getElementById('flights-slide-title')?.value.trim() || 'Squadron Flights',
+        layout: document.getElementById('flights-slide-layout')?.value === 'per_flight' ? 'per_flight' : 'board',
+        showCounts: document.getElementById('flights-slide-show-counts')?.checked !== false
+    };
+    if (slideId) {
+        await updateSlide(slideId, 'flights', payload);
+    } else {
+        await createSlide('flights', payload);
+    }
+    flightsSlideDialog?.close('save');
+});
+
 // Global Event Delegation
 document.addEventListener('click', (e) => {
     const target = e.target.closest('[data-action]');
@@ -2191,13 +2269,19 @@ document.addEventListener('click', (e) => {
         openOrgChartSlideDialog(null);
     } else if (action === 'openOrgChartSettings') {
         openOrgChartSlideDialog(target.getAttribute('data-id'));
+    } else if (action === 'openNewFlightsDialog') {
+        openFlightsSlideDialog(null);
+    } else if (action === 'openFlightsSettings') {
+        openFlightsSlideDialog(target.getAttribute('data-id'));
     } else if (action === 'previewAwardsPage') {
         const id = String(target.getAttribute('data-id'));
         const delta = parseInt(target.getAttribute('data-delta') || '0', 10);
         const slide = currentSlides.find((s) => String(s.id) === id);
         if (slide) {
             const data = JSON.parse(slide.content);
-            const total = buildAwardsSlidePages(slide, data, awardsDataCache, { editMode }).pages.length;
+            const total = slide.type === 'flights'
+                ? buildFlightsSlidePages(slide, data, flightsDataCache, { editMode }).pages.length
+                : buildAwardsSlidePages(slide, data, awardsDataCache, { editMode }).pages.length;
             const cur = editPreviewPageMap.get(id) || 0;
             editPreviewPageMap.set(id, (cur + delta + total) % total);
             renderAllSlides();
