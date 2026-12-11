@@ -243,6 +243,25 @@ $isKiosk = isKioskModeRequest();
         </form>
     </dialog>
 
+    <!-- Org Chart Slide Settings Dialog -->
+    <dialog id="org-chart-slide-dialog" class="kiosk-exit-dialog" aria-labelledby="org-chart-slide-dialog-title" closedby="any">
+        <form id="org-chart-slide-form" class="awards-dialog-form flex-col gap-sm">
+            <h2 id="org-chart-slide-dialog-title">Org Chart Slide Settings</h2>
+            <input type="hidden" id="org-chart-slide-id">
+
+            <label class="awards-dialog-label" for="org-chart-slide-select">Select Org Chart</label>
+            <select id="org-chart-slide-select" class="awards-dialog-input" required></select>
+
+            <label class="awards-dialog-label" for="org-chart-slide-title">Slide Title Override (Optional)</label>
+            <input type="text" id="org-chart-slide-title" class="awards-dialog-input" placeholder="Leave blank to use Org Chart name">
+
+            <div class="flex-row justify-end gap-sm mt-xs">
+                <button type="button" id="btn-cancel-org-chart-dialog" class="btn btn-secondary">Cancel</button>
+                <button type="submit" id="btn-save-org-chart-dialog" class="btn btn-primary" autofocus>Save Slide</button>
+            </div>
+        </form>
+    </dialog>
+
     <script src="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.js"></script>
     <?php endif; ?>
     <dialog id="kiosk-exit-dialog" class="kiosk-exit-dialog" aria-labelledby="kiosk-exit-dialog-title" closedby="any">

@@ -5,6 +5,7 @@ import { Pagination } from "./components/Pagination.js";
 import { setupDragAndDrop } from "./utils/dragDrop.js";
 import { escapeHtml as sanitizeEscapeHtml, sanitizeUrl } from "./utils/sanitize.js";
 import { initMapLocationsAdmin, refreshMapLocationsAdmin } from "./admin/squadron-maps-admin.js";
+import { initOrgChartsAdmin, refreshOrgChartsAdmin } from "./admin/squadron-org-charts-admin.js";
 import {
     DEFAULT_STAFF_RANKS,
     escapeHtml,
@@ -171,6 +172,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
                 if (canEditSquadron) {
                     initMapLocationsAdmin();
+                    initOrgChartsAdmin();
                 }
 
                 if (currentUserPermissions.includes('manage_users')) {
@@ -325,6 +327,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (targetId === 'subtab-map-locations' && currentUserPermissions.includes('edit_squadron_info')) {
             refreshMapLocationsAdmin();
+        } else if (targetId === 'subtab-org-charts' && currentUserPermissions.includes('edit_squadron_info')) {
+            refreshOrgChartsAdmin();
         }
     }
 

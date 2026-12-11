@@ -446,7 +446,51 @@ require_once 'api/config.php';
                 </div>
 
                 <div id="subtab-org-charts" class="sub-tab-content hidden">
-                    <p class="text-muted">Org Charts manager will be added in Stage 2.</p>
+                    <datalist id="org-rank-datalist">
+                        <option value="Wg Cdr"></option>
+                        <option value="Sqn Ldr"></option>
+                        <option value="Flt Lt"></option>
+                        <option value="Fg Off"></option>
+                        <option value="Plt Off"></option>
+                        <option value="WO"></option>
+                        <option value="CI"></option>
+                        <option value="CWO"></option>
+                        <option value="FS"></option>
+                        <option value="Sgt"></option>
+                        <option value="Cpl"></option>
+                        <option value="Cdt"></option>
+                    </datalist>
+                    <div class="squadron-admin-grid">
+                        <form id="org-chart-form" class="card p-md flex-col gap-sm">
+                            <h3 id="org-chart-form-title" class="m-0">Create Org Chart</h3>
+                            <div class="squadron-form-row">
+                                <label class="flex-1">
+                                    <span class="text-sm font-bold">Chart Name</span>
+                                    <input type="text" id="org-chart-name" required placeholder="e.g. Squadron Staff, Cadet NCO Team, Wing Staff">
+                                </label>
+                                <label class="flex-1">
+                                    <span class="text-sm font-bold">Subtitle (Optional)</span>
+                                    <input type="text" id="org-chart-subtitle" placeholder="e.g. 2459 (Poulton-le-Fylde) Squadron">
+                                </label>
+                            </div>
+
+                            <div class="flex-row justify-between align-center">
+                                <span class="text-sm font-bold">Hierarchy Tiers</span>
+                                <button type="button" id="btn-add-org-tier" class="btn btn-sm btn-secondary w-auto m-0">+ Add Tier</button>
+                            </div>
+                            <div id="org-tiers-editor" class="flex-col gap-sm"></div>
+
+                            <div class="flex-row justify-end gap-sm mt-xs">
+                                <button type="button" id="btn-cancel-org-chart" class="btn btn-secondary w-auto hidden">Cancel</button>
+                                <button type="submit" class="btn btn-primary w-auto">Save Org Chart</button>
+                            </div>
+                        </form>
+
+                        <div class="flex-col gap-sm">
+                            <h3 class="m-0">Saved Org Charts</h3>
+                            <div id="org-charts-list" class="flex-col gap-xs"></div>
+                        </div>
+                    </div>
                 </div>
 
                 <div id="subtab-flights" class="sub-tab-content hidden">

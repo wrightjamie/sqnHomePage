@@ -55,4 +55,33 @@ class SquadronSlidesTest extends TestCase {
         $this->assertTrue($content['showLabels']);
         $this->assertFalse($content['showFeaturedCard']);
     }
+
+    public function testOrgChartTiersSanitizationAndSlideContent(): void {
+        $tiers = sanitizeOrgChartTiers([
+            [
+                'title' => 'Command',
+                'accent' => 'GOLD',
+                'members' => [
+                    ['rank' => 'Sqn Ldr', 'name' => 'J. Doe', 'role' => 'OC', 'group' => '', 'photoUrl' => 'uploads/oc.jpg'],
+                    ['rank' => 'Cdt', 'name' => '', 'role' => ''] // skipped empty
+                ]
+            ],
+            [
+                'title' => 'Staff',
+                'accent' => 'invalid-color',
+                'members' => [
+                    ['rank' => 'CI', 'name' => 'A. Smith', 'role' => 'Adjutant']
+                ]
+            ]
+        ]);
+
+        $this->assertCount(2, $tiers);
+        $this->assertSame('gold', $tiers[0]['accent']);
+        $this->assertCount(1, $tiers[0]['members']);
+        $this->assertSame('deep-blue', $tiers[1]['accent']);
+
+        $slide = buildOrgChartSlideContent(['orgChartId' => '5', 'title' => 'Staff Structure']);
+        $this->assertSame(5, $slide['orgChartId']);
+        $this->assertSame('Staff Structure', $slide['title']);
+    }
 }

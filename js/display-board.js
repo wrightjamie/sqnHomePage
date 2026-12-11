@@ -16,6 +16,7 @@ import {
     refreshActiveMapSize,
     selectSlideLocations
 } from "./utils/map-slides.js";
+import { buildOrgChartSlideMarkup } from "./utils/org-chart-slides.js";
 import {
     buildOrderedProgrammeActivityRows,
     computeSlideMotionTiming,
@@ -45,6 +46,8 @@ let awardsDataCache = [];
 let awardsDataLoaded = false;
 let mapLocationsCache = [];
 let mapLocationsLoaded = false;
+let orgChartsCache = [];
+let orgChartsLoaded = false;
 const editPreviewPageMap = new Map();
 let currentIndex = 0;
 let slideInterval = null;
@@ -58,7 +61,7 @@ const updateMonitor = createDisplayboardUpdateMonitor({
     shouldDeferFn: () => editMode || Boolean(document.querySelector('dialog[open], .modal:not(.hidden), .programme-slide-container[data-temp-shifted="true"]')),
     pollIntervalMs: DISPLAY_CONFIG.UPDATE_POLL_INTERVAL_MS,
     onAssetVersionChanged: () => window.location.reload(),
-    onContentUpdated: () => Promise.all([loadGlobalConfig(), ensureAwardsLoaded(true), ensureMapLocationsLoaded(true)]).then(() => loadActiveSet()),
+    onContentUpdated: () => Promise.all([loadGlobalConfig(), ensureAwardsLoaded(true), ensureMapLocationsLoaded(true), ensureOrgChartsLoaded(true)]).then(() => loadActiveSet()),
     onDayRolledOver: () => loadProgrammeSlidesData()
 });
 
@@ -139,6 +142,10 @@ function renderDummySlide() {
                 <button class="dummy-slide-btn" data-action="openNewMapDialog">
                     <span class="material-symbols-outlined">map</span>
                     <span>Area Map</span>
+                </button>
+                <button class="dummy-slide-btn" data-action="openNewOrgChartDialog">
+                    <span class="material-symbols-outlined">account_tree</span>
+                    <span>Org Chart</span>
                 </button>
             </div>
         </div>`;
@@ -379,6 +386,13 @@ function renderSlide(slide) {
                     ${buildMapSlideMarkup(slide, data, mapLocationsCache, editMode)}
                 </div>
             `;
+        } else if (slide.type === 'org_chart') {
+            return `
+                <div class="slide" id="slide-${slide.id}">
+                    ${renderSlideToolbar(slide)}
+                    ${buildOrgChartSlideMarkup(slide, data, orgChartsCache, editMode)}
+                </div>
+            `;
         }
 
         const toolbarHtml = renderSlideToolbar(slide);
@@ -430,6 +444,25 @@ async function ensureMapLocationsLoaded(forceRefresh = false) {
         mapLocationsCache = [];
     }
     return mapLocationsCache;
+}
+
+/**
+ * Ensures cached org charts are fetched from api/org_charts.php when needed for `org_chart` slides.
+ *
+ * @param {boolean} [forceRefresh=false] - Whether to bypass the session cache.
+ * @returns {Promise<Array<Object>>}
+ */
+async function ensureOrgChartsLoaded(forceRefresh = false) {
+    if (orgChartsLoaded && !forceRefresh) return orgChartsCache;
+    try {
+        const res = await apiFetch('api/org_charts.php?action=list');
+        orgChartsCache = Array.isArray(res?.charts) ? res.charts : [];
+        orgChartsLoaded = true;
+    } catch (e) {
+        console.error('Failed to load org charts', e);
+        orgChartsCache = [];
+    }
+    return orgChartsCache;
 }
 
 /**
@@ -600,6 +633,9 @@ window.switchToSet = async function(setId, preserveIndex = false) {
     }
     if (currentSlides.some(s => s.type === 'map')) {
         await ensureMapLocationsLoaded();
+    }
+    if (currentSlides.some(s => s.type === 'org_chart')) {
+        await ensureOrgChartsLoaded();
     }
     
     renderAllSlides();
@@ -2075,6 +2111,61 @@ document.getElementById('map-slide-form')?.addEventListener('submit', async (e) 
     mapSlideDialog?.close('save');
 });
 
+// --- Org Chart Slide Settings Dialog ---
+const orgChartSlideDialog = document.getElementById('org-chart-slide-dialog');
+
+async function openOrgChartSlideDialog(slideId = null) {
+    if (!orgChartSlideDialog) return;
+    await ensureOrgChartsLoaded();
+
+    const selectEl = document.getElementById('org-chart-slide-select');
+    const titleEl = document.getElementById('org-chart-slide-title');
+    document.getElementById('org-chart-slide-id').value = slideId ? String(slideId) : '';
+
+    if (selectEl) {
+        if (orgChartsCache.length === 0) {
+            selectEl.innerHTML = '<option value="">No org charts created yet (add in Admin -> Squadron -> Org Charts)</option>';
+        } else {
+            selectEl.innerHTML = orgChartsCache.map((c) => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+        }
+    }
+
+    if (slideId) {
+        const slide = currentSlides.find((s) => s.id == slideId);
+        const data = slide ? JSON.parse(slide.content || '{}') : {};
+        if (selectEl && data.orgChartId) selectEl.value = String(data.orgChartId);
+        if (titleEl) titleEl.value = data.title || '';
+    } else if (titleEl) {
+        titleEl.value = '';
+    }
+
+    if (!orgChartSlideDialog.open) {
+        orgChartSlideDialog.showModal();
+    }
+}
+
+document.getElementById('btn-cancel-org-chart-dialog')?.addEventListener('click', () => {
+    orgChartSlideDialog?.close('cancel');
+});
+
+document.getElementById('org-chart-slide-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const slideId = document.getElementById('org-chart-slide-id')?.value || '';
+    const orgChartId = parseInt(document.getElementById('org-chart-slide-select')?.value || '0', 10);
+    if (!orgChartId) return;
+
+    const payload = {
+        orgChartId,
+        title: document.getElementById('org-chart-slide-title')?.value.trim() || ''
+    };
+    if (slideId) {
+        await updateSlide(slideId, 'org_chart', payload);
+    } else {
+        await createSlide('org_chart', payload);
+    }
+    orgChartSlideDialog?.close('save');
+});
+
 // Global Event Delegation
 document.addEventListener('click', (e) => {
     const target = e.target.closest('[data-action]');
@@ -2096,6 +2187,10 @@ document.addEventListener('click', (e) => {
         openMapSlideDialog(null);
     } else if (action === 'openMapSettings') {
         openMapSlideDialog(target.getAttribute('data-id'));
+    } else if (action === 'openNewOrgChartDialog') {
+        openOrgChartSlideDialog(null);
+    } else if (action === 'openOrgChartSettings') {
+        openOrgChartSlideDialog(target.getAttribute('data-id'));
     } else if (action === 'previewAwardsPage') {
         const id = String(target.getAttribute('data-id'));
         const delta = parseInt(target.getAttribute('data-delta') || '0', 10);

@@ -135,3 +135,65 @@ function buildMapSlideContent(array $data): array {
         'showFeaturedCard' => array_key_exists('showFeaturedCard', $data) ? (bool)$data['showFeaturedCard'] : true
     ];
 }
+
+const ORG_CHART_ACCENTS = ['gold', 'deep-blue', 'light-blue', 'red'];
+
+/**
+ * Sanitizes an array of Org Chart tiers and their members.
+ *
+ * @param array $tiers Raw tiers array.
+ * @return array Sanitized tiers array.
+ */
+function sanitizeOrgChartTiers(array $tiers): array {
+    $clean = [];
+    foreach ($tiers as $tier) {
+        if (!is_array($tier)) continue;
+        $title = mb_substr(trim((string)($tier['title'] ?? '')), 0, 100);
+        $rawAccent = strtolower(trim((string)($tier['accent'] ?? 'deep-blue')));
+        $accent = in_array($rawAccent, ORG_CHART_ACCENTS, true) ? $rawAccent : 'deep-blue';
+
+        $members = [];
+        $rawMembers = is_array($tier['members'] ?? null) ? $tier['members'] : [];
+        foreach ($rawMembers as $m) {
+            if (!is_array($m)) continue;
+            $name = mb_substr(trim((string)($m['name'] ?? '')), 0, 100);
+            $role = mb_substr(trim((string)($m['role'] ?? '')), 0, 120);
+            if ($name === '' && $role === '') continue;
+
+            $rank = mb_substr(trim((string)($m['rank'] ?? '')), 0, 40);
+            $group = mb_substr(trim((string)($m['group'] ?? '')), 0, 60);
+            $photoUrl = mb_substr(trim((string)($m['photoUrl'] ?? '')), 0, 300);
+
+            $members[] = [
+                'rank' => $rank,
+                'name' => $name,
+                'role' => $role,
+                'group' => $group,
+                'photoUrl' => $photoUrl
+            ];
+        }
+
+        if ($title === '' && empty($members)) continue;
+        $clean[] = [
+            'title' => $title,
+            'accent' => $accent,
+            'members' => $members
+        ];
+    }
+    return $clean;
+}
+
+/**
+ * Normalizes the JSON content payload for an Org Chart slide.
+ *
+ * @param array $data Raw slide payload.
+ * @return array Normalized org chart slide content fields.
+ */
+function buildOrgChartSlideContent(array $data): array {
+    $orgChartId = isset($data['orgChartId']) && is_numeric($data['orgChartId']) ? (int)$data['orgChartId'] : 0;
+    $title = trim((string)($data['title'] ?? ''));
+    return [
+        'title' => $title,
+        'orgChartId' => $orgChartId
+    ];
+}
