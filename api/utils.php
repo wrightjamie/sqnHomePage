@@ -551,6 +551,9 @@ function getDisplayboardAssetVersion(?string $rootDir = null): string {
         'js/display-board.js',
         'js/api.js',
         'js/utils/displayboard-sync.js',
+        'js/utils/map-slides.js',
+        'js/utils/org-chart-slides.js',
+        'js/utils/flights-slides.js',
         'js/utils/kiosk.js',
         'js/utils/sanitize.js',
     ];

@@ -12,6 +12,7 @@ require_once 'api/config.php';
     <link rel="icon" href="uploads/roundel.svg" type="image/svg+xml">
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet" />
     <link href="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.snow.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" rel="stylesheet">
     <link rel="stylesheet" href="css/core.css?v=<?= file_exists(__DIR__ . '/../css/core.css') ? filemtime(__DIR__ . '/../css/core.css') : '1' ?>">
     <link rel="stylesheet" href="css/components.css?v=<?= file_exists(__DIR__ . '/../css/components.css') ? filemtime(__DIR__ . '/../css/components.css') : '1' ?>">
     <link rel="stylesheet" href="css/pages/admin.css?v=<?= file_exists(__DIR__ . '/../css/pages/admin.css') ? filemtime(__DIR__ . '/../css/pages/admin.css') : '1' ?>">
@@ -38,10 +39,11 @@ require_once 'api/config.php';
             </div>
             
             <div class="tabs">
-                <button class="tab-btn active" data-target="tab-slides">Slide Sets</button>
-                <button class="tab-btn" data-target="tab-images">Images</button>
-                <button class="tab-btn" data-target="tab-programme">Programme Settings</button>
+                <button class="tab-btn active" data-target="tab-slides" id="tab-btn-slides">Slide Sets</button>
+                <button class="tab-btn" data-target="tab-images" id="tab-btn-images">Images</button>
+                <button class="tab-btn" data-target="tab-programme" id="tab-btn-programme">Programme Settings</button>
                 <button class="tab-btn hidden" data-target="tab-awards" id="tab-btn-awards">Awards</button>
+                <button class="tab-btn hidden" data-target="tab-squadron" id="tab-btn-squadron">Squadron</button>
                 <button class="tab-btn" data-target="tab-settings" id="tab-btn-settings">System Settings</button>
                 <button class="tab-btn hidden" data-target="tab-users" id="tab-btn-users">Users &amp; Access</button>
             </div>
@@ -345,6 +347,113 @@ require_once 'api/config.php';
                 </section>
             </div> <!-- End tab-awards -->
 
+            <!-- Squadron Tab (Map Locations, Org Charts, Flights) -->
+            <div id="tab-squadron" class="tab-content hidden">
+                <div class="tabs mb-lg">
+                    <button class="sub-tab-btn hidden" data-subtarget="subtab-map-locations" id="subtab-btn-map-locations">Map Locations</button>
+                    <button class="sub-tab-btn hidden" data-subtarget="subtab-org-charts" id="subtab-btn-org-charts">Org Charts</button>
+                    <button class="sub-tab-btn hidden" data-subtarget="subtab-flights" id="subtab-btn-flights">Flights</button>
+                </div>
+
+                <div id="subtab-map-locations" class="sub-tab-content hidden">
+                    <div class="squadron-admin-grid">
+                        <form id="map-loc-form" class="card p-md flex-col gap-sm">
+                            <h3 id="map-loc-form-title" class="m-0">Add Map Location</h3>
+                            <input type="hidden" id="map-loc-id">
+                            <input type="hidden" id="map-loc-existing-logo">
+
+                            <div class="squadron-form-row">
+                                <label class="flex-1">
+                                    <span class="text-sm font-bold">Location Name</span>
+                                    <input type="text" id="map-loc-name" required placeholder="e.g. 2459 (Poulton-le-Fylde) Sqn or RAF Cosford">
+                                </label>
+                                <label>
+                                    <span class="text-sm font-bold">Short Badge Label</span>
+                                    <input type="text" id="map-loc-short-label" placeholder="e.g. 2459">
+                                </label>
+                            </div>
+
+                            <div class="squadron-form-row">
+                                <label class="flex-1">
+                                    <span class="text-sm font-bold">Category</span>
+                                    <select id="map-loc-category">
+                                        <option value="Squadron">Squadron</option>
+                                        <option value="RAF Station">RAF Station</option>
+                                        <option value="Training Centre">Training Centre</option>
+                                        <option value="Other">Other</option>
+                                    </select>
+                                </label>
+                                <label>
+                                    <span class="text-sm font-bold">Order</span>
+                                    <input type="number" id="map-loc-sort-order" value="0" min="0" max="999">
+                                </label>
+                                <label class="flex-row align-center gap-xs pt-md">
+                                    <input type="checkbox" id="map-loc-is-home" class="w-auto m-0">
+                                    <span class="text-sm font-bold">Home Location</span>
+                                </label>
+                            </div>
+
+                            <div>
+                                <span class="text-sm font-bold d-block mb-xs">Badge / Logo (Optional)</span>
+                                <input type="file" id="map-loc-logo-file" accept="image/*">
+                                <div id="map-loc-logo-preview" class="flex-row align-center gap-sm mt-xs hidden"></div>
+                            </div>
+
+                            <div>
+                                <span class="text-sm font-bold d-block mb-xs">Find on Map (UK Postcode or Address, or click map)</span>
+                                <div class="flex-row gap-xs mb-xs">
+                                    <input type="text" id="map-loc-search" class="m-0 flex-1" placeholder="e.g. FY6 7HJ or RAF Cranwell">
+                                    <button type="button" id="btn-map-loc-search" class="btn btn-secondary w-auto m-0">Find</button>
+                                </div>
+                                <div id="admin-map-picker" class="admin-map-picker"></div>
+                                <div class="squadron-form-row mt-xs">
+                                    <label class="flex-1">
+                                        <span class="text-xs text-muted">Latitude</span>
+                                        <input type="number" step="0.000001" id="map-loc-lat" required placeholder="53.845">
+                                    </label>
+                                    <label class="flex-1">
+                                        <span class="text-xs text-muted">Longitude</span>
+                                        <input type="number" step="0.000001" id="map-loc-lng" required placeholder="-2.990">
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div>
+                                <span class="text-sm font-bold d-block mb-xs">Description (Optional)</span>
+                                <div id="map-loc-desc-editor" class="squadron-quill-editor"></div>
+                            </div>
+
+                            <div class="flex-row justify-end gap-sm mt-xs">
+                                <button type="button" id="btn-cancel-map-loc" class="btn btn-secondary w-auto hidden">Cancel</button>
+                                <button type="submit" class="btn btn-primary w-auto">Save Location</button>
+                            </div>
+                        </form>
+
+                        <div class="flex-col gap-sm">
+                            <div class="flex-row justify-between align-center">
+                                <h3 class="m-0">Saved Locations</h3>
+                                <select id="map-loc-filter-category" class="w-auto m-0">
+                                    <option value="all">All Categories</option>
+                                    <option value="Squadron">Squadron</option>
+                                    <option value="RAF Station">RAF Station</option>
+                                    <option value="Training Centre">Training Centre</option>
+                                    <option value="Other">Other</option>
+                                </select>
+                            </div>
+                            <div id="map-loc-list" class="flex-col gap-xs"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="subtab-org-charts" class="sub-tab-content hidden">
+                    <p class="text-muted">Org Charts manager will be added in Stage 2.</p>
+                </div>
+
+                <div id="subtab-flights" class="sub-tab-content hidden">
+                    <p class="text-muted">Flights manager will be added in Stage 3.</p>
+                </div>
+            </div> <!-- End tab-squadron -->
+
             <!-- Settings Tab -->
             <div id="tab-settings" class="tab-content hidden">
                 <div class="tabs mb-lg">
@@ -567,6 +676,7 @@ require_once 'api/config.php';
     <?php include 'components/menu.php'; ?>
 
     <script src="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
     <script type="module" src="js/utils/image-editor.js?v=<?= file_exists(__DIR__ . '/../js/utils/image-editor.js') ? filemtime(__DIR__ . '/../js/utils/image-editor.js') : '1' ?>"></script>
     <script type="module" src="js/admin.js?v=<?= file_exists(__DIR__ . '/../js/admin.js') ? filemtime(__DIR__ . '/../js/admin.js') : '1' ?>"></script>
 </body>

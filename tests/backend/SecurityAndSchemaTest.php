@@ -103,8 +103,29 @@ class SecurityAndSchemaTest extends TestCase {
         }
         require __DIR__ . '/../../api/update.php';
 
-        $this->assertSame(11, $currentVersion);
-        $this->assertSame('11', $pdo->query("SELECT value FROM settings WHERE key = 'db_version'")->fetchColumn());
+        $this->assertSame(12, $currentVersion);
+        $this->assertSame('12', $pdo->query("SELECT value FROM settings WHERE key = 'db_version'")->fetchColumn());
+
+        foreach (['map_locations', 'org_charts', 'flights', 'flight_members'] as $tbl) {
+            $tblName = $pdo->query("SELECT name FROM sqlite_master WHERE type='table' AND name='{$tbl}'")->fetchColumn();
+            $this->assertSame($tbl, $tblName);
+        }
+
+        $sqnInfoGranted = $pdo->query("
+            SELECT COUNT(*) FROM role_permissions rp
+            JOIN roles r ON r.id = rp.role_id
+            JOIN permissions p ON p.id = rp.permission_id
+            WHERE p.name = 'edit_squadron_info' AND r.name IN ('Admin', 'Staff')
+        ")->fetchColumn();
+        $this->assertEquals(2, $sqnInfoGranted);
+
+        $flightsGranted = $pdo->query("
+            SELECT COUNT(*) FROM role_permissions rp
+            JOIN roles r ON r.id = rp.role_id
+            JOIN permissions p ON p.id = rp.permission_id
+            WHERE p.name = 'edit_flights' AND r.name IN ('Admin', 'Staff', 'NCO')
+        ")->fetchColumn();
+        $this->assertEquals(3, $flightsGranted);
 
         $lastUpdated = $pdo->query("SELECT value FROM settings WHERE key = 'displayboard_last_updated'")->fetchColumn();
         $this->assertNotFalse($lastUpdated);

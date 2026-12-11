@@ -3,6 +3,7 @@
 require_once 'config.php';
 require_once 'utils.php';
 require_once 'awards_helpers.php';
+require_once 'squadron_helpers.php';
 
 $method = $_SERVER['REQUEST_METHOD'];
 $action = $_GET['action'] ?? '';
@@ -104,6 +105,8 @@ function buildSlideContent(PDO $pdo, string $type, array $data): string {
         $contentObj['level'] = trim((string)($data['level'] ?? ''));
         $contentObj['awardedDate'] = trim((string)($data['awardedDate'] ?? ''));
         $contentObj['description'] = trim((string)($data['description'] ?? ''));
+    } elseif ($type === 'map') {
+        $contentObj = buildMapSlideContent($data);
     }
     return (string)json_encode($contentObj);
 }
@@ -201,7 +204,7 @@ if ($method === 'GET') {
     } elseif ($action === 'create_slide') {
         $setId = $data['slide_set_id'] ?? null;
         $type = $data['type'] ?? '';
-        if (!$setId || !in_array($type, ['text', 'image', 'programme', 'qr', 'awards'], true)) {
+        if (!$setId || !in_array($type, ['text', 'image', 'programme', 'qr', 'awards', 'map'], true)) {
             jsonError('Valid slide_set_id and type required', 400);
         }
         $content = buildSlideContent($pdo, $type, $data);
@@ -218,7 +221,7 @@ if ($method === 'GET') {
     } elseif ($action === 'update_slide') {
         $slideId = $data['slide_id'] ?? null;
         $type = $data['type'] ?? '';
-        if (!$slideId || !in_array($type, ['text', 'image', 'programme', 'qr', 'awards'], true)) {
+        if (!$slideId || !in_array($type, ['text', 'image', 'programme', 'qr', 'awards', 'map'], true)) {
             jsonError('Valid slide_id and type required', 400);
         }
         $content = buildSlideContent($pdo, $type, $data);

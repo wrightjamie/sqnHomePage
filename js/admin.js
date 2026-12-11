@@ -4,6 +4,7 @@ import { Toast } from "./components/Toast.js";
 import { Pagination } from "./components/Pagination.js";
 import { setupDragAndDrop } from "./utils/dragDrop.js";
 import { escapeHtml as sanitizeEscapeHtml, sanitizeUrl } from "./utils/sanitize.js";
+import { initMapLocationsAdmin, refreshMapLocationsAdmin } from "./admin/squadron-maps-admin.js";
 import {
     DEFAULT_STAFF_RANKS,
     escapeHtml,
@@ -130,9 +131,20 @@ document.addEventListener('DOMContentLoaded', () => {
                 loginSection.classList.add('hidden');
                 adminSection.classList.remove('hidden');
                 if (headerTitle) headerTitle.textContent = 'Admin';
-                loadSets();
-                window.dispatchEvent(new CustomEvent('admin:authenticated'));
-                if (window.checkUrlTab) window.checkUrlTab();
+                const slidesTabBtn = document.getElementById('tab-btn-slides');
+                const imagesTabBtn = document.getElementById('tab-btn-images');
+                const progTabBtn = document.getElementById('tab-btn-programme');
+                const settingsTabBtn = document.getElementById('tab-btn-settings');
+
+                const canEditSlides = currentUserPermissions.includes('edit_slides');
+                if (slidesTabBtn) slidesTabBtn.classList.toggle('hidden', !canEditSlides);
+                if (imagesTabBtn) imagesTabBtn.classList.toggle('hidden', !canEditSlides);
+                if (progTabBtn) progTabBtn.classList.toggle('hidden', !currentUserPermissions.includes('edit_programme'));
+                if (settingsTabBtn) settingsTabBtn.classList.toggle('hidden', !currentUserPermissions.includes('manage_settings'));
+
+                if (canEditSlides) {
+                    loadSets();
+                }
 
                 const awardsTabBtn = document.getElementById('tab-btn-awards');
                 if (awardsTabBtn) {
@@ -142,6 +154,23 @@ document.addEventListener('DOMContentLoaded', () => {
                     } else {
                         awardsTabBtn.classList.add('hidden');
                     }
+                }
+
+                const canEditSquadron = currentUserPermissions.includes('edit_squadron_info');
+                const canEditFlights = currentUserPermissions.includes('edit_flights');
+                const sqnTabBtn = document.getElementById('tab-btn-squadron');
+                const mapSubBtn = document.getElementById('subtab-btn-map-locations');
+                const orgSubBtn = document.getElementById('subtab-btn-org-charts');
+                const flightsSubBtn = document.getElementById('subtab-btn-flights');
+
+                if (mapSubBtn) mapSubBtn.classList.toggle('hidden', !canEditSquadron);
+                if (orgSubBtn) orgSubBtn.classList.toggle('hidden', !canEditSquadron);
+                if (flightsSubBtn) flightsSubBtn.classList.toggle('hidden', !canEditFlights);
+                if (sqnTabBtn) {
+                    sqnTabBtn.classList.toggle('hidden', !(canEditSquadron || canEditFlights));
+                }
+                if (canEditSquadron) {
+                    initMapLocationsAdmin();
                 }
 
                 if (currentUserPermissions.includes('manage_users')) {
@@ -166,6 +195,17 @@ document.addEventListener('DOMContentLoaded', () => {
                         renderDeviceKioskSettings();
                     } else {
                         deviceKioskCard.classList.add('hidden');
+                    }
+                }
+
+                window.dispatchEvent(new CustomEvent('admin:authenticated'));
+                if (window.checkUrlTab) window.checkUrlTab();
+
+                const activeBtn = document.querySelector('.tab-btn.active');
+                if (!activeBtn || activeBtn.classList.contains('hidden')) {
+                    const firstVisible = document.querySelector('.tab-btn:not(.hidden)');
+                    if (firstVisible) {
+                        switchTab(firstVisible.getAttribute('data-target'), false);
                     }
                 }
             } else {
@@ -282,6 +322,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const url = new URL(window.location);
         url.searchParams.set('subtab', targetId.replace('subtab-', ''));
         window.history.replaceState({}, '', url);
+
+        if (targetId === 'subtab-map-locations' && currentUserPermissions.includes('edit_squadron_info')) {
+            refreshMapLocationsAdmin();
+        }
     }
 
     subTabBtns.forEach(btn => {
@@ -315,13 +359,13 @@ document.addEventListener('DOMContentLoaded', () => {
             content.classList.remove('hidden');
             
             // Check if this tab has sub-tabs
-            const subTabs = content.querySelectorAll('.sub-tab-btn');
+            const subTabs = Array.from(content.querySelectorAll('.sub-tab-btn:not(.hidden)'));
             if (subTabs.length > 0) {
-                const activeSubtab = content.querySelector('.sub-tab-btn.active');
+                const activeSubtab = content.querySelector('.sub-tab-btn.active:not(.hidden)');
                 if (activeSubtab) {
                     switchSubTab(activeSubtab.getAttribute('data-subtarget'));
                 } else {
-                    // Default to first sub-tab
+                    // Default to first visible sub-tab
                     switchSubTab(subTabs[0].getAttribute('data-subtarget'));
                 }
             }

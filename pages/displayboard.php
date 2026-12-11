@@ -15,6 +15,7 @@ $isKiosk = isKioskModeRequest();
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sqn Display Board</title>
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" rel="stylesheet">
     <?php if (!$isKiosk): ?>
     <link href="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.snow.css" rel="stylesheet">
     <?php endif; ?>
@@ -197,6 +198,51 @@ $isKiosk = isKioskModeRequest();
         </form>
     </dialog>
 
+    <!-- Area Map Slide Settings Dialog -->
+    <dialog id="map-slide-dialog" class="kiosk-exit-dialog map-slide-dialog" aria-labelledby="map-slide-dialog-title" closedby="any">
+        <form id="map-slide-form" class="awards-dialog-form flex-col gap-sm">
+            <h2 id="map-slide-dialog-title">Area Map Slide Settings</h2>
+            <input type="hidden" id="map-slide-id">
+
+            <label class="awards-dialog-label" for="map-slide-title">Slide Title</label>
+            <input type="text" id="map-slide-title" class="awards-dialog-input" placeholder="e.g. Local Area Squadrons">
+
+            <div class="map-dialog-locations-head">
+                <span class="awards-dialog-label">Locations to Include</span>
+                <div class="map-dialog-filter-pills" id="map-dialog-category-actions">
+                    <button type="button" class="btn btn-sm btn-secondary" data-map-select="all">All</button>
+                    <button type="button" class="btn btn-sm btn-secondary" data-map-select="Squadron">Squadrons</button>
+                    <button type="button" class="btn btn-sm btn-secondary" data-map-select="RAF Station">RAF Stations</button>
+                    <button type="button" class="btn btn-sm btn-secondary" data-map-select="Training Centre">Training Centres</button>
+                    <button type="button" class="btn btn-sm btn-secondary" data-map-select="none">Clear</button>
+                </div>
+            </div>
+            <div id="map-slide-locations-list" class="map-dialog-locations-list"></div>
+
+            <div class="map-dialog-preview-head">
+                <span class="awards-dialog-label">Map View &amp; Extremes (drag/zoom preview)</span>
+                <button type="button" id="btn-map-fit-selected" class="btn btn-sm btn-secondary">Fit to Selected</button>
+            </div>
+            <div id="map-slide-preview" class="map-slide-dialog-preview"></div>
+
+            <div class="flex-row gap-md flex-wrap">
+                <label class="awards-dialog-check">
+                    <input type="checkbox" id="map-slide-show-labels" checked>
+                    <span>Show location labels</span>
+                </label>
+                <label class="awards-dialog-check">
+                    <input type="checkbox" id="map-slide-show-featured" checked>
+                    <span>Show info card (when 1 location selected)</span>
+                </label>
+            </div>
+
+            <div class="flex-row justify-end gap-sm mt-xs">
+                <button type="button" id="btn-cancel-map-dialog" class="btn btn-secondary">Cancel</button>
+                <button type="submit" id="btn-save-map-dialog" class="btn btn-primary" autofocus>Save Slide</button>
+            </div>
+        </form>
+    </dialog>
+
     <script src="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.js"></script>
     <?php endif; ?>
     <dialog id="kiosk-exit-dialog" class="kiosk-exit-dialog" aria-labelledby="kiosk-exit-dialog-title" closedby="any">
@@ -238,6 +284,22 @@ $isKiosk = isKioskModeRequest();
             </div>
         </div>
     </dialog>
+    <dialog id="map-location-detail-dialog" class="kiosk-exit-dialog map-detail-dialog" aria-labelledby="map-detail-title" closedby="any">
+        <div class="flex-col gap-sm">
+            <div class="flex-row align-center gap-sm">
+                <div id="map-detail-logo-wrap"></div>
+                <div class="min-w-0 flex-1">
+                    <span id="map-detail-category" class="map-detail-category"></span>
+                    <h2 id="map-detail-title" class="m-0"></h2>
+                </div>
+            </div>
+            <div id="map-detail-description" class="map-detail-description"></div>
+            <div class="flex-row justify-end">
+                <button type="button" id="btn-close-map-detail" class="btn btn-secondary" autofocus>Close</button>
+            </div>
+        </div>
+    </dialog>
+    <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="js/qrcode.min.js"></script>
     <?php if (!$isKiosk): ?>
     <script type="module" src="js/utils/image-editor.js?v=<?= file_exists(__DIR__ . '/../js/utils/image-editor.js') ? filemtime(__DIR__ . '/../js/utils/image-editor.js') : '1' ?>"></script>

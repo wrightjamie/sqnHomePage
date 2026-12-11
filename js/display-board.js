@@ -8,6 +8,15 @@ import { isKioskModeActive, setupKioskExitGesture } from "./utils/kiosk.js";
 import { AWARD_CATEGORIES } from "./utils/awards-catalogue.js";
 import { buildAwardsSlidePages } from "./utils/awards-slides.js";
 import {
+    DEFAULT_MAP_CENTRE,
+    buildMapSlideMarkup,
+    computeBoundsFromLocations,
+    destroyAllMapInstances,
+    mountMapSlide,
+    refreshActiveMapSize,
+    selectSlideLocations
+} from "./utils/map-slides.js";
+import {
     buildOrderedProgrammeActivityRows,
     computeSlideMotionTiming,
     createDisplayboardUpdateMonitor,
@@ -34,6 +43,8 @@ let currentSlides = [];
 let renderedSlides = [];
 let awardsDataCache = [];
 let awardsDataLoaded = false;
+let mapLocationsCache = [];
+let mapLocationsLoaded = false;
 const editPreviewPageMap = new Map();
 let currentIndex = 0;
 let slideInterval = null;
@@ -47,7 +58,7 @@ const updateMonitor = createDisplayboardUpdateMonitor({
     shouldDeferFn: () => editMode || Boolean(document.querySelector('dialog[open], .modal:not(.hidden), .programme-slide-container[data-temp-shifted="true"]')),
     pollIntervalMs: DISPLAY_CONFIG.UPDATE_POLL_INTERVAL_MS,
     onAssetVersionChanged: () => window.location.reload(),
-    onContentUpdated: () => Promise.all([loadGlobalConfig(), ensureAwardsLoaded(true)]).then(() => loadActiveSet()),
+    onContentUpdated: () => Promise.all([loadGlobalConfig(), ensureAwardsLoaded(true), ensureMapLocationsLoaded(true)]).then(() => loadActiveSet()),
     onDayRolledOver: () => loadProgrammeSlidesData()
 });
 
@@ -124,6 +135,10 @@ function renderDummySlide() {
                 <button class="dummy-slide-btn" data-action="openNewAwardsDialog">
                     <span class="material-symbols-outlined">military_tech</span>
                     <span>Awards Slide</span>
+                </button>
+                <button class="dummy-slide-btn" data-action="openNewMapDialog">
+                    <span class="material-symbols-outlined">map</span>
+                    <span>Area Map</span>
                 </button>
             </div>
         </div>`;
@@ -357,6 +372,13 @@ function renderSlide(slide) {
             content = renderProgrammeSlide(slide, data, titleHtml);
         } else if (slide.type === 'qr') {
             content = renderQRSlide(slide, data, titleHtml);
+        } else if (slide.type === 'map') {
+            return `
+                <div class="slide" id="slide-${slide.id}">
+                    ${renderSlideToolbar(slide)}
+                    ${buildMapSlideMarkup(slide, data, mapLocationsCache, editMode)}
+                </div>
+            `;
         }
 
         const toolbarHtml = renderSlideToolbar(slide);
@@ -389,6 +411,25 @@ async function ensureAwardsLoaded(forceRefresh = false) {
         awardsDataCache = [];
     }
     return awardsDataCache;
+}
+
+/**
+ * Ensures cached map locations are fetched from api/map_locations.php when needed for `map` slides.
+ *
+ * @param {boolean} [forceRefresh=false] - Whether to bypass the session cache.
+ * @returns {Promise<Array<Object>>}
+ */
+async function ensureMapLocationsLoaded(forceRefresh = false) {
+    if (mapLocationsLoaded && !forceRefresh) return mapLocationsCache;
+    try {
+        const res = await apiFetch('api/map_locations.php?action=list');
+        mapLocationsCache = Array.isArray(res?.locations) ? res.locations : [];
+        mapLocationsLoaded = true;
+    } catch (e) {
+        console.error('Failed to load map locations', e);
+        mapLocationsCache = [];
+    }
+    return mapLocationsCache;
 }
 
 /**
@@ -557,6 +598,9 @@ window.switchToSet = async function(setId, preserveIndex = false) {
     if (currentSlides.some(s => s.type === 'awards')) {
         await ensureAwardsLoaded();
     }
+    if (currentSlides.some(s => s.type === 'map')) {
+        await ensureMapLocationsLoaded();
+    }
     
     renderAllSlides();
 }
@@ -572,11 +616,13 @@ function renderAllSlides() {
     }
 
     renderedSlides = buildRenderedSlideItems(slidesToRender);
+    destroyAllMapInstances();
 
     if (renderedSlides.length === 0) {
         viewer.innerHTML = '<div class="slide active"><h1>No Slides Ready</h1><p>All active slides in this set currently have no scheduled items to display.</p></div>';
     } else {
         viewer.innerHTML = renderedSlides.map(item => item.html).join('');
+        mountRenderedMaps(slidesToRender);
     }
     
     // Now trigger async programme fetch
@@ -652,6 +698,7 @@ function showSlide(index) {
     if (activeSlide) {
         activeSlide.classList.add('active');
         cancelSlideLeaving(activeSlide);
+        refreshActiveMapSize(activeSlide);
     }
 
     document.querySelectorAll('.slide').forEach((el) => {
@@ -672,6 +719,7 @@ function scheduleSlideImageMotionSync() {
     if (slideMotionResizeTimer) clearTimeout(slideMotionResizeTimer);
     slideMotionResizeTimer = setTimeout(() => {
         syncAllSlideImageMotions(viewer);
+        refreshActiveMapSize();
     }, 150);
 }
 window.addEventListener('resize', scheduleSlideImageMotionSync);
@@ -1782,6 +1830,251 @@ document.getElementById('awards-slide-form')?.addEventListener('submit', async (
     awardsSlideDialog?.close('save');
 });
 
+// --- Area Map Slide Mounting, Detail Dialog & Settings Dialog ---
+const mapSlideDialog = document.getElementById('map-slide-dialog');
+const mapDetailDialog = document.getElementById('map-location-detail-dialog');
+let mapDetailWasPlaying = false;
+let mapPreviewInstance = null;
+let mapPreviewMarkersLayer = null;
+
+function mountRenderedMaps(slides) {
+    (slides || []).forEach((s) => {
+        if (s.type !== 'map') return;
+        const slideEl = document.getElementById(`slide-${s.id}`);
+        if (!slideEl) return;
+        try {
+            const data = JSON.parse(s.content || '{}');
+            mountMapSlide(slideEl, s, data, mapLocationsCache, {
+                onMarkerClick: openMapLocationDetailDialog
+            });
+        } catch (e) {
+            console.error('Failed to mount map slide', s.id, e);
+        }
+    });
+}
+
+function openMapLocationDetailDialog(loc) {
+    if (!mapDetailDialog || !loc) return;
+    const logoWrap = document.getElementById('map-detail-logo-wrap');
+    const catEl = document.getElementById('map-detail-category');
+    const titleEl = document.getElementById('map-detail-title');
+    const descEl = document.getElementById('map-detail-description');
+
+    if (logoWrap) {
+        const safeLogo = loc.logo_url ? sanitizeUrl(loc.logo_url) : '';
+        logoWrap.innerHTML = safeLogo
+            ? `<img src="${escapeHtml(safeLogo)}" alt="" class="map-detail-logo">`
+            : `<span class="map-featured-logo-fallback">${escapeHtml(loc.short_label || (loc.category || 'LOC').slice(0, 3).toUpperCase())}</span>`;
+    }
+    if (catEl) catEl.textContent = loc.category || 'Location';
+    if (titleEl) titleEl.textContent = loc.name || '';
+    if (descEl) {
+        descEl.innerHTML = loc.description
+            ? loc.description
+            : '<p class="text-muted">No description added for this location.</p>';
+    }
+
+    mapDetailWasPlaying = !isPaused && !editMode;
+    if (mapDetailWasPlaying && slideInterval) {
+        clearInterval(slideInterval);
+        slideInterval = null;
+    }
+    if (!mapDetailDialog.open) {
+        mapDetailDialog.showModal();
+    }
+}
+
+document.getElementById('btn-close-map-detail')?.addEventListener('click', () => {
+    mapDetailDialog?.close('close');
+});
+
+mapDetailDialog?.addEventListener('close', () => {
+    if (mapDetailWasPlaying && !isPaused && !editMode) {
+        startCarousel();
+    }
+    mapDetailWasPlaying = false;
+});
+
+function getCheckedMapDialogLocationIds() {
+    const checkboxes = document.querySelectorAll('#map-slide-locations-list input[type="checkbox"]:checked');
+    return Array.from(checkboxes).map((cb) => parseInt(cb.value, 10)).filter((id) => id > 0);
+}
+
+function refreshMapDialogPreviewPins() {
+    if (!mapPreviewInstance || typeof window.L === 'undefined') return;
+    if (!mapPreviewMarkersLayer) {
+        mapPreviewMarkersLayer = window.L.layerGroup().addTo(mapPreviewInstance);
+    }
+    mapPreviewMarkersLayer.clearLayers();
+    const checkedIds = getCheckedMapDialogLocationIds();
+    const selected = selectSlideLocations(mapLocationsCache, checkedIds);
+    selected.forEach((loc) => {
+        if (!Number.isFinite(Number(loc.latitude)) || !Number.isFinite(Number(loc.longitude))) return;
+        window.L.circleMarker([Number(loc.latitude), Number(loc.longitude)], {
+            radius: 7,
+            weight: 2,
+            fillOpacity: 0.85
+        }).bindTooltip(loc.short_label || loc.name).addTo(mapPreviewMarkersLayer);
+    });
+}
+
+function initMapDialogPreview(initialData) {
+    const previewEl = document.getElementById('map-slide-preview');
+    if (!previewEl || typeof window.L === 'undefined') return;
+
+    if (!mapPreviewInstance) {
+        mapPreviewInstance = window.L.map(previewEl, {
+            center: [DEFAULT_MAP_CENTRE.lat, DEFAULT_MAP_CENTRE.lng],
+            zoom: DEFAULT_MAP_CENTRE.zoom
+        });
+        const voyager = window.L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+            maxZoom: 19,
+            attribution: '&copy; OpenStreetMap &copy; CARTO'
+        });
+        voyager.on('tileerror', () => {
+            if (!mapPreviewInstance._osmFallbackAdded) {
+                mapPreviewInstance._osmFallbackAdded = true;
+                window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    maxZoom: 19,
+                    attribution: '&copy; OpenStreetMap'
+                }).addTo(mapPreviewInstance);
+            }
+        });
+        voyager.addTo(mapPreviewInstance);
+    }
+
+    refreshMapDialogPreviewPins();
+
+    setTimeout(() => {
+        if (!mapPreviewInstance) return;
+        mapPreviewInstance.invalidateSize({ animate: false });
+        const b = initialData?.bounds;
+        if (b && Number.isFinite(Number(b.north)) && Number.isFinite(Number(b.south)) && Number.isFinite(Number(b.east)) && Number.isFinite(Number(b.west))) {
+            mapPreviewInstance.fitBounds([[Number(b.south), Number(b.west)], [Number(b.north), Number(b.east)]], { animate: false });
+        } else if (initialData?.centre?.lat != null && initialData?.centre?.lng != null) {
+            mapPreviewInstance.setView([Number(initialData.centre.lat), Number(initialData.centre.lng)], Number(initialData.zoom || 10), { animate: false });
+        } else {
+            const selected = selectSlideLocations(mapLocationsCache, initialData?.locationIds || []);
+            const auto = computeBoundsFromLocations(selected);
+            if (auto) {
+                mapPreviewInstance.fitBounds([[auto.south, auto.west], [auto.north, auto.east]], { animate: false });
+            } else {
+                mapPreviewInstance.setView([DEFAULT_MAP_CENTRE.lat, DEFAULT_MAP_CENTRE.lng], DEFAULT_MAP_CENTRE.zoom, { animate: false });
+            }
+        }
+    }, 60);
+}
+
+async function openMapSlideDialog(slideId = null) {
+    if (!mapSlideDialog) return;
+    await ensureMapLocationsLoaded();
+
+    const existingSlide = slideId ? currentSlides.find((s) => s.id == slideId) : null;
+    const data = existingSlide ? JSON.parse(existingSlide.content || '{}') : {};
+
+    document.getElementById('map-slide-id').value = slideId ? String(slideId) : '';
+    document.getElementById('map-slide-title').value = data.title || 'Area Map';
+    document.getElementById('map-slide-show-labels').checked = data.showLabels !== false;
+    document.getElementById('map-slide-show-featured').checked = data.showFeaturedCard !== false;
+
+    const selectedSet = new Set(Array.isArray(data.locationIds) ? data.locationIds.map(Number) : []);
+    const listEl = document.getElementById('map-slide-locations-list');
+    if (listEl) {
+        if (mapLocationsCache.length === 0) {
+            listEl.innerHTML = '<p class="text-sm text-muted m-0">No locations found. Add locations in Admin &rarr; Squadron &rarr; Map Locations.</p>';
+        } else {
+            listEl.innerHTML = mapLocationsCache.map((loc) => {
+                const checked = selectedSet.size === 0 || selectedSet.has(Number(loc.id)) ? 'checked' : '';
+                return `
+                    <label class="awards-dialog-check">
+                        <input type="checkbox" value="${loc.id}" data-category="${escapeHtml(loc.category)}" ${checked}>
+                        <span>${escapeHtml(loc.name)} <small class="text-muted">(${escapeHtml(loc.category)})</small></span>
+                    </label>
+                `;
+            }).join('');
+        }
+    }
+
+    if (!mapSlideDialog.open) {
+        mapSlideDialog.showModal();
+    }
+    initMapDialogPreview(data);
+}
+
+document.getElementById('map-slide-locations-list')?.addEventListener('change', () => {
+    refreshMapDialogPreviewPins();
+});
+
+document.getElementById('map-dialog-category-actions')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-map-select]');
+    if (!btn) return;
+    const mode = btn.getAttribute('data-map-select');
+    const boxes = document.querySelectorAll('#map-slide-locations-list input[type="checkbox"]');
+    boxes.forEach((cb) => {
+        if (mode === 'all') cb.checked = true;
+        else if (mode === 'none') cb.checked = false;
+        else cb.checked = cb.getAttribute('data-category') === mode;
+    });
+    refreshMapDialogPreviewPins();
+});
+
+document.getElementById('btn-map-fit-selected')?.addEventListener('click', () => {
+    if (!mapPreviewInstance) return;
+    const checkedIds = getCheckedMapDialogLocationIds();
+    const selected = selectSlideLocations(mapLocationsCache, checkedIds);
+    const auto = computeBoundsFromLocations(selected);
+    if (auto) {
+        mapPreviewInstance.fitBounds([[auto.south, auto.west], [auto.north, auto.east]], { animate: false });
+    }
+});
+
+document.getElementById('btn-cancel-map-dialog')?.addEventListener('click', () => {
+    mapSlideDialog?.close('cancel');
+});
+
+document.getElementById('map-slide-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const slideId = document.getElementById('map-slide-id')?.value || '';
+    const title = document.getElementById('map-slide-title')?.value.trim() || 'Area Map';
+    const locationIds = getCheckedMapDialogLocationIds();
+    const showLabels = document.getElementById('map-slide-show-labels')?.checked !== false;
+    const showFeaturedCard = document.getElementById('map-slide-show-featured')?.checked !== false;
+
+    let centre = { lat: DEFAULT_MAP_CENTRE.lat, lng: DEFAULT_MAP_CENTRE.lng };
+    let zoom = DEFAULT_MAP_CENTRE.zoom;
+    let bounds = null;
+    if (mapPreviewInstance) {
+        const c = mapPreviewInstance.getCenter();
+        const b = mapPreviewInstance.getBounds();
+        centre = { lat: Number(c.lat.toFixed(6)), lng: Number(c.lng.toFixed(6)) };
+        zoom = mapPreviewInstance.getZoom();
+        bounds = {
+            north: Number(b.getNorth().toFixed(6)),
+            south: Number(b.getSouth().toFixed(6)),
+            east: Number(b.getEast().toFixed(6)),
+            west: Number(b.getWest().toFixed(6))
+        };
+    }
+
+    const payload = {
+        title,
+        locationIds,
+        centre,
+        zoom,
+        bounds,
+        autoFit: false,
+        showLabels,
+        showFeaturedCard
+    };
+
+    if (slideId) {
+        await updateSlide(slideId, 'map', payload);
+    } else {
+        await createSlide('map', payload);
+    }
+    mapSlideDialog?.close('save');
+});
+
 // Global Event Delegation
 document.addEventListener('click', (e) => {
     const target = e.target.closest('[data-action]');
@@ -1799,6 +2092,10 @@ document.addEventListener('click', (e) => {
         openAwardsSlideDialog(null);
     } else if (action === 'openAwardsSettings') {
         openAwardsSlideDialog(target.getAttribute('data-id'));
+    } else if (action === 'openNewMapDialog') {
+        openMapSlideDialog(null);
+    } else if (action === 'openMapSettings') {
+        openMapSlideDialog(target.getAttribute('data-id'));
     } else if (action === 'previewAwardsPage') {
         const id = String(target.getAttribute('data-id'));
         const delta = parseInt(target.getAttribute('data-delta') || '0', 10);

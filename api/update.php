@@ -192,6 +192,72 @@ try {
         $currentVersion = 11;
     }
 
+    if ($currentVersion < 12) {
+        // Version 12: Map locations, Org charts, Flights tables, and squadron/flights permissions
+        $pdo->exec("CREATE TABLE IF NOT EXISTS map_locations (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            short_label TEXT DEFAULT '',
+            category TEXT NOT NULL DEFAULT 'Squadron',
+            latitude REAL NOT NULL,
+            longitude REAL NOT NULL,
+            logo_url TEXT DEFAULT '',
+            is_home INTEGER NOT NULL DEFAULT 0,
+            description TEXT DEFAULT '',
+            sort_order INTEGER NOT NULL DEFAULT 0,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )");
+        $pdo->exec("CREATE INDEX IF NOT EXISTS idx_map_locations_category ON map_locations(category)");
+
+        $pdo->exec("CREATE TABLE IF NOT EXISTS org_charts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            subtitle TEXT DEFAULT '',
+            tiers_json TEXT NOT NULL DEFAULT '[]',
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )");
+
+        $pdo->exec("CREATE TABLE IF NOT EXISTS flights (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            position TEXT NOT NULL DEFAULT 'left' CHECK(position IN ('top','left','right','bottom')),
+            accent_color TEXT DEFAULT '',
+            sort_order INTEGER NOT NULL DEFAULT 0,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )");
+        $pdo->exec("CREATE INDEX IF NOT EXISTS idx_flights_position ON flights(position)");
+
+        $pdo->exec("CREATE TABLE IF NOT EXISTS flight_members (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            flight_id INTEGER NOT NULL,
+            member_type TEXT NOT NULL DEFAULT 'cadet' CHECK(member_type IN ('nco','cadet')),
+            rank TEXT NOT NULL DEFAULT 'Cdt',
+            display_name TEXT NOT NULL,
+            role_label TEXT DEFAULT '',
+            sort_order INTEGER NOT NULL DEFAULT 0,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (flight_id) REFERENCES flights(id) ON DELETE CASCADE
+        )");
+        $pdo->exec("CREATE INDEX IF NOT EXISTS idx_flight_members_flight ON flight_members(flight_id)");
+
+        $pdo->exec("INSERT OR IGNORE INTO permissions (name) VALUES ('edit_squadron_info'), ('edit_flights')");
+
+        $pdo->exec("INSERT OR IGNORE INTO role_permissions (role_id, permission_id)
+            SELECT r.id, p.id FROM roles r, permissions p
+            WHERE p.name = 'edit_squadron_info' AND r.name IN ('Admin', 'Staff')");
+
+        $pdo->exec("INSERT OR IGNORE INTO role_permissions (role_id, permission_id)
+            SELECT r.id, p.id FROM roles r, permissions p
+            WHERE p.name = 'edit_flights' AND r.name IN ('Admin', 'Staff', 'NCO')");
+
+        $pdo->exec("UPDATE settings SET value = '12' WHERE key = 'db_version'");
+        $currentVersion = 12;
+    }
+
 } catch (PDOException $e) {
     error_log("Database Update Error: " . $e->getMessage());
     die(IS_DEBUG ? "Database Update Error: " . $e->getMessage() : "Database Update Error.");

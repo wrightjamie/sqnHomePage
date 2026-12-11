@@ -143,6 +143,59 @@ try {
     $pdo->exec("CREATE INDEX IF NOT EXISTS idx_awards_date ON awards(awarded_date)");
     $pdo->exec("CREATE INDEX IF NOT EXISTS idx_awards_category ON awards(category)");
 
+    // Create map_locations table for Area Map slides
+    $pdo->exec("CREATE TABLE IF NOT EXISTS map_locations (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        short_label TEXT DEFAULT '',
+        category TEXT NOT NULL DEFAULT 'Squadron',
+        latitude REAL NOT NULL,
+        longitude REAL NOT NULL,
+        logo_url TEXT DEFAULT '',
+        is_home INTEGER NOT NULL DEFAULT 0,
+        description TEXT DEFAULT '',
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )");
+    $pdo->exec("CREATE INDEX IF NOT EXISTS idx_map_locations_category ON map_locations(category)");
+
+    // Create org_charts table for Org Chart slides
+    $pdo->exec("CREATE TABLE IF NOT EXISTS org_charts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        subtitle TEXT DEFAULT '',
+        tiers_json TEXT NOT NULL DEFAULT '[]',
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )");
+
+    // Create flights & flight_members tables for Flights slides
+    $pdo->exec("CREATE TABLE IF NOT EXISTS flights (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        position TEXT NOT NULL DEFAULT 'left' CHECK(position IN ('top','left','right','bottom')),
+        accent_color TEXT DEFAULT '',
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )");
+    $pdo->exec("CREATE INDEX IF NOT EXISTS idx_flights_position ON flights(position)");
+
+    $pdo->exec("CREATE TABLE IF NOT EXISTS flight_members (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        flight_id INTEGER NOT NULL,
+        member_type TEXT NOT NULL DEFAULT 'cadet' CHECK(member_type IN ('nco','cadet')),
+        rank TEXT NOT NULL DEFAULT 'Cdt',
+        display_name TEXT NOT NULL,
+        role_label TEXT DEFAULT '',
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (flight_id) REFERENCES flights(id) ON DELETE CASCADE
+    )");
+    $pdo->exec("CREATE INDEX IF NOT EXISTS idx_flight_members_flight ON flight_members(flight_id)");
+
     // Seed default roles and permissions if they don't exist
     $stmt = $pdo->query("SELECT COUNT(*) FROM roles");
     if ($stmt->fetchColumn() == 0) {
@@ -157,6 +210,8 @@ try {
             ('edit_programme'),
             ('edit_duties'),
             ('edit_awards'),
+            ('edit_squadron_info'),
+            ('edit_flights'),
             ('set_kiosk'),
             ('view_home'),
             ('view_displayboard'),
@@ -168,15 +223,15 @@ try {
         $pdo->exec("INSERT INTO role_permissions (role_id, permission_id)
             SELECT r.id, p.id FROM roles r, permissions p WHERE r.name = 'Admin'");
 
-        // Staff gets edit_slides, edit_home, edit_programme, edit_duties, edit_awards, set_kiosk and views
+        // Staff gets edit_slides, edit_home, edit_programme, edit_duties, edit_awards, edit_squadron_info, edit_flights, set_kiosk and views
         $pdo->exec("INSERT INTO role_permissions (role_id, permission_id)
             SELECT r.id, p.id FROM roles r, permissions p
-            WHERE r.name = 'Staff' AND p.name IN ('edit_slides', 'edit_home', 'edit_programme', 'edit_duties', 'edit_awards', 'set_kiosk', 'view_home', 'view_displayboard', 'view_programme', 'view_documents')");
+            WHERE r.name = 'Staff' AND p.name IN ('edit_slides', 'edit_home', 'edit_programme', 'edit_duties', 'edit_awards', 'edit_squadron_info', 'edit_flights', 'set_kiosk', 'view_home', 'view_displayboard', 'view_programme', 'view_documents')");
 
-        // NCO gets edit_duties and views
+        // NCO gets edit_duties, edit_flights and views
         $pdo->exec("INSERT INTO role_permissions (role_id, permission_id)
             SELECT r.id, p.id FROM roles r, permissions p
-            WHERE r.name = 'NCO' AND p.name IN ('edit_duties', 'view_home', 'view_displayboard', 'view_programme', 'view_documents')");
+            WHERE r.name = 'NCO' AND p.name IN ('edit_duties', 'edit_flights', 'view_home', 'view_displayboard', 'view_programme', 'view_documents')");
 
         // Guest gets views
         $pdo->exec("INSERT INTO role_permissions (role_id, permission_id)
