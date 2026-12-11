@@ -247,20 +247,11 @@ export function mountMapSlide(slideEl, slide, data, locations, options = {}) {
         attributionControl: true
     });
 
-    const voyager = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+    const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
-        attribution: '&copy; OpenStreetMap &copy; CARTO'
+        attribution: '&copy; OpenStreetMap contributors'
     });
-    voyager.on('tileerror', () => {
-        if (!map._osmFallbackAdded) {
-            map._osmFallbackAdded = true;
-            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                maxZoom: 19,
-                attribution: '&copy; OpenStreetMap'
-            }).addTo(map);
-        }
-    });
-    voyager.addTo(map);
+    osm.addTo(map);
 
     const showLabels = data?.showLabels !== false;
     for (const loc of selected) {

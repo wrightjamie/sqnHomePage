@@ -1994,20 +1994,10 @@ function initMapDialogPreview(initialData) {
             center: [DEFAULT_MAP_CENTRE.lat, DEFAULT_MAP_CENTRE.lng],
             zoom: DEFAULT_MAP_CENTRE.zoom
         });
-        const voyager = window.L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+        window.L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
             maxZoom: 19,
-            attribution: '&copy; OpenStreetMap &copy; CARTO'
-        });
-        voyager.on('tileerror', () => {
-            if (!mapPreviewInstance._osmFallbackAdded) {
-                mapPreviewInstance._osmFallbackAdded = true;
-                window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                    maxZoom: 19,
-                    attribution: '&copy; OpenStreetMap'
-                }).addTo(mapPreviewInstance);
-            }
-        });
-        voyager.addTo(mapPreviewInstance);
+            attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(mapPreviewInstance);
     }
 
     refreshMapDialogPreviewPins();

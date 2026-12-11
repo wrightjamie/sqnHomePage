@@ -80,20 +80,10 @@ function initPickerMap() {
         zoom: 6
     });
 
-    const voyager = window.L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+    window.L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
-        attribution: '&copy; OpenStreetMap &copy; CARTO'
-    });
-    voyager.on('tileerror', () => {
-        if (!pickerMap._osmFallbackAdded) {
-            pickerMap._osmFallbackAdded = true;
-            window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                maxZoom: 19,
-                attribution: '&copy; OpenStreetMap'
-            }).addTo(pickerMap);
-        }
-    });
-    voyager.addTo(pickerMap);
+        attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(pickerMap);
 
     pickerMap.on('click', (e) => {
         updateMarkerPosition(e.latlng.lat, e.latlng.lng, false);
