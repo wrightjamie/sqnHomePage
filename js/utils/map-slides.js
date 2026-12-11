@@ -85,10 +85,6 @@ export function buildMapSlideMarkup(slide, data, locations, editMode = false) {
            </div>`
         : `<h1>${escapeHtml(titleText)}</h1>`;
 
-    const settingsBtn = editMode
-        ? `<button type="button" class="btn-primary map-settings-btn" data-action="openMapSettings" data-id="${escapeHtml(slide.id)}" title="Map Slide Settings"><span class="material-symbols-outlined">tune</span></button>`
-        : '';
-
     const singleLoc = selected.length === 1 ? selected[0] : null;
     const showFeatured = Boolean(singleLoc && singleLoc.description && data?.showFeaturedCard !== false);
 
@@ -122,7 +118,6 @@ export function buildMapSlideMarkup(slide, data, locations, editMode = false) {
                 <div class="map-slide-title-group">
                     ${titleHtml}
                 </div>
-                ${settingsBtn ? `<div class="map-slide-header-meta">${settingsBtn}</div>` : ''}
             </header>
             <div class="map-slide-layout${showFeatured ? ' map-slide-layout--featured' : ''}">
                 <div class="map-slide-stage">

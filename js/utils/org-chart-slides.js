@@ -112,10 +112,6 @@ export function buildOrgChartSlideMarkup(slide, data, orgCharts, editMode = fals
            </div>`
         : `<h1>${escapeHtml(titleText)}</h1>`;
 
-    const settingsBtn = editMode
-        ? `<button type="button" class="btn-primary org-settings-btn" data-action="openOrgChartSettings" data-id="${escapeHtml(slide.id)}" title="Org Chart Slide Settings"><span class="material-symbols-outlined">tune</span></button>`
-        : '';
-
     let bodyHtml = '';
     if (!chart || !Array.isArray(chart.tiers) || chart.tiers.length === 0) {
         bodyHtml = `<div class="awards-empty-state"><span class="material-symbols-outlined">account_tree</span><p>No org chart selected or no members configured yet.</p></div>`;
@@ -139,7 +135,6 @@ export function buildOrgChartSlideMarkup(slide, data, orgCharts, editMode = fals
                     ${titleHtml}
                     ${subtitleText ? `<p class="org-slide-subtitle">${escapeHtml(subtitleText)}</p>` : ''}
                 </div>
-                ${settingsBtn ? `<div class="org-slide-header-meta">${settingsBtn}</div>` : ''}
             </header>
             <div class="org-slide-body">
                 ${bodyHtml}

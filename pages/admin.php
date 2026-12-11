@@ -357,13 +357,13 @@ require_once 'api/config.php';
 
                 <div id="subtab-map-locations" class="sub-tab-content hidden">
                     <div class="squadron-admin-grid">
-                        <form id="map-loc-form" class="card p-md flex-col gap-sm">
+                        <form id="map-loc-form" class="admin-form-card flex-col gap-sm">
                             <h3 id="map-loc-form-title" class="m-0">Add Map Location</h3>
                             <input type="hidden" id="map-loc-id">
                             <input type="hidden" id="map-loc-existing-logo">
 
-                            <div class="squadron-form-row">
-                                <label class="flex-1">
+                            <div class="admin-form-grid admin-form-grid--2col">
+                                <label>
                                     <span class="text-sm font-bold">Location Name</span>
                                     <input type="text" id="map-loc-name" required placeholder="e.g. 2459 (Poulton-le-Fylde) Sqn or RAF Cosford">
                                 </label>
@@ -373,8 +373,8 @@ require_once 'api/config.php';
                                 </label>
                             </div>
 
-                            <div class="squadron-form-row">
-                                <label class="flex-1">
+                            <div class="admin-form-grid admin-form-grid--3col">
+                                <label>
                                     <span class="text-sm font-bold">Category</span>
                                     <select id="map-loc-category">
                                         <option value="Squadron">Squadron</option>
@@ -387,7 +387,7 @@ require_once 'api/config.php';
                                     <span class="text-sm font-bold">Order</span>
                                     <input type="number" id="map-loc-sort-order" value="0" min="0" max="999">
                                 </label>
-                                <label class="flex-row align-center gap-xs pt-md">
+                                <label class="admin-checkbox-field" for="map-loc-is-home">
                                     <input type="checkbox" id="map-loc-is-home" class="w-auto m-0">
                                     <span class="text-sm font-bold">Home Location</span>
                                 </label>
@@ -395,23 +395,29 @@ require_once 'api/config.php';
 
                             <div>
                                 <span class="text-sm font-bold d-block mb-xs">Badge / Logo (Optional)</span>
-                                <input type="file" id="map-loc-logo-file" accept="image/*">
+                                <div class="admin-file-upload-row">
+                                    <label class="btn btn-secondary w-auto m-0" for="map-loc-logo-file">
+                                        <span class="material-symbols-outlined">upload</span> Choose Logo
+                                        <input type="file" id="map-loc-logo-file" accept="image/*" class="hidden">
+                                    </label>
+                                    <span id="map-loc-logo-filename" class="text-xs text-muted">No file chosen</span>
+                                </div>
                                 <div id="map-loc-logo-preview" class="flex-row align-center gap-sm mt-xs hidden"></div>
                             </div>
 
                             <div>
                                 <span class="text-sm font-bold d-block mb-xs">Find on Map (UK Postcode or Address, or click map)</span>
-                                <div class="flex-row gap-xs mb-xs">
-                                    <input type="text" id="map-loc-search" class="m-0 flex-1" placeholder="e.g. FY6 7HJ or RAF Cranwell">
-                                    <button type="button" id="btn-map-loc-search" class="btn btn-secondary w-auto m-0">Find</button>
+                                <div class="admin-form-grid admin-form-grid--search mb-xs">
+                                    <input type="text" id="map-loc-search" placeholder="e.g. FY6 7HJ or RAF Cranwell">
+                                    <button type="button" id="btn-map-loc-search" class="btn btn-secondary w-auto">Find</button>
                                 </div>
                                 <div id="admin-map-picker" class="admin-map-picker"></div>
-                                <div class="squadron-form-row mt-xs">
-                                    <label class="flex-1">
+                                <div class="admin-form-grid admin-form-grid--2col mt-xs">
+                                    <label>
                                         <span class="text-xs text-muted">Latitude</span>
                                         <input type="number" step="0.000001" id="map-loc-lat" required placeholder="53.845">
                                     </label>
-                                    <label class="flex-1">
+                                    <label>
                                         <span class="text-xs text-muted">Longitude</span>
                                         <input type="number" step="0.000001" id="map-loc-lng" required placeholder="-2.990">
                                     </label>
@@ -424,13 +430,13 @@ require_once 'api/config.php';
                             </div>
 
                             <div class="flex-row justify-end gap-sm mt-xs">
-                                <button type="button" id="btn-cancel-map-loc" class="btn btn-secondary w-auto hidden">Cancel</button>
-                                <button type="submit" class="btn btn-primary w-auto">Save Location</button>
+                                <button type="button" id="btn-cancel-map-loc" class="btn btn-secondary w-auto m-0 hidden">Cancel</button>
+                                <button type="submit" class="btn btn-primary w-auto m-0">Save Location</button>
                             </div>
                         </form>
 
-                        <div class="flex-col gap-sm">
-                            <div class="flex-row justify-between align-center">
+                        <div class="admin-form-card flex-col gap-sm">
+                            <div class="flex-row justify-between align-center flex-wrap gap-sm">
                                 <h3 class="m-0">Saved Locations</h3>
                                 <select id="map-loc-filter-category" class="w-auto m-0">
                                     <option value="all">All Categories</option>
@@ -461,32 +467,32 @@ require_once 'api/config.php';
                         <option value="Cdt"></option>
                     </datalist>
                     <div class="squadron-admin-grid">
-                        <form id="org-chart-form" class="card p-md flex-col gap-sm">
+                        <form id="org-chart-form" class="admin-form-card flex-col gap-sm">
                             <h3 id="org-chart-form-title" class="m-0">Create Org Chart</h3>
-                            <div class="squadron-form-row">
-                                <label class="flex-1">
+                            <div class="admin-form-grid admin-form-grid--2col">
+                                <label>
                                     <span class="text-sm font-bold">Chart Name</span>
                                     <input type="text" id="org-chart-name" required placeholder="e.g. Squadron Staff, Cadet NCO Team, Wing Staff">
                                 </label>
-                                <label class="flex-1">
+                                <label>
                                     <span class="text-sm font-bold">Subtitle (Optional)</span>
                                     <input type="text" id="org-chart-subtitle" placeholder="e.g. 2459 (Poulton-le-Fylde) Squadron">
                                 </label>
                             </div>
 
-                            <div class="flex-row justify-between align-center">
+                            <div class="flex-row justify-between align-center mt-xs">
                                 <span class="text-sm font-bold">Hierarchy Tiers</span>
                                 <button type="button" id="btn-add-org-tier" class="btn btn-sm btn-secondary w-auto m-0">+ Add Tier</button>
                             </div>
-                            <div id="org-tiers-editor" class="flex-col gap-sm"></div>
+                            <div id="org-tiers-editor" class="flex-col gap-md"></div>
 
                             <div class="flex-row justify-end gap-sm mt-xs">
-                                <button type="button" id="btn-cancel-org-chart" class="btn btn-secondary w-auto hidden">Cancel</button>
-                                <button type="submit" class="btn btn-primary w-auto">Save Org Chart</button>
+                                <button type="button" id="btn-cancel-org-chart" class="btn btn-secondary w-auto m-0 hidden">Cancel</button>
+                                <button type="submit" class="btn btn-primary w-auto m-0">Save Org Chart</button>
                             </div>
                         </form>
 
-                        <div class="flex-col gap-sm">
+                        <div class="admin-form-card flex-col gap-sm">
                             <h3 class="m-0">Saved Org Charts</h3>
                             <div id="org-charts-list" class="flex-col gap-xs"></div>
                         </div>
@@ -494,11 +500,11 @@ require_once 'api/config.php';
                 </div>
 
                 <div id="subtab-flights" class="sub-tab-content hidden">
-                    <form id="flight-edit-form" class="card p-md mb-md flex-col gap-sm">
+                    <form id="flight-edit-form" class="admin-form-card mb-lg flex-col gap-sm">
                         <h3 id="flight-form-title" class="m-0">Add Flight / Group</h3>
                         <input type="hidden" id="flight-edit-id">
-                        <div class="squadron-form-row">
-                            <label class="flex-1">
+                        <div class="admin-form-grid admin-form-grid--flight">
+                            <label>
                                 <span class="text-sm font-bold">Flight / Group Name</span>
                                 <input type="text" id="flight-edit-name" required placeholder="e.g. SNCO Team, Tornado, Typhoon, Lightning">
                             </label>
@@ -524,11 +530,13 @@ require_once 'api/config.php';
                                 <span class="text-sm font-bold">Order</span>
                                 <input type="number" id="flight-edit-order" value="0" min="0" max="99">
                             </label>
-                            <button type="button" id="btn-cancel-flight-edit" class="btn btn-secondary w-auto hidden">Cancel</button>
-                            <button type="submit" class="btn btn-primary w-auto">Save Flight</button>
+                            <div class="flex-row gap-xs align-center">
+                                <button type="button" id="btn-cancel-flight-edit" class="btn btn-secondary w-auto m-0 hidden">Cancel</button>
+                                <button type="submit" class="btn btn-primary w-auto m-0">Save Flight</button>
+                            </div>
                         </div>
                     </form>
-                    <div id="flights-admin-cards" class="flex-col gap-md"></div>
+                    <div id="flights-admin-cards" class="flex-col gap-lg"></div>
                 </div>
             </div> <!-- End tab-squadron -->
 

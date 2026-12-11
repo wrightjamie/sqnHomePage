@@ -86,61 +86,67 @@ function renderFlightsAdmin() {
                 </div>
             `).join('');
 
+        const accent = ['gold', 'deep-blue', 'light-blue', 'red'].includes(flight.accent_color)
+            ? flight.accent_color
+            : 'deep-blue';
+
         return `
-            <div class="card p-md flex-col gap-sm" data-flight-card="${flight.id}">
-                <div class="flex-row justify-between align-center flex-wrap gap-sm">
+            <section class="flight-admin-card flight-admin-card--${escapeHtml(accent)}" data-flight-card="${flight.id}">
+                <div class="flight-admin-card-head">
                     <div class="flex-row align-center gap-xs flex-wrap">
                         <h3 class="m-0">${escapeHtml(flight.name)}</h3>
                         <span class="squadron-pill">${escapeHtml(POSITION_LABELS[flight.position] || flight.position)}</span>
                         <span class="text-xs text-muted">${flight.ncos.length} NCOs &middot; ${flight.cadets.length} Cadets</span>
                     </div>
                     <div class="flex-row gap-xs">
-                        <button type="button" class="btn btn-sm btn-secondary" data-flight-edit="${flight.id}">Edit</button>
-                        <button type="button" class="btn btn-sm btn-danger" data-flight-delete="${flight.id}">Delete</button>
+                        <button type="button" class="btn btn-sm btn-secondary m-0" data-flight-edit="${flight.id}">Edit</button>
+                        <button type="button" class="btn btn-sm btn-danger m-0" data-flight-delete="${flight.id}">Delete</button>
                     </div>
                 </div>
 
-                <div class="flight-admin-columns">
-                    <div class="flight-admin-section">
-                        <h4 class="m-0 mb-xs text-sm">Flight NCOs</h4>
-                        <div class="flex-col gap-xs mb-xs">${ncosHtml}</div>
-                        <form class="flight-add-member-form" data-add-member="${flight.id}" data-member-type="nco">
-                            <select class="m-0" data-nco-quickfill>
-                                ${ncoQuickOptions}
-                            </select>
-                            <div class="squadron-form-row">
-                                <select name="rank" class="m-0 w-auto">
-                                    <option value="CWO">CWO</option>
-                                    <option value="FS">FS</option>
-                                    <option value="Sgt" selected>Sgt</option>
-                                    <option value="Cpl">Cpl</option>
+                <div class="flight-admin-card-body">
+                    <div class="flight-admin-columns">
+                        <div class="flight-admin-section">
+                            <h4 class="m-0 mb-xs text-sm">Flight NCOs</h4>
+                            <div class="flex-col gap-xs mb-sm">${ncosHtml}</div>
+                            <form class="flight-add-member-form flex-col gap-xs" data-add-member="${flight.id}" data-member-type="nco">
+                                <select class="m-0" data-nco-quickfill>
+                                    ${ncoQuickOptions}
                                 </select>
-                                <input type="text" name="display_name" class="m-0 flex-1" required placeholder="I. Surname">
-                                <input type="text" name="role_label" class="m-0 flex-1" placeholder="Role (optional)">
-                                <button type="submit" class="btn btn-sm btn-primary w-auto m-0">Add NCO</button>
-                            </div>
-                        </form>
-                    </div>
-
-                    <div class="flight-admin-section">
-                        <h4 class="m-0 mb-xs text-sm">Cadets</h4>
-                        <div class="flight-admin-cadets-scroll flex-col gap-xs mb-xs">${cadetsHtml}</div>
-                        <form class="flight-add-member-form" data-add-member="${flight.id}" data-member-type="cadet">
-                            <div class="squadron-form-row">
-                                <input type="text" name="display_name" class="m-0 flex-1" required placeholder="Add cadet (e.g. A. Smith)">
-                                <button type="submit" class="btn btn-sm btn-primary w-auto m-0">Add Cadet</button>
-                            </div>
-                        </form>
-                        <details class="mt-xs">
-                            <summary class="text-xs font-bold cursor-pointer">Bulk Paste Cadets</summary>
-                            <form class="flex-col gap-xs mt-xs" data-bulk-cadets="${flight.id}">
-                                <textarea name="names_text" rows="3" class="m-0" placeholder="One cadet per line (e.g. Alice Smith or A. Smith)"></textarea>
-                                <button type="submit" class="btn btn-sm btn-secondary w-auto m-0">Add All</button>
+                                <div class="admin-form-grid admin-form-grid--nco-add">
+                                    <select name="rank">
+                                        <option value="CWO">CWO</option>
+                                        <option value="FS">FS</option>
+                                        <option value="Sgt" selected>Sgt</option>
+                                        <option value="Cpl">Cpl</option>
+                                    </select>
+                                    <input type="text" name="display_name" required placeholder="I. Surname">
+                                    <input type="text" name="role_label" placeholder="Role (optional)">
+                                    <button type="submit" class="btn btn-sm btn-primary w-auto">Add NCO</button>
+                                </div>
                             </form>
-                        </details>
+                        </div>
+
+                        <div class="flight-admin-section">
+                            <h4 class="m-0 mb-xs text-sm">Cadets</h4>
+                            <div class="flight-admin-cadets-scroll flex-col gap-xs mb-sm">${cadetsHtml}</div>
+                            <form class="flight-add-member-form" data-add-member="${flight.id}" data-member-type="cadet">
+                                <div class="admin-form-grid admin-form-grid--search">
+                                    <input type="text" name="display_name" required placeholder="Add cadet (e.g. A. Smith)">
+                                    <button type="submit" class="btn btn-sm btn-primary w-auto">Add Cadet</button>
+                                </div>
+                            </form>
+                            <details class="mt-xs">
+                                <summary class="text-xs font-bold cursor-pointer">Bulk Paste Cadets</summary>
+                                <form class="flex-col gap-xs mt-xs" data-bulk-cadets="${flight.id}">
+                                    <textarea name="names_text" rows="3" class="m-0" placeholder="One cadet per line (e.g. Alice Smith or A. Smith)"></textarea>
+                                    <button type="submit" class="btn btn-sm btn-secondary w-auto m-0">Add All</button>
+                                </form>
+                            </details>
+                        </div>
                     </div>
                 </div>
-            </div>
+            </section>
         `;
     }).join('');
 }

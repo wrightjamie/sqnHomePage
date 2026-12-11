@@ -985,6 +985,90 @@ dialog.programme-rename-dialog h2 {
     color: var(--color-text);
 }
 
+/* Common Admin Form Card & Grid (shared with Squadron & Awards) */
+.admin-form-card {
+    background: #fafafa;
+    border: 1px solid #d0d7de;
+    border-radius: 0.5rem;
+    padding: var(--space-md);
+}
+
+.admin-form-grid {
+    display: grid;
+    gap: var(--space-sm);
+    align-items: end;
+}
+
+.admin-form-grid--2col {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.admin-form-grid--3col {
+    grid-template-columns: minmax(0, 1.3fr) minmax(5rem, 0.6fr) auto;
+}
+
+.admin-form-grid--search {
+    grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.admin-form-grid--flight {
+    grid-template-columns: minmax(12rem, 1.5fr) minmax(9rem, 1fr) minmax(8rem, 0.85fr) minmax(4.5rem, 0.45fr) auto;
+}
+
+.admin-form-grid--nco-add {
+    grid-template-columns: 5.5rem minmax(7rem, 1fr) minmax(7rem, 1fr) auto;
+}
+
+@media (max-width: 800px) {
+    .admin-form-grid--2col,
+    .admin-form-grid--3col,
+    .admin-form-grid--flight,
+    .admin-form-grid--nco-add {
+        grid-template-columns: 1fr;
+    }
+}
+
+.admin-form-grid input,
+.admin-form-grid select,
+.admin-form-grid button,
+.squadron-form-row input,
+.squadron-form-row select,
+.squadron-form-row button {
+    margin-bottom: 0;
+    min-height: 2.5rem;
+    box-sizing: border-box;
+}
+
+.admin-form-grid label > span {
+    display: block;
+    margin-bottom: 0.25rem;
+}
+
+.admin-checkbox-field {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.5rem;
+    padding: 0 0.75rem;
+    background: var(--raf-white);
+    border: 1px solid #ccc;
+    border-radius: 0.25rem;
+    cursor: pointer;
+    box-sizing: border-box;
+}
+
+.admin-checkbox-field > span {
+    margin-bottom: 0 !important;
+    white-space: nowrap;
+}
+
+.admin-file-upload-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    flex-wrap: wrap;
+}
+
 /* Squadron Tab: Map Locations, Org Charts & Flights */
 .squadron-admin-grid {
     display: grid;
@@ -1073,13 +1157,13 @@ dialog.programme-rename-dialog h2 {
 }
 
 .org-editor-tier {
-    border: 1px solid #d0d7de;
+    border: 1px solid #cbd5e1;
     border-radius: 0.5rem;
-    padding: var(--space-sm);
+    padding: var(--space-md);
     background: #f8fafc;
     display: flex;
     flex-direction: column;
-    gap: var(--space-xs);
+    gap: var(--space-sm);
 }
 
 .org-editor-tier-head {
@@ -1087,12 +1171,44 @@ dialog.programme-rename-dialog h2 {
     gap: var(--space-xs);
     align-items: center;
     flex-wrap: wrap;
+    padding-bottom: var(--space-sm);
+    margin-bottom: var(--space-xs);
+    border-bottom: 2px solid #cbd5e1;
+}
+
+.org-editor-tier-head input,
+.org-editor-tier-head select,
+.org-editor-tier-head button {
+    min-height: 2.35rem;
+    box-sizing: border-box;
+}
+
+.org-editor-members-wrap {
+    padding-left: var(--space-md);
+    border-left: 3px solid color-mix(in srgb, var(--color-primary) 30%, transparent);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+}
+
+.org-editor-members-label {
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--color-muted);
+}
+
+.org-editor-members-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
 }
 
 .org-editor-member {
     border: 1px solid #e1e4e8;
     border-radius: 0.375rem;
-    padding: var(--space-xs);
+    padding: var(--space-sm);
     background: var(--raf-white);
     display: flex;
     flex-direction: column;
@@ -1101,13 +1217,17 @@ dialog.programme-rename-dialog h2 {
 
 .org-editor-member-fields {
     display: grid;
-    grid-template-columns: 5.5rem 1fr 1fr 0.85fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-xs);
+}
+
+.org-editor-member-fields input {
+    margin-bottom: 0;
 }
 
 @media (max-width: 700px) {
     .org-editor-member-fields {
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: 1fr;
     }
 }
 
@@ -1116,6 +1236,36 @@ dialog.programme-rename-dialog h2 {
     align-items: center;
     gap: var(--space-xs);
     flex-wrap: wrap;
+}
+
+.flight-admin-card {
+    --flight-card-accent: var(--raf-nav-1);
+    background: var(--raf-white);
+    border: 1px solid #cbd5e1;
+    border-top: 5px solid var(--flight-card-accent);
+    border-radius: 0.6rem;
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--raf-deep-blue) 8%, transparent);
+    overflow: hidden;
+}
+
+.flight-admin-card--gold { --flight-card-accent: var(--raf-gold); }
+.flight-admin-card--deep-blue { --flight-card-accent: var(--raf-nav-1); }
+.flight-admin-card--light-blue { --flight-card-accent: var(--raf-nav-2); }
+.flight-admin-card--red { --flight-card-accent: var(--raf-logo-1); }
+
+.flight-admin-card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-sm);
+    padding: var(--space-sm) var(--space-md);
+    background: color-mix(in srgb, var(--flight-card-accent) 10%, #f8fafc);
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.flight-admin-card-body {
+    padding: var(--space-md);
 }
 
 .flight-admin-columns {

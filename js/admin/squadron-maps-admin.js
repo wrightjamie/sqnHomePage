@@ -151,6 +151,7 @@ function resetForm() {
     if (getEl('map-loc-existing-logo')) getEl('map-loc-existing-logo').value = '';
     if (getEl('map-loc-form-title')) getEl('map-loc-form-title').textContent = 'Add Map Location';
     if (getEl('btn-cancel-map-loc')) getEl('btn-cancel-map-loc').classList.add('hidden');
+    if (getEl('map-loc-logo-filename')) getEl('map-loc-logo-filename').textContent = 'No file chosen';
     if (getEl('map-loc-logo-preview')) {
         getEl('map-loc-logo-preview').innerHTML = '';
         getEl('map-loc-logo-preview').classList.add('hidden');
@@ -173,6 +174,7 @@ function populateForm(loc) {
     getEl('map-loc-existing-logo').value = loc.logo_url || '';
     getEl('map-loc-sort-order').value = loc.sort_order ?? 0;
     getEl('map-loc-form-title').textContent = `Edit: ${loc.name}`;
+    if (getEl('map-loc-logo-filename')) getEl('map-loc-logo-filename').textContent = loc.logo_url ? 'Existing logo' : 'No file chosen';
     getEl('btn-cancel-map-loc')?.classList.remove('hidden');
 
     const preview = getEl('map-loc-logo-preview');
@@ -285,6 +287,12 @@ export function initMapLocationsAdmin() {
     getEl('map-loc-lng')?.addEventListener('change', syncInputsToMap);
 
     getEl('btn-cancel-map-loc')?.addEventListener('click', resetForm);
+    getEl('map-loc-logo-file')?.addEventListener('change', (e) => {
+        const nameEl = getEl('map-loc-logo-filename');
+        if (nameEl) {
+            nameEl.textContent = e.target.files?.[0]?.name || 'No file chosen';
+        }
+    });
     getEl('map-loc-filter-category')?.addEventListener('change', renderLocationsList);
 
     getEl('map-loc-list')?.addEventListener('click', async (e) => {

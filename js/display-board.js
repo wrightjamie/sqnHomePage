@@ -185,8 +185,18 @@ function renderSlideTitle(slide, data) {
  */
 function renderSlideToolbar(slide) {
     if (!editMode) return '';
+    const settingsActionMap = {
+        map: 'openMapSettings',
+        org_chart: 'openOrgChartSettings',
+        flights: 'openFlightsSettings'
+    };
+    const settingsAction = settingsActionMap[slide.type];
+    const settingsBtn = settingsAction
+        ? `<button class="btn-primary" data-action="${settingsAction}" data-id="${slide.id}" title="Slide Settings"><span class="material-symbols-outlined">tune</span></button>`
+        : '';
     return `
         <div class="edit-toolbar">
+            ${settingsBtn}
             <button class="btn-secondary" data-action="openReorderModal" title="Reorder Slides"><span class="material-symbols-outlined">format_list_numbered</span></button>
             <button class="btn-primary" data-action="deleteSlide" data-id="${slide.id}" title="Delete Slide"><span class="material-symbols-outlined">delete</span></button>
         </div>`;

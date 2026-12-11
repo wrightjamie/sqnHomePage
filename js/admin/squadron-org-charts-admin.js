@@ -121,12 +121,15 @@ function renderTiersEditor() {
                     <button type="button" class="btn btn-sm btn-secondary" data-org-action="moveTierDown" data-tier="${tIdx}" title="Move Tier Down">&darr;</button>
                     <button type="button" class="btn btn-sm btn-danger" data-org-action="removeTier" data-tier="${tIdx}" title="Delete Tier">Delete Tier</button>
                 </div>
-                <div class="flex-col gap-xs">
-                    ${membersHtml}
-                </div>
-                <div class="flex-row align-center gap-xs flex-wrap mt-xs">
-                    <button type="button" class="btn btn-sm btn-secondary w-auto m-0" data-org-action="addMember" data-tier="${tIdx}">+ Add Person</button>
-                    <select class="m-0 w-auto" data-org-quickfill="${tIdx}">${quickFillOptions}</select>
+                <div class="org-editor-members-wrap">
+                    <div class="org-editor-members-label">Staff / Members in this Tier</div>
+                    <div class="org-editor-members-list">
+                        ${membersHtml}
+                    </div>
+                    <div class="flex-row align-center gap-xs flex-wrap mt-xs">
+                        <button type="button" class="btn btn-sm btn-secondary w-auto m-0" data-org-action="addMember" data-tier="${tIdx}">+ Add Person</button>
+                        <select class="m-0 w-auto" data-org-quickfill="${tIdx}">${quickFillOptions}</select>
+                    </div>
                 </div>
             </div>
         `;

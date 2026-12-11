@@ -11,16 +11,11 @@ function renderFlightHeader(slide, data, editMode) {
            </div>`
         : `<h1>${escapeHtml(titleText)}</h1>`;
 
-    const settingsBtn = editMode
-        ? `<button type="button" class="btn-primary flights-settings-btn" data-action="openFlightsSettings" data-id="${escapeHtml(slide.id)}" title="Flights Slide Settings"><span class="material-symbols-outlined">tune</span></button>`
-        : '';
-
     return `
         <header class="flights-slide-header">
             <div class="flights-slide-title-group">
                 ${titleHtml}
             </div>
-            ${settingsBtn ? `<div class="flights-slide-header-meta">${settingsBtn}</div>` : ''}
         </header>
     `;
 }
