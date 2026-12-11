@@ -466,9 +466,27 @@ require_once 'api/config.php';
                         <option value="Cpl"></option>
                         <option value="Cdt"></option>
                     </datalist>
-                    <div class="squadron-admin-grid">
-                        <form id="org-chart-form" class="admin-form-card flex-col gap-sm">
-                            <h3 id="org-chart-form-title" class="m-0">Create Org Chart</h3>
+                    <div id="org-charts-list-view" class="admin-form-card flex-col gap-sm">
+                        <div class="flex-row justify-between align-center flex-wrap gap-sm">
+                            <h3 class="m-0">Saved Org Charts</h3>
+                            <button type="button" id="btn-new-org-chart" class="btn btn-primary w-auto m-0">
+                                <span class="material-symbols-outlined">add</span> New Org Chart
+                            </button>
+                        </div>
+                        <div id="org-charts-list" class="flex-col gap-sm"></div>
+                    </div>
+
+                    <div id="org-chart-editor-view" class="hidden">
+                        <form id="org-chart-form" class="admin-form-card flex-col gap-md">
+                            <div class="flex-row justify-between align-center flex-wrap gap-sm">
+                                <div class="flex-row align-center gap-sm flex-wrap">
+                                    <button type="button" id="btn-back-org-charts" class="btn btn-secondary w-auto m-0">
+                                        <span class="material-symbols-outlined">arrow_back</span> Back to Org Charts
+                                    </button>
+                                    <h3 id="org-chart-form-title" class="m-0">Create Org Chart</h3>
+                                </div>
+                            </div>
+
                             <div class="admin-form-grid admin-form-grid--2col">
                                 <label>
                                     <span class="text-sm font-bold">Chart Name</span>
@@ -487,15 +505,10 @@ require_once 'api/config.php';
                             <div id="org-tiers-editor" class="flex-col gap-md"></div>
 
                             <div class="flex-row justify-end gap-sm mt-xs">
-                                <button type="button" id="btn-cancel-org-chart" class="btn btn-secondary w-auto m-0 hidden">Cancel</button>
+                                <button type="button" id="btn-cancel-org-chart" class="btn btn-secondary w-auto m-0">Cancel</button>
                                 <button type="submit" class="btn btn-primary w-auto m-0">Save Org Chart</button>
                             </div>
                         </form>
-
-                        <div class="admin-form-card flex-col gap-sm">
-                            <h3 class="m-0">Saved Org Charts</h3>
-                            <div id="org-charts-list" class="flex-col gap-xs"></div>
-                        </div>
                     </div>
                 </div>
 

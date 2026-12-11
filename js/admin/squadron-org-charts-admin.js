@@ -35,6 +35,16 @@ function createEmptyTier(title = '', accent = 'deep-blue') {
     };
 }
 
+function showListView() {
+    getEl('org-charts-list-view')?.classList.remove('hidden');
+    getEl('org-chart-editor-view')?.classList.add('hidden');
+}
+
+function showEditorView() {
+    getEl('org-charts-list-view')?.classList.add('hidden');
+    getEl('org-chart-editor-view')?.classList.remove('hidden');
+}
+
 function resetEditor() {
     editingState = {
         id: 0,
@@ -45,7 +55,6 @@ function resetEditor() {
     if (getEl('org-chart-form-title')) getEl('org-chart-form-title').textContent = 'Create Org Chart';
     if (getEl('org-chart-name')) getEl('org-chart-name').value = '';
     if (getEl('org-chart-subtitle')) getEl('org-chart-subtitle').value = '';
-    getEl('btn-cancel-org-chart')?.classList.add('hidden');
     renderTiersEditor();
 }
 
@@ -61,12 +70,8 @@ function loadChartIntoEditor(chart, asDuplicate = false) {
     getEl('org-chart-form-title').textContent = asDuplicate ? 'Duplicate Org Chart' : `Edit: ${chart.name}`;
     getEl('org-chart-name').value = editingState.name;
     getEl('org-chart-subtitle').value = editingState.subtitle;
-    if (!asDuplicate) {
-        getEl('btn-cancel-org-chart')?.classList.remove('hidden');
-    } else {
-        getEl('btn-cancel-org-chart')?.classList.add('hidden');
-    }
     renderTiersEditor();
+    showEditorView();
 }
 
 function renderTiersEditor() {
@@ -202,6 +207,7 @@ export async function loadOrgChartsAdmin() {
 }
 
 export function refreshOrgChartsAdmin() {
+    showListView();
     loadOrgChartsAdmin();
 }
 
@@ -209,13 +215,28 @@ export function initOrgChartsAdmin() {
     if (initialized) return;
     initialized = true;
     resetEditor();
+    showListView();
+
+    getEl('btn-new-org-chart')?.addEventListener('click', () => {
+        resetEditor();
+        showEditorView();
+        getEl('org-chart-name')?.focus();
+    });
+
+    getEl('btn-back-org-charts')?.addEventListener('click', () => {
+        resetEditor();
+        showListView();
+    });
 
     getEl('btn-add-org-tier')?.addEventListener('click', () => {
         editingState.tiers.push(createEmptyTier('', 'deep-blue'));
         renderTiersEditor();
     });
 
-    getEl('btn-cancel-org-chart')?.addEventListener('click', resetEditor);
+    getEl('btn-cancel-org-chart')?.addEventListener('click', () => {
+        resetEditor();
+        showListView();
+    });
 
     const tiersEl = getEl('org-tiers-editor');
     tiersEl?.addEventListener('input', (e) => {
@@ -348,6 +369,7 @@ export function initOrgChartsAdmin() {
             Toast.show('Org chart saved', 'success');
             resetEditor();
             await loadOrgChartsAdmin();
+            showListView();
         } catch (err) {
             Toast.show('Failed to save org chart: ' + err.message, 'error');
         }

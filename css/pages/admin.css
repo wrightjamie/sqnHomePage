@@ -1217,7 +1217,7 @@ dialog.programme-rename-dialog h2 {
 
 .org-editor-member-fields {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: 7rem minmax(10rem, 1fr) minmax(12rem, 1.3fr) minmax(9rem, 0.9fr);
     gap: var(--space-xs);
 }
 
@@ -1225,7 +1225,13 @@ dialog.programme-rename-dialog h2 {
     margin-bottom: 0;
 }
 
-@media (max-width: 700px) {
+@media (max-width: 900px) {
+    .org-editor-member-fields {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
     .org-editor-member-fields {
         grid-template-columns: 1fr;
     }
