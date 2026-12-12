@@ -484,7 +484,11 @@ require_once 'api/config.php';
                                         <span class="material-symbols-outlined">arrow_back</span> Back to Org Charts
                                     </button>
                                     <h3 id="org-chart-form-title" class="m-0">Create Org Chart</h3>
+                                    <span id="org-chart-save-status" class="squadron-pill hidden">Unsaved changes</span>
                                 </div>
+                                <button type="submit" class="btn btn-primary w-auto m-0">
+                                    <span class="material-symbols-outlined">save</span> Save Chart
+                                </button>
                             </div>
 
                             <div class="admin-form-grid admin-form-grid--2col">
@@ -505,8 +509,10 @@ require_once 'api/config.php';
                             <div id="org-tiers-editor" class="flex-col gap-md"></div>
 
                             <div class="flex-row justify-end gap-sm mt-xs">
-                                <button type="button" id="btn-cancel-org-chart" class="btn btn-secondary w-auto m-0">Cancel</button>
-                                <button type="submit" class="btn btn-primary w-auto m-0">Save Org Chart</button>
+                                <button type="button" id="btn-cancel-org-chart" class="btn btn-secondary w-auto m-0">Back to List</button>
+                                <button type="submit" class="btn btn-primary w-auto m-0">
+                                    <span class="material-symbols-outlined">save</span> Save Chart
+                                </button>
                             </div>
                         </form>
                     </div>

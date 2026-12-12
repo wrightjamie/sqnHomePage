@@ -45,6 +45,12 @@ function showEditorView() {
     getEl('org-chart-editor-view')?.classList.remove('hidden');
 }
 
+function setDirty(dirty) {
+    const statusEl = getEl('org-chart-save-status');
+    if (!statusEl) return;
+    statusEl.classList.toggle('hidden', !dirty);
+}
+
 function resetEditor() {
     editingState = {
         id: 0,
@@ -55,6 +61,7 @@ function resetEditor() {
     if (getEl('org-chart-form-title')) getEl('org-chart-form-title').textContent = 'Create Org Chart';
     if (getEl('org-chart-name')) getEl('org-chart-name').value = '';
     if (getEl('org-chart-subtitle')) getEl('org-chart-subtitle').value = '';
+    setDirty(false);
     renderTiersEditor();
 }
 
@@ -70,6 +77,7 @@ function loadChartIntoEditor(chart, asDuplicate = false) {
     getEl('org-chart-form-title').textContent = asDuplicate ? 'Duplicate Org Chart' : `Edit: ${chart.name}`;
     getEl('org-chart-name').value = editingState.name;
     getEl('org-chart-subtitle').value = editingState.subtitle;
+    setDirty(asDuplicate);
     renderTiersEditor();
     showEditorView();
 }
@@ -131,9 +139,14 @@ function renderTiersEditor() {
                     <div class="org-editor-members-list">
                         ${membersHtml}
                     </div>
-                    <div class="flex-row align-center gap-xs flex-wrap mt-xs">
-                        <button type="button" class="btn btn-sm btn-secondary w-auto m-0" data-org-action="addMember" data-tier="${tIdx}">+ Add Person</button>
-                        <select class="m-0 w-auto" data-org-quickfill="${tIdx}">${quickFillOptions}</select>
+                    <div class="flex-row justify-between align-center gap-xs flex-wrap mt-xs">
+                        <div class="flex-row align-center gap-xs flex-wrap">
+                            <button type="button" class="btn btn-sm btn-secondary w-auto m-0" data-org-action="addMember" data-tier="${tIdx}">+ Add Person</button>
+                            <select class="m-0 w-auto" data-org-quickfill="${tIdx}">${quickFillOptions}</select>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-primary w-auto m-0" data-org-action="saveTier" data-tier="${tIdx}">
+                            <span class="material-symbols-outlined">save</span> Save Tier
+                        </button>
                     </div>
                 </div>
             </div>
@@ -211,11 +224,58 @@ export function refreshOrgChartsAdmin() {
     loadOrgChartsAdmin();
 }
 
+async function saveCurrentOrgChart({ stayInEditor = true, message = 'Org chart saved' } = {}) {
+    const name = getEl('org-chart-name')?.value.trim() || '';
+    if (!name) {
+        Toast.show('Please enter an org chart name first', 'error');
+        getEl('org-chart-name')?.focus();
+        return false;
+    }
+
+    const payload = {
+        id: editingState.id || undefined,
+        name,
+        subtitle: getEl('org-chart-subtitle')?.value.trim() || '',
+        tiers: editingState.tiers
+    };
+
+    try {
+        const res = await apiFetch('api/org_charts.php?action=save', 'POST', payload);
+        if (res?.id) {
+            editingState.id = Number(res.id);
+        }
+        editingState.name = name;
+        editingState.subtitle = payload.subtitle;
+        if (getEl('org-chart-form-title')) {
+            getEl('org-chart-form-title').textContent = `Edit: ${name}`;
+        }
+        setDirty(false);
+        Toast.show(message, 'success');
+
+        const chartsRes = await apiFetch('api/org_charts.php?action=list').catch(() => null);
+        if (Array.isArray(chartsRes?.charts)) {
+            chartsCache = chartsRes.charts;
+            renderChartsList();
+        }
+        if (!stayInEditor) {
+            resetEditor();
+            showListView();
+        }
+        return true;
+    } catch (err) {
+        Toast.show('Failed to save org chart: ' + err.message, 'error');
+        return false;
+    }
+}
+
 export function initOrgChartsAdmin() {
     if (initialized) return;
     initialized = true;
     resetEditor();
     showListView();
+
+    getEl('org-chart-name')?.addEventListener('input', () => setDirty(true));
+    getEl('org-chart-subtitle')?.addEventListener('input', () => setDirty(true));
 
     getEl('btn-new-org-chart')?.addEventListener('click', () => {
         resetEditor();
@@ -230,6 +290,7 @@ export function initOrgChartsAdmin() {
 
     getEl('btn-add-org-tier')?.addEventListener('click', () => {
         editingState.tiers.push(createEmptyTier('', 'deep-blue'));
+        setDirty(true);
         renderTiersEditor();
     });
 
@@ -240,6 +301,7 @@ export function initOrgChartsAdmin() {
 
     const tiersEl = getEl('org-tiers-editor');
     tiersEl?.addEventListener('input', (e) => {
+        setDirty(true);
         const tierField = e.target.getAttribute('data-tier-field');
         if (tierField) {
             const tIdx = parseInt(e.target.getAttribute('data-tier'), 10);
@@ -291,13 +353,24 @@ export function initOrgChartsAdmin() {
         }
     });
 
-    tiersEl?.addEventListener('click', (e) => {
+    tiersEl?.addEventListener('click', async (e) => {
         const btn = e.target.closest('[data-org-action]');
         if (!btn) return;
         const action = btn.getAttribute('data-org-action');
         const tIdx = parseInt(btn.getAttribute('data-tier'), 10);
         const mIdx = parseInt(btn.getAttribute('data-member'), 10);
         const tiers = editingState.tiers;
+
+        if (action === 'saveTier') {
+            const tierTitle = tiers[tIdx]?.title?.trim();
+            btn.disabled = true;
+            await saveCurrentOrgChart({
+                stayInEditor: true,
+                message: tierTitle ? `Saved tier "${tierTitle}"` : `Saved tier ${tIdx + 1}`
+            });
+            btn.disabled = false;
+            return;
+        }
 
         if (action === 'addMember' && tiers[tIdx]) {
             tiers[tIdx].members.push(createEmptyMember());
@@ -318,6 +391,7 @@ export function initOrgChartsAdmin() {
         } else if (action === 'clearPhoto' && tiers[tIdx]?.members?.[mIdx]) {
             tiers[tIdx].members[mIdx].photoUrl = '';
         }
+        setDirty(true);
         renderTiersEditor();
     });
 
@@ -353,25 +427,6 @@ export function initOrgChartsAdmin() {
 
     getEl('org-chart-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const name = getEl('org-chart-name')?.value.trim() || '';
-        if (!name) {
-            Toast.show('Please enter an org chart name', 'error');
-            return;
-        }
-        const payload = {
-            id: editingState.id || undefined,
-            name,
-            subtitle: getEl('org-chart-subtitle')?.value.trim() || '',
-            tiers: editingState.tiers
-        };
-        try {
-            await apiFetch('api/org_charts.php?action=save', 'POST', payload);
-            Toast.show('Org chart saved', 'success');
-            resetEditor();
-            await loadOrgChartsAdmin();
-            showListView();
-        } catch (err) {
-            Toast.show('Failed to save org chart: ' + err.message, 'error');
-        }
+        await saveCurrentOrgChart({ stayInEditor: true, message: 'Org chart saved' });
     });
 }

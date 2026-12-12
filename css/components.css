@@ -77,7 +77,9 @@
     border-radius: 0.25rem;
     transition: background 0.2s, color 0.2s, border-color 0.2s;
     color: var(--color-text);
+    font-family: inherit;
     font-size: 0.875rem;
+    line-height: 1;
     box-sizing: border-box;
     text-decoration: none;
 }
@@ -87,10 +89,13 @@
 
 .btn-primary, .btn-secondary, .btn-danger, .btn-error {
     padding: var(--space-sm) var(--space-md);
-    border: none;
+    border: 1px solid transparent;
     border-radius: var(--space-xs);
     cursor: pointer;
+    font-family: inherit;
     font-size: 1rem;
+    line-height: 1;
+    box-sizing: border-box;
     transition: background 0.2s;
 }
 .btn-primary { background: var(--color-secondary); color: white; }
@@ -758,9 +763,12 @@
 }
 .btn-sm {
     width: auto;
+    min-height: 2rem;
     margin: 0;
-    padding: 0.25rem 0.5rem;
+    padding: 0.25rem 0.6rem;
     font-size: 0.85rem;
+    line-height: 1;
+    box-sizing: border-box;
 }
 .icon-sm { font-size: 1rem; }
 .w-100 { width: 100% !important; }
