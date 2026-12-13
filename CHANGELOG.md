@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.6.0] - 2026-12-13 (Minor)
+
+Add DB v12 Squadron admin tab with Area Map, Org Chart, and Flights slide types, OpenStreetMap tiles, compact Org Chart editor controls, and dummy flights seeder; scale Awards Summary bars and headings fluidly using container queries on large kiosk screens
+
 ## [1.5.0] - 2026-12-09 (Minor)
 
 Redesign mobile Training Programme and Cadet Awards layouts with collapsible card padding, compact duties/notes, and 2-column grids; move QAIC and Junior Leaders to MOI, simplify Radio labels, exclude Aviation Civilian Wings/PNTS, add tier-tinted backgrounds, remove red rank text, zero-count fading, and Page X of Y pills; sync slide image pan/zoom animation timing to the slideshow interval; add dummy programme seeder CLI utility
