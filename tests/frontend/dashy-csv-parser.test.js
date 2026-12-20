@@ -66,18 +66,17 @@ describe('Dashy CSV Parser & PERSEC Scrubber', () => {
         expect(rows).toEqual([['A', 'B'], ['One, "Two"', 'Three']]);
     });
 
-    it('declares initAwardsAdmin and loadAdminAwards in the main DOMContentLoaded closure in admin.js', () => {
+    it('exports initAwardsAdmin and loadAdminAwards in js/admin/awards-admin.js and wires them in admin.js', () => {
         const adminJs = fs.readFileSync(path.resolve(__dirname, '../../js/admin.js'), 'utf8');
-        const programmeBlockIdx = adminJs.indexOf('// js/programme_admin.js');
-        const initAwardsIdx = adminJs.indexOf('function initAwardsAdmin()');
-        const loadAwardsIdx = adminJs.indexOf('async function loadAdminAwards()');
+        const awardsAdminJs = fs.readFileSync(path.resolve(__dirname, '../../js/admin/awards-admin.js'), 'utf8');
 
-        expect(programmeBlockIdx).toBeGreaterThan(0);
-        expect(initAwardsIdx).toBeGreaterThan(0);
-        expect(loadAwardsIdx).toBeGreaterThan(0);
-        expect(initAwardsIdx).toBeLessThan(programmeBlockIdx);
-        expect(loadAwardsIdx).toBeLessThan(programmeBlockIdx);
-        expect(adminJs.match(/function initAwardsAdmin\(\)/g)).toHaveLength(1);
+        expect(awardsAdminJs).toContain('export function createAwardsAdmin()');
+        expect(awardsAdminJs).toContain('function initAwardsAdmin()');
+        expect(awardsAdminJs).toContain('async function loadAdminAwards()');
+        expect(awardsAdminJs.match(/function initAwardsAdmin\(\)/g)).toHaveLength(1);
+        expect(adminJs).toContain('createAwardsAdmin');
+        expect(adminJs).toContain('awardsAdmin.initAwardsAdmin()');
+        expect(adminJs).toContain('awardsAdmin.loadAdminAwards()');
     });
 
     it('parses Dashy Cadet Matrix CSV exports across all 13 categories, strips PII, and filters expired badges', () => {

@@ -23,6 +23,8 @@ $isKiosk = isKioskModeRequest();
     <link rel="stylesheet" href="css/core.css?v=<?= file_exists(__DIR__ . '/../css/core.css') ? filemtime(__DIR__ . '/../css/core.css') : '1' ?>">
     <link rel="stylesheet" href="css/components.css?v=<?= file_exists(__DIR__ . '/../css/components.css') ? filemtime(__DIR__ . '/../css/components.css') : '1' ?>">
     <link rel="stylesheet" href="css/pages/index.css?v=<?= file_exists(__DIR__ . '/../css/pages/index.css') ? filemtime(__DIR__ . '/../css/pages/index.css') : '1' ?>">
+    <link rel="stylesheet" href="css/pages/displayboard-awards.css?v=<?= file_exists(__DIR__ . '/../css/pages/displayboard-awards.css') ? filemtime(__DIR__ . '/../css/pages/displayboard-awards.css') : '1' ?>">
+    <link rel="stylesheet" href="css/pages/displayboard-squadron.css?v=<?= file_exists(__DIR__ . '/../css/pages/displayboard-squadron.css') ? filemtime(__DIR__ . '/../css/pages/displayboard-squadron.css') : '1' ?>">
     <link rel="icon" href="uploads/roundel.svg" type="image/svg+xml">
 </head>
 <body<?= $isKiosk ? ' class="kiosk-mode"' : '' ?>>

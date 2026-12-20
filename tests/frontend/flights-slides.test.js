@@ -87,7 +87,7 @@ describe('Flights Slide Renderer', () => {
         expect(res.pages[0]).not.toContain('<script>');
         expect(res.pages[0]).toContain('flight-accent--deep-blue');
 
-        const css = fs.readFileSync(path.resolve(process.cwd(), 'css/pages/index.css'), 'utf8');
+        const css = fs.readFileSync(path.resolve(process.cwd(), 'css/pages/displayboard-squadron.css'), 'utf8');
         expect(css).toContain('@container flights-slide (max-inline-size: 560px)');
         expect(css).toContain('.flight-card--pos-top');
         expect(css).toContain('.flight-card--pos-bottom');

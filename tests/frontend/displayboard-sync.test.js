@@ -271,7 +271,13 @@ describe('createDisplayboardUpdateMonitor', () => {
 describe('Display Board Source Contracts', () => {
     const root = path.resolve(__dirname, '../..');
     const displayboardPhp = fs.readFileSync(path.join(root, 'pages/displayboard.php'), 'utf8');
-    const displayboardJs = fs.readFileSync(path.join(root, 'js/display-board.js'), 'utf8');
+    const displayboardJs = fs.readFileSync(path.join(root, 'js/display-board.js'), 'utf8')
+        + '\n'
+        + fs.readFileSync(path.join(root, 'js/displayboard/slides/image-slide.js'), 'utf8')
+        + '\n'
+        + fs.readFileSync(path.join(root, 'js/displayboard/slides/qr-slide.js'), 'utf8')
+        + '\n'
+        + fs.readFileSync(path.join(root, 'js/displayboard/slides/programme-slide.js'), 'utf8');
     const indexCss = fs.readFileSync(path.join(root, 'css/pages/index.css'), 'utf8');
 
     it('uses native prog-settings-dialog, check_updates polling, and clean revert call without hex in kiosk CSS', () => {

@@ -188,8 +188,10 @@ describe('Awards Catalogue & 4 Slide Renderers', () => {
         expect(indivRes.pages[0]).toContain('D. Drew');
     });
 
-    it('uses container queries, 2x2 summary grid, dedicated classifications showcase, and 2-col portrait rules in index.css', () => {
-        const css = fs.readFileSync(path.resolve(__dirname, '../../css/pages/index.css'), 'utf8');
+    it('uses container queries, 2x2 summary grid, dedicated classifications showcase, and 2-col portrait rules in displayboard CSS', () => {
+        const css = fs.readFileSync(path.resolve(__dirname, '../../css/pages/displayboard-awards.css'), 'utf8')
+            + '\n'
+            + fs.readFileSync(path.resolve(__dirname, '../../css/pages/index.css'), 'utf8');
         expect(css).toContain('container: awards-slide / inline-size');
         expect(css).toContain('container: summary-card / size');
         expect(css).toContain('grid-auto-rows: minmax(0, 1fr)');
