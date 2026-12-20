@@ -50,17 +50,6 @@
         "sort_order": 3
       },
       {
-        "name": "Spadeadam Training Area",
-        "short_label": "Spadeadam",
-        "category": "Training Centre",
-        "latitude": 55.02669,
-        "longitude": -2.603941,
-        "logo_url": "",
-        "is_home": 0,
-        "description": "<p><strong>Training Centre</strong></p><ul><li><strong>Address:</strong> Gilsland, Brampton, Cumbria, CA8 7AT</li><li><strong>Facilities:</strong> Cadet training and fieldcraft facilities at the RAF Spadeadam Electronic Warfare Tactics Range.</li></ul>",
-        "sort_order": 4
-      },
-      {
         "name": "Altcar Training Camp",
         "short_label": "Altcar",
         "category": "Training Centre",
@@ -69,7 +58,29 @@
         "logo_url": "",
         "is_home": 0,
         "description": "<p><strong>Training Centre</strong></p><ul><li><strong>Address:</strong> Hightown, Liverpool, Merseyside, L38 7JD (Satnav entrance: L38 0BA)</li><li><strong>Facilities:</strong> North West RFCA Headquarters, residential cadet camp, and full-bore/small-bore rifle ranges.</li></ul>",
+        "sort_order": 4
+      },
+      {
+        "name": "RAF Spadeadam",
+        "short_label": "Spadeadam",
+        "category": "RAF Station",
+        "latitude": 55.025,
+        "longitude": -2.602222,
+        "logo_url": "",
+        "is_home": 0,
+        "description": "<p><strong>Cumbria</strong></p><ul><li><strong>Address:</strong> Gilsland, Brampton, Cumbria, CA8 7AT</li><li><strong>Primary Role:</strong> UK Electronic Warfare Tactics Range (9,000-acre air-to-ground EW training range) &amp; local cadet fieldcraft/training area.</li></ul>",
         "sort_order": 5
+      },
+      {
+        "name": "RAF Woodvale",
+        "short_label": "Woodvale",
+        "category": "RAF Station",
+        "latitude": 53.581667,
+        "longitude": -3.055556,
+        "logo_url": "",
+        "is_home": 0,
+        "description": "<p><strong>Merseyside</strong></p><ul><li><strong>Address:</strong> Formby Bypass, Formby, Liverpool, Merseyside, L37 7AD</li><li><strong>Primary Role:</strong> Home of No. 10 Air Experience Flight (Tutor T1 — flying for Cumbria &amp; Lancashire Wing cadets), Liverpool UAS &amp; Manchester and Salford UAS.</li></ul>",
+        "sort_order": 6
       }
     ]
   }
