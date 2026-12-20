@@ -2,6 +2,11 @@
 import { apiFetch } from '../api.js';
 import { Toast } from '../components/Toast.js';
 import { escapeHtml } from '../utils/sanitize.js';
+import {
+    downloadJsonFile,
+    getExportDateStamp,
+    openDataImportDialog
+} from '../utils/data-transfer.js';
 
 let initialized = false;
 let locationsCache = [];
@@ -287,6 +292,25 @@ export function initMapLocationsAdmin() {
     getEl('map-loc-lng')?.addEventListener('change', syncInputsToMap);
 
     getEl('btn-cancel-map-loc')?.addEventListener('click', resetForm);
+
+    getEl('btn-export-map-locations')?.addEventListener('click', async () => {
+        try {
+            const res = await apiFetch('api/map_locations.php?action=export');
+            downloadJsonFile(res, `map-locations-${getExportDateStamp()}.json`);
+            Toast.show('Map locations exported', 'success');
+        } catch (err) {
+            Toast.show('Failed to export map locations: ' + err.message, 'error');
+        }
+    });
+
+    getEl('btn-import-map-locations')?.addEventListener('click', () => {
+        openDataImportDialog({
+            type: 'map_locations',
+            title: 'Import Map Locations',
+            endpoint: 'api/map_locations.php?action=import',
+            onImported: loadMapLocationsAdmin
+        });
+    });
     getEl('map-loc-logo-file')?.addEventListener('change', (e) => {
         const nameEl = getEl('map-loc-logo-filename');
         if (nameEl) {

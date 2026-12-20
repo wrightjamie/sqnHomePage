@@ -2,6 +2,12 @@
 import { apiFetch } from '../api.js';
 import { Toast } from '../components/Toast.js';
 import { escapeHtml, sanitizeUrl } from '../utils/sanitize.js';
+import {
+    downloadJsonFile,
+    getExportDateStamp,
+    openDataImportDialog,
+    slugifyFilename
+} from '../utils/data-transfer.js';
 
 let initialized = false;
 let chartsCache = [];
@@ -172,8 +178,9 @@ function renderChartsList() {
                     ${chart.subtitle ? `<div class="text-xs text-muted">${escapeHtml(chart.subtitle)}</div>` : ''}
                     <div class="text-xs text-muted">${tierCount} tier${tierCount === 1 ? '' : 's'} &middot; ${memberCount} ${memberCount === 1 ? 'person' : 'people'}</div>
                 </div>
-                <div class="flex-row gap-xs flex-shrink-0">
+                <div class="flex-row gap-xs flex-shrink-0 flex-wrap">
                     <button type="button" class="btn btn-sm btn-secondary" data-chart-edit="${chart.id}">Edit</button>
+                    <button type="button" class="btn btn-sm btn-secondary" data-chart-export="${chart.id}">Export</button>
                     <button type="button" class="btn btn-sm btn-secondary" data-chart-duplicate="${chart.id}">Duplicate</button>
                     <button type="button" class="btn btn-sm btn-danger" data-chart-delete="${chart.id}">Delete</button>
                 </div>
@@ -281,6 +288,26 @@ export function initOrgChartsAdmin() {
         resetEditor();
         showEditorView();
         getEl('org-chart-name')?.focus();
+    });
+
+    getEl('btn-export-all-org-charts')?.addEventListener('click', async () => {
+        try {
+            const res = await apiFetch('api/org_charts.php?action=export');
+            downloadJsonFile(res, `org-charts-${getExportDateStamp()}.json`);
+            Toast.show('Org charts exported', 'success');
+        } catch (err) {
+            Toast.show('Failed to export org charts: ' + err.message, 'error');
+        }
+    });
+
+    getEl('btn-import-org-charts')?.addEventListener('click', () => {
+        openDataImportDialog({
+            type: 'org_charts',
+            title: 'Import Org Charts',
+            endpoint: 'api/org_charts.php?action=import',
+            allowAppend: true,
+            onImported: loadOrgChartsAdmin
+        });
     });
 
     getEl('btn-back-org-charts')?.addEventListener('click', () => {
@@ -401,6 +428,20 @@ export function initOrgChartsAdmin() {
             const id = parseInt(editBtn.getAttribute('data-chart-edit'), 10);
             const chart = chartsCache.find((c) => c.id === id);
             if (chart) loadChartIntoEditor(chart, false);
+            return;
+        }
+        const exportBtn = e.target.closest('[data-chart-export]');
+        if (exportBtn) {
+            const id = parseInt(exportBtn.getAttribute('data-chart-export'), 10);
+            const chart = chartsCache.find((c) => c.id === id);
+            try {
+                const res = await apiFetch(`api/org_charts.php?action=export&id=${id}`);
+                const slug = slugifyFilename(chart?.name || 'org-chart');
+                downloadJsonFile(res, `org-chart-${slug}-${getExportDateStamp()}.json`);
+                Toast.show('Org chart exported', 'success');
+            } catch (err) {
+                Toast.show('Failed to export org chart: ' + err.message, 'error');
+            }
             return;
         }
         const dupBtn = e.target.closest('[data-chart-duplicate]');

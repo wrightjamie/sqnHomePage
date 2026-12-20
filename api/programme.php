@@ -2,6 +2,7 @@
 require_once 'config.php';
 require_once 'utils.php';
 require_once 'programme_helpers.php';
+require_once 'data_transfer_helpers.php';
 
 $action = $_GET['action'] ?? '';
 $method = $_SERVER['REQUEST_METHOD'];
@@ -84,6 +85,11 @@ if ($method === 'GET' && $action === 'autocomplete') {
     }
 }
 
+if ($method === 'GET' && $action === 'export') {
+    requirePermission($pdo, 'edit_programme');
+    jsonResponse(exportProgrammeData($pdo));
+}
+
 if ($method === 'GET' && $action === 'rename_preview') {
     requirePermission($pdo, 'edit_programme');
     $type = trim((string)($_GET['type'] ?? ''));
@@ -103,6 +109,23 @@ if ($method === 'POST') {
     $hasEditDuties = hasPermission($pdo, 'edit_duties');
     if (!$hasEditProg && !$hasEditDuties) {
         jsonError("Permission denied.", 403);
+    }
+}
+
+if ($method === 'POST' && $action === 'import') {
+    if (!hasPermission($pdo, 'edit_programme')) jsonError("Permission denied.", 403);
+    $mode = (string)($data['mode'] ?? 'merge');
+    $payload = is_array($data['payload'] ?? null) ? $data['payload'] : $data;
+    $sections = is_array($data['sections'] ?? null) ? $data['sections'] : [];
+    try {
+        $res = importProgrammeData($pdo, $payload, $mode, $sections);
+        if (!$res['ok']) {
+            jsonError($res['error'], 400);
+        }
+        jsonResponse($res['stats']);
+    } catch (Throwable $e) {
+        error_log('Programme import failed: ' . $e->getMessage());
+        jsonError(IS_DEBUG ? $e->getMessage() : 'Database error during programme import', 500);
     }
 }
 

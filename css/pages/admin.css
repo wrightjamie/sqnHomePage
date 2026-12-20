@@ -1338,3 +1338,72 @@ dialog.programme-rename-dialog h2 {
     font-size: 0.86rem;
 }
 
+/* Data Import Dialog */
+.data-import-dialog {
+    max-width: min(34rem, calc(100vw - 2rem));
+}
+
+.data-import-file-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    flex-wrap: wrap;
+}
+
+.data-import-preview {
+    padding: var(--space-sm) var(--space-md);
+    border-radius: 0.45rem;
+    background: color-mix(in srgb, var(--raf-nav-2) 10%, var(--raf-white));
+    border: 1px solid color-mix(in srgb, var(--raf-nav-2) 35%, transparent);
+    color: var(--raf-deep-blue);
+    font-size: var(--font-sm);
+}
+
+.data-import-preview ul {
+    padding-left: 1.25rem;
+}
+
+.data-import-error {
+    padding: var(--space-sm) var(--space-md);
+    border-radius: 0.45rem;
+    background: color-mix(in srgb, var(--raf-logo-1) 10%, var(--raf-white));
+    border: 1px solid color-mix(in srgb, var(--raf-logo-1) 40%, transparent);
+    color: var(--raf-logo-1);
+    font-size: var(--font-sm);
+    font-weight: 600;
+}
+
+.data-import-warning {
+    padding: var(--space-sm) var(--space-md);
+    border-radius: 0.45rem;
+    background: color-mix(in srgb, var(--raf-logo-1) 12%, var(--raf-white));
+    border-left: 4px solid var(--raf-logo-1);
+    color: var(--color-text);
+    font-size: var(--font-sm);
+}
+
+.data-import-sections {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+    padding: var(--space-sm) var(--space-md);
+    border-radius: 0.45rem;
+    background: var(--color-bg);
+    border: 1px solid color-mix(in srgb, var(--raf-deep-blue) 14%, transparent);
+}
+
+.data-import-sections label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+    font-size: var(--font-sm);
+    cursor: pointer;
+    margin: 0;
+}
+
+.data-import-sections input[type="checkbox"] {
+    width: auto;
+    margin: 0;
+}
+
+

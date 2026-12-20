@@ -21,6 +21,11 @@ import {
 import { isLocalStorageKioskEnabled, setLocalStorageKiosk } from "./utils/kiosk.js";
 import { AWARD_CATEGORIES, getBadgeMeta } from "./utils/awards-catalogue.js";
 import { parseDashyCsv, combineDashyCsvResults } from "./utils/dashy-csv-parser.js";
+import {
+    downloadJsonFile,
+    getExportDateStamp,
+    openDataImportDialog
+} from "./utils/data-transfer.js";
 
 
 // js/admin.js
@@ -1924,6 +1929,25 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
     }
+
+    document.getElementById('btn-export-programme')?.addEventListener('click', async () => {
+        try {
+            const res = await apiFetch('api/programme.php?action=export');
+            downloadJsonFile(res, `programme-${getExportDateStamp()}.json`);
+            Toast.show('Programme data exported', 'success');
+        } catch (err) {
+            Toast.show('Failed to export programme: ' + err.message, 'error');
+        }
+    });
+
+    document.getElementById('btn-import-programme')?.addEventListener('click', () => {
+        openDataImportDialog({
+            type: 'programme',
+            title: 'Import Programme Data',
+            endpoint: 'api/programme.php?action=import',
+            onImported: loadConfig
+        });
+    });
 
     btnSave.addEventListener('click', async () => {
         const originalText = btnSave.innerHTML;

@@ -3,6 +3,7 @@
 require_once 'config.php';
 require_once 'utils.php';
 require_once 'squadron_helpers.php';
+require_once 'data_transfer_helpers.php';
 
 $method = $_SERVER['REQUEST_METHOD'];
 $action = $_GET['action'] ?? '';
@@ -22,6 +23,14 @@ if ($method === 'GET') {
             unset($row['tiers_json']);
         }
         jsonResponse(['charts' => $rows]);
+    } elseif ($action === 'export') {
+        requirePermission($pdo, 'edit_squadron_info');
+        $chartId = isset($_GET['id']) && is_numeric($_GET['id']) ? (int)$_GET['id'] : null;
+        $res = exportOrgChartsData($pdo, $chartId);
+        if (!$res['ok']) {
+            jsonError($res['error'], 404);
+        }
+        jsonResponse($res['envelope']);
     }
     jsonError('Invalid action', 400);
 }
@@ -78,6 +87,19 @@ if ($method === 'POST') {
             jsonError('Valid image file required', 400);
         }
         jsonResponse(['url' => $url]);
+    } elseif ($action === 'import') {
+        $mode = (string)($data['mode'] ?? 'merge');
+        $payload = is_array($data['payload'] ?? null) ? $data['payload'] : $data;
+        try {
+            $res = importOrgChartsData($pdo, $payload, $mode);
+            if (!$res['ok']) {
+                jsonError($res['error'], 400);
+            }
+            jsonResponse($res['stats']);
+        } catch (Throwable $e) {
+            error_log('Org charts import failed: ' . $e->getMessage());
+            jsonError(IS_DEBUG ? $e->getMessage() : 'Database error during org chart import', 500);
+        }
     }
     jsonError('Invalid action', 400);
 }

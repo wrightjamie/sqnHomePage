@@ -141,11 +141,19 @@ require_once 'api/config.php';
                     <option value="#773141">Support 9</option>
                 </datalist>
 
-                <div class="flex-row justify-between align-center mb-md">
+                <div class="flex-row justify-between align-center flex-wrap gap-sm mb-md">
                     <h3 class="m-0">Programme Settings</h3>
-                    <button class="btn btn-primary w-auto m-0" id="btn-save-programme" title="Save Settings">
-                        <span class="material-symbols-outlined">save</span> Save Settings
-                    </button>
+                    <div class="flex-row align-center gap-xs flex-wrap">
+                        <button class="btn btn-secondary w-auto m-0" type="button" id="btn-export-programme" title="Export Programme Data">
+                            <span class="material-symbols-outlined">download</span> Export
+                        </button>
+                        <button class="btn btn-secondary w-auto m-0" type="button" id="btn-import-programme" title="Import Programme Data">
+                            <span class="material-symbols-outlined">upload</span> Import
+                        </button>
+                        <button class="btn btn-primary w-auto m-0" id="btn-save-programme" title="Save Settings">
+                            <span class="material-symbols-outlined">save</span> Save Settings
+                        </button>
+                    </div>
                 </div>
                 
                 <div class="tabs mb-lg">
@@ -438,13 +446,21 @@ require_once 'api/config.php';
                         <div class="admin-form-card flex-col gap-sm">
                             <div class="flex-row justify-between align-center flex-wrap gap-sm">
                                 <h3 class="m-0">Saved Locations</h3>
-                                <select id="map-loc-filter-category" class="w-auto m-0">
-                                    <option value="all">All Categories</option>
-                                    <option value="Squadron">Squadron</option>
-                                    <option value="RAF Station">RAF Station</option>
-                                    <option value="Training Centre">Training Centre</option>
-                                    <option value="Other">Other</option>
-                                </select>
+                                <div class="flex-row align-center gap-xs flex-wrap">
+                                    <select id="map-loc-filter-category" class="w-auto m-0">
+                                        <option value="all">All Categories</option>
+                                        <option value="Squadron">Squadron</option>
+                                        <option value="RAF Station">RAF Station</option>
+                                        <option value="Training Centre">Training Centre</option>
+                                        <option value="Other">Other</option>
+                                    </select>
+                                    <button type="button" id="btn-export-map-locations" class="btn btn-sm btn-secondary w-auto m-0" title="Export Map Locations">
+                                        <span class="material-symbols-outlined">download</span> Export
+                                    </button>
+                                    <button type="button" id="btn-import-map-locations" class="btn btn-sm btn-secondary w-auto m-0" title="Import Map Locations">
+                                        <span class="material-symbols-outlined">upload</span> Import
+                                    </button>
+                                </div>
                             </div>
                             <div id="map-loc-list" class="flex-col gap-xs"></div>
                         </div>
@@ -469,9 +485,17 @@ require_once 'api/config.php';
                     <div id="org-charts-list-view" class="admin-form-card flex-col gap-sm">
                         <div class="flex-row justify-between align-center flex-wrap gap-sm">
                             <h3 class="m-0">Saved Org Charts</h3>
-                            <button type="button" id="btn-new-org-chart" class="btn btn-primary w-auto m-0">
-                                <span class="material-symbols-outlined">add</span> New Org Chart
-                            </button>
+                            <div class="flex-row align-center gap-xs flex-wrap">
+                                <button type="button" id="btn-export-all-org-charts" class="btn btn-secondary w-auto m-0" title="Export All Org Charts">
+                                    <span class="material-symbols-outlined">download</span> Export All
+                                </button>
+                                <button type="button" id="btn-import-org-charts" class="btn btn-secondary w-auto m-0" title="Import Org Charts">
+                                    <span class="material-symbols-outlined">upload</span> Import
+                                </button>
+                                <button type="button" id="btn-new-org-chart" class="btn btn-primary w-auto m-0">
+                                    <span class="material-symbols-outlined">add</span> New Org Chart
+                                </button>
+                            </div>
                         </div>
                         <div id="org-charts-list" class="flex-col gap-sm"></div>
                     </div>
@@ -520,7 +544,17 @@ require_once 'api/config.php';
 
                 <div id="subtab-flights" class="sub-tab-content hidden">
                     <form id="flight-edit-form" class="admin-form-card mb-lg flex-col gap-sm">
-                        <h3 id="flight-form-title" class="m-0">Add Flight / Group</h3>
+                        <div class="flex-row justify-between align-center flex-wrap gap-sm">
+                            <h3 id="flight-form-title" class="m-0">Add Flight / Group</h3>
+                            <div class="flex-row align-center gap-xs flex-wrap">
+                                <button type="button" id="btn-export-flights" class="btn btn-sm btn-secondary w-auto m-0" title="Export Flight Lists">
+                                    <span class="material-symbols-outlined">download</span> Export
+                                </button>
+                                <button type="button" id="btn-import-flights" class="btn btn-sm btn-secondary w-auto m-0" title="Import Flight Lists">
+                                    <span class="material-symbols-outlined">upload</span> Import
+                                </button>
+                            </div>
+                        </div>
                         <input type="hidden" id="flight-edit-id">
                         <div class="admin-form-grid admin-form-grid--flight">
                             <label>
@@ -776,6 +810,53 @@ require_once 'api/config.php';
                 <button class="btn btn-primary btn-danger" type="submit" value="clear" id="btn-confirm-awards-clear">Clear Dashy Data</button>
             </div>
         </form>
+    </dialog>
+
+    <!-- Shared Data Import Dialog -->
+    <dialog id="data-import-dialog" class="programme-rename-dialog data-import-dialog" aria-labelledby="data-import-dialog-title" closedby="any">
+        <div class="programme-rename-form flex-col gap-sm">
+            <h2 id="data-import-dialog-title" class="m-0">Import Data</h2>
+            <p id="data-import-dialog-desc" class="text-sm text-muted m-0">Choose a JSON file exported from Air Cadet Displayboard.</p>
+
+            <div class="data-import-file-row">
+                <input type="file" id="data-import-file" accept=".json,application/json" class="m-0">
+            </div>
+
+            <div id="data-import-preview" class="data-import-preview hidden"></div>
+            <div id="data-import-error" class="data-import-error hidden" role="alert"></div>
+
+            <div id="data-import-programme-sections" class="data-import-sections hidden">
+                <strong class="text-sm">Sections to import</strong>
+                <label>
+                    <input type="checkbox" id="data-import-sec-config" checked>
+                    <span>Programme settings (uniforms, activity types, classifications, parade nights, staff)</span>
+                </label>
+                <label>
+                    <input type="checkbox" id="data-import-sec-ncos" checked>
+                    <span>Duty NCOs</span>
+                </label>
+                <label>
+                    <input type="checkbox" id="data-import-sec-months" checked>
+                    <span>Monthly schedules</span>
+                </label>
+            </div>
+
+            <label class="flex-col gap-xs m-0">
+                <span class="text-sm font-bold">Import Mode</span>
+                <select id="data-import-mode" class="m-0"></select>
+            </label>
+
+            <div id="data-import-replace-warning" class="data-import-warning hidden" role="note">
+                <strong>Warning:</strong> Replace All deletes existing records for this element before importing the file.
+            </div>
+
+            <div class="flex-row justify-end gap-sm mt-xs">
+                <button class="btn btn-secondary w-auto m-0" type="button" id="btn-cancel-data-import">Cancel</button>
+                <button class="btn btn-primary w-auto m-0" type="button" id="btn-confirm-data-import" disabled>
+                    <span class="material-symbols-outlined">upload</span> Import
+                </button>
+            </div>
+        </div>
     </dialog>
 
     <?php include 'components/menu.php'; ?>

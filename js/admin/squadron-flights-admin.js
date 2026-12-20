@@ -2,6 +2,11 @@
 import { apiFetch } from '../api.js';
 import { Toast } from '../components/Toast.js';
 import { escapeHtml } from '../utils/sanitize.js';
+import {
+    downloadJsonFile,
+    getExportDateStamp,
+    openDataImportDialog
+} from '../utils/data-transfer.js';
 
 let initialized = false;
 let flightsCache = [];
@@ -174,6 +179,25 @@ export function initFlightsAdmin() {
     initialized = true;
 
     getEl('btn-cancel-flight-edit')?.addEventListener('click', resetFlightForm);
+
+    getEl('btn-export-flights')?.addEventListener('click', async () => {
+        try {
+            const res = await apiFetch('api/flights.php?action=export');
+            downloadJsonFile(res, `flights-${getExportDateStamp()}.json`);
+            Toast.show('Flights exported', 'success');
+        } catch (err) {
+            Toast.show('Failed to export flights: ' + err.message, 'error');
+        }
+    });
+
+    getEl('btn-import-flights')?.addEventListener('click', () => {
+        openDataImportDialog({
+            type: 'flights',
+            title: 'Import Flight Lists',
+            endpoint: 'api/flights.php?action=import',
+            onImported: loadFlightsAdmin
+        });
+    });
 
     getEl('flight-edit-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();

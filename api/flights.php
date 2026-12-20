@@ -4,6 +4,7 @@ require_once 'config.php';
 require_once 'utils.php';
 require_once 'awards_helpers.php';
 require_once 'squadron_helpers.php';
+require_once 'data_transfer_helpers.php';
 
 $method = $_SERVER['REQUEST_METHOD'];
 $action = $_GET['action'] ?? '';
@@ -59,6 +60,9 @@ if ($method === 'GET') {
         }
 
         jsonResponse(['flights' => $flights]);
+    } elseif ($action === 'export') {
+        requirePermission($pdo, 'edit_flights');
+        jsonResponse(exportFlightsData($pdo));
     }
     jsonError('Invalid action', 400);
 }
@@ -195,6 +199,19 @@ if ($method === 'POST') {
         $stmt->execute([$id]);
         touchDisplayboardLastUpdated($pdo);
         jsonResponse(['success' => true]);
+    } elseif ($action === 'import') {
+        $mode = (string)($data['mode'] ?? 'merge');
+        $payload = is_array($data['payload'] ?? null) ? $data['payload'] : $data;
+        try {
+            $res = importFlightsData($pdo, $payload, $mode);
+            if (!$res['ok']) {
+                jsonError($res['error'], 400);
+            }
+            jsonResponse($res['stats']);
+        } catch (Throwable $e) {
+            error_log('Flights import failed: ' . $e->getMessage());
+            jsonError(IS_DEBUG ? $e->getMessage() : 'Database error during flights import', 500);
+        }
     }
     jsonError('Invalid action', 400);
 }
