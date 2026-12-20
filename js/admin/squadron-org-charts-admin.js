@@ -3,7 +3,7 @@ import { apiFetch } from '../api.js';
 import { Toast } from '../components/Toast.js';
 import { escapeHtml, sanitizeUrl } from '../utils/sanitize.js';
 import {
-    downloadJsonFile,
+    exportZipBundle,
     getExportDateStamp,
     openDataImportDialog,
     slugifyFilename
@@ -292,9 +292,8 @@ export function initOrgChartsAdmin() {
 
     getEl('btn-export-all-org-charts')?.addEventListener('click', async () => {
         try {
-            const res = await apiFetch('api/org_charts.php?action=export');
-            downloadJsonFile(res, `org-charts-${getExportDateStamp()}.json`);
-            Toast.show('Org charts exported', 'success');
+            await exportZipBundle('api/org_charts.php?action=export&format=zip', `org-charts-${getExportDateStamp()}.zip`);
+            Toast.show('Org charts bundle exported', 'success');
         } catch (err) {
             Toast.show('Failed to export org charts: ' + err.message, 'error');
         }
@@ -306,6 +305,7 @@ export function initOrgChartsAdmin() {
             title: 'Import Org Charts',
             endpoint: 'api/org_charts.php?action=import',
             allowAppend: true,
+            acceptBundles: true,
             onImported: loadOrgChartsAdmin
         });
     });
@@ -435,10 +435,12 @@ export function initOrgChartsAdmin() {
             const id = parseInt(exportBtn.getAttribute('data-chart-export'), 10);
             const chart = chartsCache.find((c) => c.id === id);
             try {
-                const res = await apiFetch(`api/org_charts.php?action=export&id=${id}`);
                 const slug = slugifyFilename(chart?.name || 'org-chart');
-                downloadJsonFile(res, `org-chart-${slug}-${getExportDateStamp()}.json`);
-                Toast.show('Org chart exported', 'success');
+                await exportZipBundle(
+                    `api/org_charts.php?action=export&format=zip&id=${id}`,
+                    `org-chart-${slug}-${getExportDateStamp()}.zip`
+                );
+                Toast.show('Org chart bundle exported', 'success');
             } catch (err) {
                 Toast.show('Failed to export org chart: ' + err.message, 'error');
             }

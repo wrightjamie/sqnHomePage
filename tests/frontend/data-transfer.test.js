@@ -143,4 +143,107 @@ describe('data-transfer utilities', () => {
         expect((html.match(/class="org-person-insignia"/g) || []).length).toBe(9);
         expect(html).not.toContain('org-person-insignia-fallback');
     });
+
+    it('includes bundled image counts in map_locations and org_charts summaries', () => {
+        const mapSummary = validateAndSummarizeImport({
+            type: 'map_locations',
+            schema_version: 1,
+            data: {
+                locations: [{ name: 'RAF Woodvale', category: 'RAF Station' }]
+            }
+        }, 'map_locations', { bundledImages: 3 });
+        expect(mapSummary.ok).toBe(true);
+        expect(mapSummary.summaryLines.some((l) => l.includes('Bundled images: 3'))).toBe(true);
+
+        const orgSummary = validateAndSummarizeImport({
+            type: 'org_charts',
+            schema_version: 1,
+            data: {
+                charts: [{ name: 'Wing Staff', tiers: [{ title: 'HQ', members: [{ rank: 'Wg Cdr', name: 'A. One' }] }] }]
+            }
+        }, 'org_charts', { bundledImages: 2 });
+        expect(orgSummary.ok).toBe(true);
+        expect(orgSummary.summaryLines.some((l) => l.includes('Bundled images: 2'))).toBe(true);
+    });
+
+    it('previews and uploads a .zip bundle via FormData when acceptBundles is enabled', async () => {
+        const { openDataImportDialog } = await import('../../js/utils/data-transfer.js');
+
+        document.body.innerHTML = `
+            <dialog id="data-import-dialog">
+                <h2 id="data-import-dialog-title"></h2>
+                <p id="data-import-dialog-desc"></p>
+                <input type="file" id="data-import-file" />
+                <div id="data-import-preview" class="hidden"></div>
+                <div id="data-import-error" class="hidden"></div>
+                <div id="data-import-programme-sections" class="hidden"></div>
+                <select id="data-import-mode"></select>
+                <div id="data-import-replace-warning" class="hidden"></div>
+                <button id="btn-confirm-data-import" disabled></button>
+                <button id="btn-cancel-data-import"></button>
+            </dialog>
+        `;
+        const dialog = document.getElementById('data-import-dialog');
+        dialog.showModal = jest.fn(() => { dialog.open = true; });
+        dialog.close = jest.fn(() => { dialog.open = false; });
+
+        const previewPayload = {
+            type: 'map_locations',
+            schema_version: 1,
+            data: { locations: [{ name: 'RAF Cosford', category: 'RAF Station' }] }
+        };
+
+        const mockFetch = jest.fn()
+            .mockResolvedValueOnce({
+                ok: true,
+                json: async () => ({
+                    success: true,
+                    data: { payload: previewPayload, bundled_images: 1 }
+                })
+            })
+            .mockResolvedValueOnce({
+                ok: true,
+                json: async () => ({
+                    success: true,
+                    data: { created: 1, updated: 0, skipped: 0, images_imported: 1, images_reused: 0, images_skipped: 0 }
+                })
+            });
+        global.fetch = mockFetch;
+
+        const onImported = jest.fn();
+        openDataImportDialog({
+            type: 'map_locations',
+            title: 'Import Map Locations',
+            endpoint: 'api/map_locations.php?action=import',
+            acceptBundles: true,
+            onImported
+        });
+
+        const fileInput = document.getElementById('data-import-file');
+        expect(fileInput.accept).toContain('.zip');
+
+        const zipFile = new File(['PK-dummy'], 'stations.zip', { type: 'application/zip' });
+        Object.defineProperty(fileInput, 'files', { value: [zipFile], configurable: true });
+        fileInput.dispatchEvent(new Event('change'));
+        await new Promise((r) => setTimeout(r, 20));
+
+        expect(mockFetch).toHaveBeenCalledTimes(1);
+        const [previewUrl, previewOpts] = mockFetch.mock.calls[0];
+        expect(previewUrl).toBe('api/map_locations.php?action=import');
+        expect(previewOpts.body).toBeInstanceOf(FormData);
+        expect(previewOpts.body.get('preview')).toBe('1');
+        expect(document.getElementById('data-import-preview').innerHTML).toContain('Bundled images: 1');
+
+        const confirmBtn = document.getElementById('btn-confirm-data-import');
+        expect(confirmBtn.disabled).toBe(false);
+        confirmBtn.click();
+        await new Promise((r) => setTimeout(r, 20));
+
+        expect(mockFetch).toHaveBeenCalledTimes(2);
+        const [, uploadOpts] = mockFetch.mock.calls[1];
+        expect(uploadOpts.body).toBeInstanceOf(FormData);
+        expect(uploadOpts.body.get('mode')).toBe('merge');
+        expect(uploadOpts.body.get('preview')).toBeNull();
+        expect(onImported).toHaveBeenCalledTimes(1);
+    });
 });

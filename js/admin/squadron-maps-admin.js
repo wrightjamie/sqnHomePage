@@ -3,7 +3,7 @@ import { apiFetch } from '../api.js';
 import { Toast } from '../components/Toast.js';
 import { escapeHtml } from '../utils/sanitize.js';
 import {
-    downloadJsonFile,
+    exportZipBundle,
     getExportDateStamp,
     openDataImportDialog
 } from '../utils/data-transfer.js';
@@ -295,9 +295,8 @@ export function initMapLocationsAdmin() {
 
     getEl('btn-export-map-locations')?.addEventListener('click', async () => {
         try {
-            const res = await apiFetch('api/map_locations.php?action=export');
-            downloadJsonFile(res, `map-locations-${getExportDateStamp()}.json`);
-            Toast.show('Map locations exported', 'success');
+            await exportZipBundle('api/map_locations.php?action=export&format=zip', `map-locations-${getExportDateStamp()}.zip`);
+            Toast.show('Map locations bundle exported', 'success');
         } catch (err) {
             Toast.show('Failed to export map locations: ' + err.message, 'error');
         }
@@ -308,6 +307,7 @@ export function initMapLocationsAdmin() {
             type: 'map_locations',
             title: 'Import Map Locations',
             endpoint: 'api/map_locations.php?action=import',
+            acceptBundles: true,
             onImported: loadMapLocationsAdmin
         });
     });

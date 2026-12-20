@@ -30,7 +30,16 @@ if ($method === 'GET') {
         jsonResponse(['locations' => $rows]);
     } elseif ($action === 'export') {
         requirePermission($pdo, 'edit_squadron_info');
-        jsonResponse(exportMapLocationsData($pdo));
+        $envelope = exportMapLocationsData($pdo);
+        if (($_GET['format'] ?? '') === 'zip') {
+            $tmpZip = sys_get_temp_dir() . '/sqn_export_' . bin2hex(random_bytes(8)) . '.zip';
+            $bundleRes = buildDataTransferZipBundle($envelope, (string)realpath(__DIR__ . '/..'), $tmpZip);
+            if (!$bundleRes['ok']) {
+                jsonError($bundleRes['error'], 500);
+            }
+            sendZipFileDownload($tmpZip, 'map-locations-' . gmdate('Y-m-d') . '.zip');
+        }
+        jsonResponse($envelope);
     }
     jsonError('Invalid action', 400);
 }
@@ -133,6 +142,41 @@ if ($method === 'POST') {
         jsonResponse(['success' => true]);
     } elseif ($action === 'import') {
         $mode = (string)($data['mode'] ?? 'merge');
+        if (isset($_FILES['bundle_file'])) {
+            $fileErr = $_FILES['bundle_file']['error'] ?? UPLOAD_ERR_NO_FILE;
+            $tmpPath = $_FILES['bundle_file']['tmp_name'] ?? '';
+            if ($fileErr !== UPLOAD_ERR_OK || !is_uploaded_file($tmpPath)) {
+                jsonError('Valid ZIP bundle upload is required.', 400);
+            }
+            $inspect = inspectDataTransferZipBundle($tmpPath, 'map_locations');
+            if (!$inspect['ok']) {
+                jsonError($inspect['error'], 400);
+            }
+            if (($_POST['preview'] ?? '') === '1') {
+                jsonResponse([
+                    'payload' => $inspect['payload'],
+                    'bundled_images' => $inspect['bundled_images'],
+                ]);
+            }
+            try {
+                $materialized = materializeBundleImages($pdo, $tmpPath, $inspect['payload'], 'map_locations', __DIR__ . '/../uploads');
+                if (!$materialized['ok']) {
+                    jsonError($materialized['error'], 400);
+                }
+                $res = importMapLocationsData($pdo, $materialized['payload'], $mode);
+                if (!$res['ok']) {
+                    jsonError($res['error'], 400);
+                }
+                $stats = $res['stats'];
+                $stats['images_imported'] = $materialized['images_imported'];
+                $stats['images_reused'] = $materialized['images_reused'];
+                $stats['images_skipped'] = $materialized['images_skipped'];
+                jsonResponse($stats);
+            } catch (Throwable $e) {
+                error_log('Map locations bundle import failed: ' . $e->getMessage());
+                jsonError(IS_DEBUG ? $e->getMessage() : 'Database error during map locations bundle import', 500);
+            }
+        }
         $payload = is_array($data['payload'] ?? null) ? $data['payload'] : $data;
         try {
             $res = importMapLocationsData($pdo, $payload, $mode);

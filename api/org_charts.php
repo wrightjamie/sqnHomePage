@@ -30,6 +30,21 @@ if ($method === 'GET') {
         if (!$res['ok']) {
             jsonError($res['error'], 404);
         }
+        if (($_GET['format'] ?? '') === 'zip') {
+            $tmpZip = sys_get_temp_dir() . '/sqn_export_' . bin2hex(random_bytes(8)) . '.zip';
+            $bundleRes = buildDataTransferZipBundle($res['envelope'], (string)realpath(__DIR__ . '/..'), $tmpZip);
+            if (!$bundleRes['ok']) {
+                jsonError($bundleRes['error'], 500);
+            }
+            $dateStamp = gmdate('Y-m-d');
+            if ($chartId !== null && !empty($res['envelope']['data']['charts'][0]['name'])) {
+                $slug = sanitizeBundleSlug((string)$res['envelope']['data']['charts'][0]['name']);
+                $filename = "org-chart-{$slug}-{$dateStamp}.zip";
+            } else {
+                $filename = "org-charts-{$dateStamp}.zip";
+            }
+            sendZipFileDownload($tmpZip, $filename);
+        }
         jsonResponse($res['envelope']);
     }
     jsonError('Invalid action', 400);
@@ -89,6 +104,41 @@ if ($method === 'POST') {
         jsonResponse(['url' => $url]);
     } elseif ($action === 'import') {
         $mode = (string)($data['mode'] ?? 'merge');
+        if (isset($_FILES['bundle_file'])) {
+            $fileErr = $_FILES['bundle_file']['error'] ?? UPLOAD_ERR_NO_FILE;
+            $tmpPath = $_FILES['bundle_file']['tmp_name'] ?? '';
+            if ($fileErr !== UPLOAD_ERR_OK || !is_uploaded_file($tmpPath)) {
+                jsonError('Valid ZIP bundle upload is required.', 400);
+            }
+            $inspect = inspectDataTransferZipBundle($tmpPath, 'org_charts');
+            if (!$inspect['ok']) {
+                jsonError($inspect['error'], 400);
+            }
+            if (($_POST['preview'] ?? '') === '1') {
+                jsonResponse([
+                    'payload' => $inspect['payload'],
+                    'bundled_images' => $inspect['bundled_images'],
+                ]);
+            }
+            try {
+                $materialized = materializeBundleImages($pdo, $tmpPath, $inspect['payload'], 'org_charts', __DIR__ . '/../uploads');
+                if (!$materialized['ok']) {
+                    jsonError($materialized['error'], 400);
+                }
+                $res = importOrgChartsData($pdo, $materialized['payload'], $mode);
+                if (!$res['ok']) {
+                    jsonError($res['error'], 400);
+                }
+                $stats = $res['stats'];
+                $stats['images_imported'] = $materialized['images_imported'];
+                $stats['images_reused'] = $materialized['images_reused'];
+                $stats['images_skipped'] = $materialized['images_skipped'];
+                jsonResponse($stats);
+            } catch (Throwable $e) {
+                error_log('Org charts bundle import failed: ' . $e->getMessage());
+                jsonError(IS_DEBUG ? $e->getMessage() : 'Database error during org chart bundle import', 500);
+            }
+        }
         $payload = is_array($data['payload'] ?? null) ? $data['payload'] : $data;
         try {
             $res = importOrgChartsData($pdo, $payload, $mode);

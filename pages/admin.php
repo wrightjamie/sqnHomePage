@@ -819,7 +819,7 @@ require_once 'api/config.php';
             <p id="data-import-dialog-desc" class="text-sm text-muted m-0">Choose a JSON file exported from Air Cadet Displayboard.</p>
 
             <div class="data-import-file-row">
-                <input type="file" id="data-import-file" accept=".json,application/json" class="m-0">
+                <input type="file" id="data-import-file" accept=".json,.zip,application/json,application/zip" class="m-0">
             </div>
 
             <div id="data-import-preview" class="data-import-preview hidden"></div>

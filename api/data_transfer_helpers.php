@@ -993,3 +993,554 @@ function importProgrammeData(PDO $pdo, array $rawPayload, string $mode = 'merge'
         ],
     ];
 }
+
+const DATA_TRANSFER_BUNDLE_MAX_FILES = 250;
+const DATA_TRANSFER_BUNDLE_MAX_UNCOMPRESSED_BYTES = 26214400; // 25 MB
+const DATA_TRANSFER_BUNDLE_MAX_IMAGE_BYTES = 5242880; // 5 MB
+
+/**
+ * Produces a lowercase filename-safe slug for ZIP bundle entries and download filenames.
+ *
+ * @param string $value Raw string (e.g. filename stem or chart name).
+ * @return string Safe slug containing only [a-z0-9-], defaulting to 'asset'.
+ */
+function sanitizeBundleSlug(string $value): string {
+    $slug = strtolower($value);
+    $slug = str_replace('&', 'and', $slug);
+    $slug = (string)preg_replace('/[^a-z0-9]+/', '-', $slug);
+    $slug = trim($slug, '-');
+    $slug = substr($slug, 0, 60);
+    return $slug !== '' ? $slug : 'asset';
+}
+
+/**
+ * Checks whether a ZIP entry name is safe against traversal and injection attacks.
+ *
+ * @param string $entryName Entry path inside the ZIP archive.
+ * @return bool True if safe, false otherwise.
+ */
+function isSafeZipEntryName(string $entryName): bool {
+    if ($entryName === '' || strpos($entryName, "\0") !== false || strpos($entryName, '\\') !== false) {
+        return false;
+    }
+    if (substr($entryName, 0, 1) === '/' || strpos($entryName, '..') !== false) {
+        return false;
+    }
+    return true;
+}
+
+/**
+ * Checks whether the `images` table exists in the given SQLite PDO connection.
+ *
+ * @param PDO $pdo Database connection.
+ * @return bool True if the `images` table exists.
+ */
+function imagesTableExists(PDO $pdo): bool {
+    try {
+        $stmt = $pdo->query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'images' LIMIT 1");
+        return $stmt !== false && $stmt->fetchColumn() !== false;
+    } catch (Throwable $e) {
+        return false;
+    }
+}
+
+/**
+ * Collects unique local image files referenced by a `map_locations` or `org_charts` export envelope
+ * and rewrites their references to portable flat paths under `assets/`.
+ *
+ * @param array  $envelope Standard export envelope containing `type` and `data`.
+ * @param string $baseDir  Absolute path to the application root directory.
+ * @return array{envelope: array, assets: array<string, string>} Rewritten envelope and map of zipPath => absSourcePath.
+ */
+function collectAndRewriteBundleAssets(array $envelope, string $baseDir): array {
+    $realBase = realpath($baseDir);
+    if ($realBase === false) {
+        return ['envelope' => $envelope, 'assets' => []];
+    }
+    $basePrefix = rtrim($realBase, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
+
+    $assets = [];
+    $sourceToZip = [];
+    $usedZipPaths = [];
+
+    $registerAsset = static function (string $rawUrl) use ($basePrefix, &$assets, &$sourceToZip, &$usedZipPaths): string {
+        $trimmed = trim($rawUrl);
+        if ($trimmed === '') {
+            return '';
+        }
+        // Leave external http(s) URLs untouched
+        if (preg_match('#^https?://#i', $trimmed)) {
+            return $trimmed;
+        }
+        // Only package local relative paths inside uploads/, images/, or assets/
+        if (!preg_match('#^(uploads|images|assets)/#i', $trimmed)) {
+            return sanitizePortableImageUrl($trimmed);
+        }
+        if (strpos($trimmed, '..') !== false || preg_match('/[\x00-\x1F\x7F\\\\]/', $trimmed)) {
+            return '';
+        }
+
+        $candidate = $basePrefix . ltrim($trimmed, '/');
+        $realFile = realpath($candidate);
+        if ($realFile === false || !is_file($realFile) || strpos($realFile, $basePrefix) !== 0) {
+            return $trimmed;
+        }
+
+        if (isset($sourceToZip[$realFile])) {
+            return $sourceToZip[$realFile];
+        }
+
+        $info = pathinfo($realFile);
+        $stem = sanitizeBundleSlug($info['filename'] ?? 'image');
+        $ext = strtolower((string)($info['extension'] ?? 'png'));
+        if (!preg_match('/^[a-z0-9]{1,8}$/', $ext)) {
+            $ext = 'png';
+        }
+
+        $zipPath = "assets/{$stem}.{$ext}";
+        $suffix = 2;
+        while (isset($usedZipPaths[$zipPath])) {
+            $zipPath = "assets/{$stem}-{$suffix}.{$ext}";
+            $suffix++;
+        }
+
+        $usedZipPaths[$zipPath] = true;
+        $sourceToZip[$realFile] = $zipPath;
+        $assets[$zipPath] = $realFile;
+        return $zipPath;
+    };
+
+    $type = (string)($envelope['type'] ?? '');
+    if ($type === 'map_locations' && isset($envelope['data']['locations']) && is_array($envelope['data']['locations'])) {
+        foreach ($envelope['data']['locations'] as &$loc) {
+            if (!is_array($loc)) {
+                continue;
+            }
+            if (isset($loc['logo_url']) && is_string($loc['logo_url'])) {
+                $loc['logo_url'] = $registerAsset($loc['logo_url']);
+            }
+        }
+        unset($loc);
+    } elseif ($type === 'org_charts' && isset($envelope['data']['charts']) && is_array($envelope['data']['charts'])) {
+        foreach ($envelope['data']['charts'] as &$chart) {
+            if (!is_array($chart) || !isset($chart['tiers']) || !is_array($chart['tiers'])) {
+                continue;
+            }
+            foreach ($chart['tiers'] as &$tier) {
+                if (!is_array($tier) || !isset($tier['members']) || !is_array($tier['members'])) {
+                    continue;
+                }
+                foreach ($tier['members'] as &$member) {
+                    if (!is_array($member)) {
+                        continue;
+                    }
+                    if (isset($member['photoUrl']) && is_string($member['photoUrl'])) {
+                        $member['photoUrl'] = $registerAsset($member['photoUrl']);
+                    }
+                }
+                unset($member);
+            }
+            unset($tier);
+        }
+        unset($chart);
+    }
+
+    return [
+        'envelope' => $envelope,
+        'assets' => $assets,
+    ];
+}
+
+/**
+ * Builds a portable `.zip` export bundle containing `data.json` and any local image assets under `assets/`.
+ *
+ * @param array  $envelope Export envelope built by `exportMapLocationsData()` or `exportOrgChartsData()`.
+ * @param string $baseDir  Absolute path to the application root directory.
+ * @param string $zipPath  Destination path for the generated ZIP archive.
+ * @return array{ok: bool, image_count?: int, zip_path?: string, error?: string}
+ */
+function buildDataTransferZipBundle(array $envelope, string $baseDir, string $zipPath): array {
+    if (!class_exists('ZipArchive')) {
+        return ['ok' => false, 'error' => 'ZIP export requires the PHP zip extension.'];
+    }
+
+    $collected = collectAndRewriteBundleAssets($envelope, $baseDir);
+    $rewrittenEnvelope = $collected['envelope'];
+    $assets = $collected['assets'];
+
+    $zip = new ZipArchive();
+    $openRes = $zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+    if ($openRes !== true) {
+        return ['ok' => false, 'error' => 'Failed to create ZIP export bundle.'];
+    }
+
+    $json = json_encode($rewrittenEnvelope, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    if ($json === false || !$zip->addFromString('data.json', $json)) {
+        $zip->close();
+        @unlink($zipPath);
+        return ['ok' => false, 'error' => 'Failed to write data.json to ZIP export bundle.'];
+    }
+
+    foreach ($assets as $entryPath => $absPath) {
+        if (!$zip->addFile($absPath, $entryPath)) {
+            $zip->close();
+            @unlink($zipPath);
+            return ['ok' => false, 'error' => "Failed to add asset '{$entryPath}' to ZIP export bundle."];
+        }
+    }
+
+    $zip->close();
+
+    return [
+        'ok' => true,
+        'image_count' => count($assets),
+        'zip_path' => $zipPath,
+    ];
+}
+
+/**
+ * Collects unique `assets/<filename>` references present inside a decoded export envelope.
+ *
+ * @param array  $payload      Decoded export envelope.
+ * @param string $expectedType Element type ('map_locations' or 'org_charts').
+ * @return string[] Unique list of referenced `assets/...` paths.
+ */
+function collectReferencedBundleAssetPaths(array $payload, string $expectedType): array {
+    $refs = [];
+    $addRef = static function ($url) use (&$refs): void {
+        if (!is_string($url)) {
+            return;
+        }
+        $trimmed = trim($url);
+        if (strpos($trimmed, 'assets/') === 0) {
+            $refs[$trimmed] = true;
+        }
+    };
+
+    if ($expectedType === 'map_locations' && isset($payload['data']['locations']) && is_array($payload['data']['locations'])) {
+        foreach ($payload['data']['locations'] as $loc) {
+            if (is_array($loc)) {
+                $addRef($loc['logo_url'] ?? '');
+            }
+        }
+    } elseif ($expectedType === 'org_charts' && isset($payload['data']['charts']) && is_array($payload['data']['charts'])) {
+        foreach ($payload['data']['charts'] as $chart) {
+            if (!is_array($chart) || !is_array($chart['tiers'] ?? null)) {
+                continue;
+            }
+            foreach ($chart['tiers'] as $tier) {
+                if (!is_array($tier) || !is_array($tier['members'] ?? null)) {
+                    continue;
+                }
+                foreach ($tier['members'] as $member) {
+                    if (is_array($member)) {
+                        $addRef($member['photoUrl'] ?? '');
+                    }
+                }
+            }
+        }
+    }
+
+    return array_keys($refs);
+}
+
+/**
+ * Safely validates and inspects an uploaded `.zip` data-transfer bundle without writing to disk or DB.
+ *
+ * @param string $zipPath      Path to the uploaded `.zip` archive.
+ * @param string $expectedType Expected element type ('map_locations' or 'org_charts').
+ * @return array{ok: bool, payload?: array, bundled_images?: int, error?: string}
+ */
+function inspectDataTransferZipBundle(string $zipPath, string $expectedType): array {
+    if (!class_exists('ZipArchive')) {
+        return ['ok' => false, 'error' => 'ZIP import requires the PHP zip extension.'];
+    }
+    if (!is_file($zipPath)) {
+        return ['ok' => false, 'error' => 'Uploaded bundle file could not be read.'];
+    }
+
+    $zip = new ZipArchive();
+    if ($zip->open($zipPath) !== true) {
+        return ['ok' => false, 'error' => 'Invalid or corrupted ZIP bundle file.'];
+    }
+
+    if ($zip->numFiles > DATA_TRANSFER_BUNDLE_MAX_FILES) {
+        $zip->close();
+        return ['ok' => false, 'error' => 'ZIP bundle contains too many files.'];
+    }
+
+    $totalUncompressed = 0;
+    $entryIndexByName = [];
+    for ($i = 0; $i < $zip->numFiles; $i++) {
+        $stat = $zip->statIndex($i);
+        if (!$stat || !isset($stat['name'])) {
+            $zip->close();
+            return ['ok' => false, 'error' => 'ZIP bundle contains an unreadable entry.'];
+        }
+        $name = (string)$stat['name'];
+        if (!isSafeZipEntryName($name)) {
+            $zip->close();
+            return ['ok' => false, 'error' => 'ZIP bundle contains an unsafe file path.'];
+        }
+        $totalUncompressed += (int)($stat['size'] ?? 0);
+        if ($totalUncompressed > DATA_TRANSFER_BUNDLE_MAX_UNCOMPRESSED_BYTES) {
+            $zip->close();
+            return ['ok' => false, 'error' => 'ZIP bundle exceeds the maximum allowed uncompressed size (25 MB).'];
+        }
+        $entryIndexByName[$name] = $i;
+    }
+
+    if (!isset($entryIndexByName['data.json'])) {
+        $zip->close();
+        return ['ok' => false, 'error' => 'ZIP bundle is missing data.json.'];
+    }
+
+    $dataStat = $zip->statIndex($entryIndexByName['data.json']);
+    if (!$dataStat || (int)($dataStat['size'] ?? 0) > DATA_TRANSFER_BUNDLE_MAX_IMAGE_BYTES) {
+        $zip->close();
+        return ['ok' => false, 'error' => 'ZIP bundle data.json is too large or unreadable.'];
+    }
+
+    $rawJson = $zip->getFromIndex($entryIndexByName['data.json']);
+    if ($rawJson === false) {
+        $zip->close();
+        return ['ok' => false, 'error' => 'Could not read data.json from ZIP bundle.'];
+    }
+
+    $decoded = json_decode($rawJson, true);
+    if (!is_array($decoded)) {
+        $zip->close();
+        return ['ok' => false, 'error' => 'data.json inside the ZIP bundle is not valid JSON.'];
+    }
+
+    $validation = extractImportData($decoded, $expectedType);
+    if (!$validation['ok']) {
+        $zip->close();
+        return $validation;
+    }
+
+    $referenced = collectReferencedBundleAssetPaths($decoded, $expectedType);
+    $presentImages = 0;
+    foreach ($referenced as $assetPath) {
+        if (preg_match('#^assets/[A-Za-z0-9._-]+$#', $assetPath) && isset($entryIndexByName[$assetPath])) {
+            $presentImages++;
+        }
+    }
+
+    $zip->close();
+    return [
+        'ok' => true,
+        'payload' => $decoded,
+        'bundled_images' => $presentImages,
+    ];
+}
+
+/**
+ * Extracts, validates, deduplicates (by SHA-256 content hash), and saves bundled images from a `.zip`
+ * archive into `$uploadDir`, rewriting referenced `assets/...` paths to `uploads/<filename>`.
+ *
+ * @param PDO    $pdo          Database connection (inserts into `images` table if present).
+ * @param string $zipPath      Path to the uploaded `.zip` archive.
+ * @param array  $payload      Decoded export envelope from `inspectDataTransferZipBundle()`.
+ * @param string $expectedType Element type ('map_locations' or 'org_charts').
+ * @param string $uploadDir    Destination uploads directory on disk.
+ * @param array  $options      Optional overrides (`['tags' => ..., 'description' => ...]`).
+ * @return array{ok: bool, payload?: array, images_imported?: int, images_reused?: int, images_skipped?: int, error?: string}
+ */
+function materializeBundleImages(PDO $pdo, string $zipPath, array $payload, string $expectedType, string $uploadDir, array $options = []): array {
+    if (!class_exists('ZipArchive')) {
+        return ['ok' => false, 'error' => 'ZIP import requires the PHP zip extension.'];
+    }
+
+    $zip = new ZipArchive();
+    if ($zip->open($zipPath) !== true) {
+        return ['ok' => false, 'error' => 'Invalid or corrupted ZIP bundle file.'];
+    }
+
+    $targetDir = rtrim($uploadDir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
+    if (!is_dir($targetDir) && !@mkdir($targetDir, 0755, true) && !is_dir($targetDir)) {
+        $zip->close();
+        return ['ok' => false, 'error' => 'Could not create uploads directory for imported images.'];
+    }
+
+    $hasImagesTable = imagesTableExists($pdo);
+    $findImgStmt = $hasImagesTable ? $pdo->prepare('SELECT id FROM images WHERE filename = ? LIMIT 1') : null;
+    $insertImgStmt = $hasImagesTable ? $pdo->prepare('INSERT INTO images (filename, title, description, tags) VALUES (?, ?, ?, ?)') : null;
+
+    $defaultTags = $options['tags'] ?? ($expectedType === 'org_charts' ? '["org-portrait"]' : '["map-badge"]');
+    $defaultDesc = (string)($options['description'] ?? ($expectedType === 'org_charts' ? 'Imported org chart portrait' : 'Imported area map crest'));
+
+    $assetToUploadUrl = [];
+    $imagesImported = 0;
+    $imagesReused = 0;
+    $imagesSkipped = 0;
+
+    $resolveAsset = static function (string $assetPath, string $title) use (
+        $zip,
+        $targetDir,
+        $hasImagesTable,
+        $findImgStmt,
+        $insertImgStmt,
+        $defaultTags,
+        $defaultDesc,
+        &$assetToUploadUrl,
+        &$imagesImported,
+        &$imagesReused,
+        &$imagesSkipped
+    ): string {
+        $trimmed = trim($assetPath);
+        if (strpos($trimmed, 'assets/') !== 0) {
+            return $trimmed;
+        }
+        if (isset($assetToUploadUrl[$trimmed])) {
+            return $assetToUploadUrl[$trimmed];
+        }
+        if (!preg_match('#^assets/[A-Za-z0-9._-]+$#', $trimmed)) {
+            $assetToUploadUrl[$trimmed] = '';
+            $imagesSkipped++;
+            return '';
+        }
+
+        $stat = $zip->statName($trimmed);
+        if (!$stat || (int)($stat['size'] ?? 0) <= 0 || (int)($stat['size'] ?? 0) > DATA_TRANSFER_BUNDLE_MAX_IMAGE_BYTES) {
+            $assetToUploadUrl[$trimmed] = '';
+            $imagesSkipped++;
+            return '';
+        }
+
+        $bytes = $zip->getFromName($trimmed);
+        if ($bytes === false || strlen($bytes) === 0 || strlen($bytes) > DATA_TRANSFER_BUNDLE_MAX_IMAGE_BYTES) {
+            $assetToUploadUrl[$trimmed] = '';
+            $imagesSkipped++;
+            return '';
+        }
+
+        $tmpFile = tempnam(sys_get_temp_dir(), 'sqn_img_');
+        if ($tmpFile === false) {
+            $assetToUploadUrl[$trimmed] = '';
+            $imagesSkipped++;
+            return '';
+        }
+
+        try {
+            if (file_put_contents($tmpFile, $bytes) === false) {
+                $assetToUploadUrl[$trimmed] = '';
+                $imagesSkipped++;
+                return '';
+            }
+
+            $ext = validateImageFile($tmpFile, strlen($bytes), DATA_TRANSFER_BUNDLE_MAX_IMAGE_BYTES);
+            if ($ext === null) {
+                $assetToUploadUrl[$trimmed] = '';
+                $imagesSkipped++;
+                return '';
+            }
+
+            $hash = substr(hash('sha256', $bytes), 0, 16);
+            $filename = 'bundle_' . $hash . '.' . $ext;
+            $destPath = $targetDir . $filename;
+            $thumbPath = $targetDir . 'thumb_' . $filename;
+
+            if (is_file($destPath)) {
+                $imagesReused++;
+            } else {
+                if (!@copy($tmpFile, $destPath)) {
+                    $assetToUploadUrl[$trimmed] = '';
+                    $imagesSkipped++;
+                    return '';
+                }
+                if (function_exists('generateThumbnail')) {
+                    generateThumbnail($destPath, $thumbPath);
+                }
+                $imagesImported++;
+            }
+
+            if ($hasImagesTable && $findImgStmt && $insertImgStmt) {
+                $findImgStmt->execute([$filename]);
+                if ($findImgStmt->fetchColumn() === false) {
+                    $safeTitle = trim($title) !== '' ? mb_substr(trim($title), 0, 120) : pathinfo($trimmed, PATHINFO_FILENAME);
+                    $insertImgStmt->execute([$filename, $safeTitle, $defaultDesc, (string)$defaultTags]);
+                }
+            }
+
+            $uploadUrl = 'uploads/' . $filename;
+            $assetToUploadUrl[$trimmed] = $uploadUrl;
+            return $uploadUrl;
+        } finally {
+            @unlink($tmpFile);
+        }
+    };
+
+    if ($expectedType === 'map_locations' && isset($payload['data']['locations']) && is_array($payload['data']['locations'])) {
+        foreach ($payload['data']['locations'] as &$loc) {
+            if (!is_array($loc)) {
+                continue;
+            }
+            if (isset($loc['logo_url']) && is_string($loc['logo_url']) && strpos(trim($loc['logo_url']), 'assets/') === 0) {
+                $loc['logo_url'] = $resolveAsset($loc['logo_url'], (string)($loc['name'] ?? ''));
+            }
+        }
+        unset($loc);
+    } elseif ($expectedType === 'org_charts' && isset($payload['data']['charts']) && is_array($payload['data']['charts'])) {
+        foreach ($payload['data']['charts'] as &$chart) {
+            if (!is_array($chart) || !isset($chart['tiers']) || !is_array($chart['tiers'])) {
+                continue;
+            }
+            foreach ($chart['tiers'] as &$tier) {
+                if (!is_array($tier) || !isset($tier['members']) || !is_array($tier['members'])) {
+                    continue;
+                }
+                foreach ($tier['members'] as &$member) {
+                    if (!is_array($member)) {
+                        continue;
+                    }
+                    if (isset($member['photoUrl']) && is_string($member['photoUrl']) && strpos(trim($member['photoUrl']), 'assets/') === 0) {
+                        $label = trim(((string)($member['rank'] ?? '')) . ' ' . ((string)($member['name'] ?? '')));
+                        $member['photoUrl'] = $resolveAsset($member['photoUrl'], $label);
+                    }
+                }
+                unset($member);
+            }
+            unset($tier);
+        }
+        unset($chart);
+    }
+
+    $zip->close();
+
+    return [
+        'ok' => true,
+        'payload' => $payload,
+        'images_imported' => $imagesImported,
+        'images_reused' => $imagesReused,
+        'images_skipped' => $imagesSkipped,
+    ];
+}
+
+/**
+ * Streams a temporary `.zip` bundle as an HTTP file download, removes the temp file, and exits.
+ *
+ * @param string $zipPath          Absolute path to the generated ZIP file.
+ * @param string $downloadFilename Suggested filename for the browser download.
+ * @return void
+ */
+function sendZipFileDownload(string $zipPath, string $downloadFilename): void {
+    $safeName = (string)preg_replace('/[^A-Za-z0-9._-]/', '-', basename($downloadFilename));
+    if ($safeName === '' || substr(strtolower($safeName), -4) !== '.zip') {
+        $safeName = 'export-bundle.zip';
+    }
+
+    if (ob_get_level() > 0) {
+        ob_end_clean();
+    }
+
+    header('Content-Type: application/zip');
+    header('Content-Disposition: attachment; filename="' . $safeName . '"');
+    header('Content-Length: ' . (string)filesize($zipPath));
+    header('Cache-Control: no-store, no-cache, must-revalidate');
+    header('Pragma: no-cache');
+    readfile($zipPath);
+    @unlink($zipPath);
+    exit;
+}
+

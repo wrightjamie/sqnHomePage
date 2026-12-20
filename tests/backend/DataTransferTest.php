@@ -373,4 +373,248 @@ class DataTransferTest extends TestCase {
         $this->assertNotFalse($cacheVal);
         $this->assertSame(2, (int)$pdo->query("SELECT COUNT(*) FROM ncos")->fetchColumn());
     }
+
+    private function createTempDir(): string {
+        $dir = sys_get_temp_dir() . '/sqn_zip_test_' . bin2hex(random_bytes(6));
+        mkdir($dir, 0755, true);
+        return $dir;
+    }
+
+    private function removeDirRecursive(string $dir): void {
+        if (!is_dir($dir)) {
+            return;
+        }
+        $items = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::CHILD_FIRST
+        );
+        foreach ($items as $item) {
+            if ($item->isDir()) {
+                @rmdir($item->getPathname());
+            } else {
+                @unlink($item->getPathname());
+            }
+        }
+        @rmdir($dir);
+    }
+
+    private function writeTinyPng(string $path, int $r = 0, int $g = 47, int $b = 95): void {
+        $img = imagecreatetruecolor(8, 8);
+        $color = imagecolorallocate($img, $r, $g, $b);
+        imagefilledrectangle($img, 0, 0, 7, 7, $color);
+        imagepng($img, $path);
+        imagedestroy($img);
+    }
+
+    public function testMapLocationsZipBundleRoundTripAndReuse(): void {
+        $baseDir = $this->createTempDir();
+        $destUploads = $this->createTempDir();
+        $zipPath = $baseDir . '/export.zip';
+
+        try {
+            mkdir($baseDir . '/uploads', 0755, true);
+            $this->writeTinyPng($baseDir . '/uploads/crest-a.png', 0, 47, 95);
+            $this->writeTinyPng($baseDir . '/uploads/crest-b.png', 198, 12, 48);
+
+            $sourceEnvelope = buildExportEnvelope('map_locations', [
+                'locations' => [
+                    [
+                        'name' => 'Alpha Sqn',
+                        'short_label' => 'Alpha',
+                        'category' => 'Squadron',
+                        'latitude' => 53.84,
+                        'longitude' => -3.0,
+                        'logo_url' => 'uploads/crest-a.png',
+                        'is_home' => 1,
+                        'description' => '<p>Home</p>',
+                        'sort_order' => 0,
+                    ],
+                    [
+                        'name' => 'Bravo Sqn',
+                        'short_label' => 'Bravo',
+                        'category' => 'Squadron',
+                        'latitude' => 53.9,
+                        'longitude' => -2.9,
+                        'logo_url' => 'uploads/crest-a.png', // Duplicate local ref should deduplicate
+                        'is_home' => 0,
+                        'description' => '<p>Shared crest</p>',
+                        'sort_order' => 1,
+                    ],
+                    [
+                        'name' => 'Charlie Station',
+                        'short_label' => 'Charlie',
+                        'category' => 'RAF Station',
+                        'latitude' => 52.6,
+                        'longitude' => -2.2,
+                        'logo_url' => 'https://example.com/external.png',
+                        'is_home' => 0,
+                        'description' => '<p>External URL kept</p>',
+                        'sort_order' => 2,
+                    ],
+                ],
+            ]);
+
+            $bundleRes = buildDataTransferZipBundle($sourceEnvelope, $baseDir, $zipPath);
+            $this->assertTrue($bundleRes['ok']);
+            $this->assertSame(1, $bundleRes['image_count']);
+            $this->assertFileExists($zipPath);
+
+            $inspect = inspectDataTransferZipBundle($zipPath, 'map_locations');
+            $this->assertTrue($inspect['ok']);
+            $this->assertSame(1, $inspect['bundled_images']);
+            $this->assertStringStartsWith('assets/', $inspect['payload']['data']['locations'][0]['logo_url']);
+            $this->assertSame(
+                $inspect['payload']['data']['locations'][0]['logo_url'],
+                $inspect['payload']['data']['locations'][1]['logo_url']
+            );
+            $this->assertSame('https://example.com/external.png', $inspect['payload']['data']['locations'][2]['logo_url']);
+
+            $pdo = $this->createTestPdo();
+            $pdo->exec("CREATE TABLE images (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                filename TEXT NOT NULL,
+                title TEXT DEFAULT '',
+                description TEXT DEFAULT '',
+                tags TEXT DEFAULT '[]'
+            )");
+
+            $mat1 = materializeBundleImages($pdo, $zipPath, $inspect['payload'], 'map_locations', $destUploads);
+            $this->assertTrue($mat1['ok']);
+            $this->assertSame(1, $mat1['images_imported']);
+            $this->assertSame(0, $mat1['images_reused']);
+            $this->assertSame(0, $mat1['images_skipped']);
+
+            $savedUrl = $mat1['payload']['data']['locations'][0]['logo_url'];
+            $this->assertStringStartsWith('uploads/bundle_', $savedUrl);
+            $savedFile = basename($savedUrl);
+            $this->assertFileExists($destUploads . '/' . $savedFile);
+            $this->assertFileExists($destUploads . '/thumb_' . $savedFile);
+            $this->assertSame(1, (int)$pdo->query("SELECT COUNT(*) FROM images")->fetchColumn());
+
+            $importRes = importMapLocationsData($pdo, $mat1['payload'], 'replace');
+            $this->assertTrue($importRes['ok']);
+            $this->assertSame(3, $importRes['stats']['created']);
+
+            // Re-importing the same bundle reuses the content-addressed file and avoids duplicate DB image row
+            $mat2 = materializeBundleImages($pdo, $zipPath, $inspect['payload'], 'map_locations', $destUploads);
+            $this->assertTrue($mat2['ok']);
+            $this->assertSame(0, $mat2['images_imported']);
+            $this->assertSame(1, $mat2['images_reused']);
+            $this->assertSame(0, $mat2['images_skipped']);
+            $this->assertSame(1, (int)$pdo->query("SELECT COUNT(*) FROM images")->fetchColumn());
+        } finally {
+            $this->removeDirRecursive($baseDir);
+            $this->removeDirRecursive($destUploads);
+        }
+    }
+
+    public function testOrgChartsZipBundleRoundTrip(): void {
+        $baseDir = $this->createTempDir();
+        $destUploads = $this->createTempDir();
+        $zipPath = $baseDir . '/org.zip';
+
+        try {
+            mkdir($baseDir . '/uploads', 0755, true);
+            $this->writeTinyPng($baseDir . '/uploads/co.png', 10, 20, 30);
+
+            $env = buildExportEnvelope('org_charts', [
+                'charts' => [
+                    [
+                        'name' => 'Command Team',
+                        'subtitle' => 'HQ',
+                        'tiers' => [
+                            [
+                                'title' => 'Command',
+                                'accent' => 'gold',
+                                'members' => [
+                                    ['rank' => 'Wg Cdr', 'name' => 'A. Smith', 'role' => 'CO', 'group' => '', 'photoUrl' => 'uploads/co.png'],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ]);
+
+            $bundleRes = buildDataTransferZipBundle($env, $baseDir, $zipPath);
+            $this->assertTrue($bundleRes['ok']);
+            $this->assertSame(1, $bundleRes['image_count']);
+
+            $inspect = inspectDataTransferZipBundle($zipPath, 'org_charts');
+            $this->assertTrue($inspect['ok']);
+            $this->assertSame(1, $inspect['bundled_images']);
+
+            $pdo = $this->createTestPdo();
+            $mat = materializeBundleImages($pdo, $zipPath, $inspect['payload'], 'org_charts', $destUploads);
+            $this->assertTrue($mat['ok']);
+            $this->assertSame(1, $mat['images_imported']);
+            $this->assertStringStartsWith('uploads/bundle_', $mat['payload']['data']['charts'][0]['tiers'][0]['members'][0]['photoUrl']);
+
+            $importRes = importOrgChartsData($pdo, $mat['payload'], 'replace');
+            $this->assertTrue($importRes['ok']);
+            $this->assertSame(1, $importRes['stats']['created']);
+        } finally {
+            $this->removeDirRecursive($baseDir);
+            $this->removeDirRecursive($destUploads);
+        }
+    }
+
+    public function testZipBundleRejectsUnsafeEntriesMismatchedTypeAndFakeImages(): void {
+        $dir = $this->createTempDir();
+        $destUploads = $this->createTempDir();
+
+        try {
+            // 1. Path traversal entry rejected
+            $traversalZip = $dir . '/traversal.zip';
+            $z = new ZipArchive();
+            $z->open($traversalZip, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+            $z->addFromString('data.json', json_encode(buildExportEnvelope('map_locations', ['locations' => [['name' => 'X']]])));
+            $z->addFromString('../evil.php', '<?php echo 1;');
+            $z->close();
+
+            $res1 = inspectDataTransferZipBundle($traversalZip, 'map_locations');
+            $this->assertFalse($res1['ok']);
+            $this->assertStringContainsString('unsafe', strtolower($res1['error']));
+
+            // 2. Mismatched export type rejected
+            $mismatchZip = $dir . '/mismatch.zip';
+            $z2 = new ZipArchive();
+            $z2->open($mismatchZip, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+            $z2->addFromString('data.json', json_encode(buildExportEnvelope('org_charts', ['charts' => []])));
+            $z2->close();
+
+            $res2 = inspectDataTransferZipBundle($mismatchZip, 'map_locations');
+            $this->assertFalse($res2['ok']);
+            $this->assertStringContainsString('org_charts', $res2['error']);
+
+            // 3. Disguised non-image (.php payload named .png) skipped safely
+            $fakeZip = $dir . '/fake-img.zip';
+            $z3 = new ZipArchive();
+            $z3->open($fakeZip, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+            $z3->addFromString('data.json', json_encode(buildExportEnvelope('map_locations', [
+                'locations' => [
+                    [
+                        'name' => 'Bad Crest Sqn',
+                        'category' => 'Squadron',
+                        'latitude' => 53.8,
+                        'longitude' => -3.0,
+                        'logo_url' => 'assets/fake.png',
+                    ],
+                ],
+            ])));
+            $z3->addFromString('assets/fake.png', '<?php system("id"); ?>');
+            $z3->close();
+
+            $insp3 = inspectDataTransferZipBundle($fakeZip, 'map_locations');
+            $this->assertTrue($insp3['ok']);
+            $pdo = $this->createTestPdo();
+            $mat3 = materializeBundleImages($pdo, $fakeZip, $insp3['payload'], 'map_locations', $destUploads);
+            $this->assertTrue($mat3['ok']);
+            $this->assertSame(0, $mat3['images_imported']);
+            $this->assertSame(1, $mat3['images_skipped']);
+            $this->assertSame('', $mat3['payload']['data']['locations'][0]['logo_url']);
+        } finally {
+            $this->removeDirRecursive($dir);
+            $this->removeDirRecursive($destUploads);
+        }
+    }
 }
