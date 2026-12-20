@@ -1,4 +1,5 @@
 import { apiFetch } from './api.js';
+import { openModal, closeModal, bindModalBackdropClose } from './utils/modal.js';
 
 /**
  * Global Authentication Manager
@@ -16,6 +17,14 @@ export const Auth = {
 
         // Setup UI bindings if the modal exists on this page
         if (this.modal && this.form) {
+            bindModalBackdropClose(this.modal, () => {
+                if (this.form) this.form.reset();
+            });
+
+            this.modal.addEventListener('close', () => {
+                if (this.form) this.form.reset();
+            });
+
             this.form.addEventListener('submit', async (e) => {
                 e.preventDefault();
                 const u = document.getElementById('login-user').value;
@@ -50,7 +59,7 @@ export const Auth = {
 
     showModal() {
         if (!this.modal) return;
-        this.modal.classList.remove('hidden');
+        openModal(this.modal);
         if (this.errorMsg) this.errorMsg.textContent = '';
         const userField = document.getElementById('login-user');
         if (userField) userField.focus();
@@ -58,7 +67,7 @@ export const Auth = {
 
     hideModal() {
         if (!this.modal) return;
-        this.modal.classList.add('hidden');
+        closeModal(this.modal);
         if (this.form) this.form.reset();
     },
 

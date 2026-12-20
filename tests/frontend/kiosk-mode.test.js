@@ -73,8 +73,9 @@ describe('Display Board Kiosk (Slideshow-Only) Mode', () => {
     });
 
     it('guards optional DOM elements and keeps programme date navigation enabled in display-board.js', () => {
+        const galleryModalJs = fs.readFileSync(path.join(root, 'js/components/GalleryModal.js'), 'utf8');
         expect(js).toContain('isKioskMode');
-        expect(js).toContain("document.getElementById('gallery-pagination')");
+        expect(galleryModalJs).toContain("document.getElementById('gallery-pagination')");
         expect(js).toContain('if (isKioskMode || !menu) return;');
         expect(js).toContain('if (isKioskMode) return;');
         expect(js).not.toContain('!isKioskMode && prevDate');

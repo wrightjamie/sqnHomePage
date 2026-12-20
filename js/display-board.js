@@ -1,7 +1,8 @@
 import { apiFetch } from "./api.js";
 import { Auth } from "./auth.js";
 import { Toast } from "./components/Toast.js";
-import { Pagination } from "./components/Pagination.js";
+import { GalleryModal } from "./components/GalleryModal.js";
+import { openModal, closeModal, bindModalBackdropClose } from "./utils/modal.js";
 import { setupDragAndDrop } from "./utils/dragDrop.js";
 import { escapeHtml, sanitizeUrl } from "./utils/sanitize.js";
 import { isKioskModeActive, setupKioskExitGesture } from "./utils/kiosk.js";
@@ -86,25 +87,12 @@ const reorderModal = document.getElementById('reorder-modal');
  * Closes all open modals (login, gallery, reorder, programme settings).
  */
 function closeAllModals() {
-    [loginModal, galleryModal, reorderModal].forEach(m => {
-        if (m) m.classList.add('hidden');
-    });
-    const progDialog = document.getElementById('prog-settings-dialog');
-    if (progDialog) {
-        if (typeof progDialog.close === 'function') {
-            if (progDialog.open) progDialog.close();
-        } else {
-            progDialog.removeAttribute('open');
-        }
-    }
-    const awardsDialog = document.getElementById('awards-slide-dialog');
-    if (awardsDialog) {
-        if (typeof awardsDialog.close === 'function') {
-            if (awardsDialog.open) awardsDialog.close();
-        } else {
-            awardsDialog.removeAttribute('open');
-        }
-    }
+    [loginModal, galleryModal, reorderModal].forEach(m => closeModal(m));
+    closeModal(document.getElementById('prog-settings-dialog'));
+    closeModal(document.getElementById('awards-slide-dialog'));
+    closeModal(document.getElementById('map-slide-dialog'));
+    closeModal(document.getElementById('org-chart-slide-dialog'));
+    closeModal(document.getElementById('flights-slide-dialog'));
 }
 
 
@@ -1136,88 +1124,40 @@ function openReorderModal() {
     }).join('');
     
     setupDragAndDrop(list, () => {});
-    reorderModal.classList.remove('hidden');
+    bindModalBackdropClose(reorderModal);
+    openModal(reorderModal);
 }
 
 document.getElementById('btn-cancel-reorder')?.addEventListener('click', () => {
-    reorderModal?.classList.add('hidden');
+    closeModal(reorderModal);
 });
 
 document.getElementById('btn-save-reorder')?.addEventListener('click', async function saveReorder() {
     const ids = Array.from(document.getElementById('reorder-list').children).map(el => el.getAttribute('data-id'));
     await apiFetch('api/slides.php?action=reorder_slides', 'POST', { ordered_ids: ids });
-    document.getElementById('reorder-modal')?.classList.add('hidden');
+    closeModal(reorderModal);
     await loadActiveSet();
 });
 
 // --- Image Gallery ---
 
-let galleryPage = 1;
-let galleryTargetSlideId = null;
-
 /**
- * Opens the image gallery modal for selecting an image for a slide.
+ * Opens the shared image gallery modal for selecting an image for a slide.
  *
  * @param {number|string} slideId - The ID of the slide requesting the image.
  */
 async function openGalleryForSlide(slideId) {
     if (!editMode || isKioskMode) return;
     if (currentlyEditing) return; // block
-    galleryTargetSlideId = slideId;
-    galleryPage = 1;
-    await fetchGallery();
-    galleryModal?.classList.remove('hidden');
+    await GalleryModal.open({
+        acceptButtonText: 'Accept Image',
+        directSelectOnImageClick: true,
+        showFocusButton: true,
+        onSelect: async (img) => {
+            await applyGalleryImageToSlide(slideId, img.url, img.focus_x ?? 50, img.focus_y ?? 50);
+        }
+    });
 }
-
-const galleryPagination = document.getElementById('gallery-pagination')
-    ? new Pagination('gallery-pagination', (page) => {
-        galleryPage = page;
-        fetchGallery();
-    })
-    : null;
-
-let galleryImagesCache = [];
-/**
- * Fetches and renders a page of the image gallery.
- */
-async function fetchGallery() {
-    const data = await apiFetch(`api/images.php?action=list&page=${galleryPage}`);
-    
-    const grid = document.getElementById('gallery-grid');
-    if (data && data.images && grid) {
-        galleryImagesCache = data.images;
-        grid.innerHTML = data.images.map(img => `
-            <div class="gallery-img-container position-relative">
-                <img src="${escapeHtml(sanitizeUrl(img.thumb_url))}" class="gallery-img-item" title="${escapeHtml(img.filename)}" data-action="selectGalleryImage" data-url="${escapeHtml(sanitizeUrl(img.url))}" data-focusx="${escapeHtml(img.focus_x ?? 50)}" data-focusy="${escapeHtml(img.focus_y ?? 50)}">
-                <button class="focus-target-btn" data-action="openFocusSelector" data-imgid="${escapeHtml(img.id)}" title="Set Focus Point">
-                    <span class="material-symbols-outlined font-size-20">center_focus_strong</span>
-                </button>
-            </div>
-        `).join('');
-    }
-    
-    if (galleryPagination) {
-        galleryPagination.render(data.page, data.pages);
-    }
-}
-
-document.getElementById('btn-close-gallery')?.addEventListener('click', () => {
-    galleryModal?.classList.add('hidden');
-    galleryTargetSlideId = null;
-});
-
-
-
-document.getElementById('btn-upload-new')?.addEventListener('click', () => {
-    if (window.ImageEditor) {
-        window.ImageEditor.openNew({
-            buttonText: 'Accept Image',
-            onAccept: async (updatedImg) => {
-                await selectGalleryImage(updatedImg.url, updatedImg.focus_x, updatedImg.focus_y);
-            }
-        });
-    }
-});
 
 // Touch Swipe Capabilities
 let touchStartX = 0;
@@ -1236,48 +1176,21 @@ function handleSwipe() {
     if (touchEndX > touchStartX + threshold) prevSlide();
 }
 
-// Initial load
-
-
 /**
- * Opens the image editor to allow focusing/editing an image from the gallery.
+ * Applies a selected gallery image and focus point to the target slide.
  *
- * @param {number|string} imgId - The ID of the image to edit.
- */
-function openFocusSelector(imgId) {
-    const img = galleryImagesCache.find(i => i.id == imgId);
-    if (!img) return;
-    
-    if (window.ImageEditor) {
-        window.ImageEditor.edit(img, {
-            buttonText: 'Accept Image',
-            onAccept: async (updatedImg) => {
-                // Update local cache
-                const index = galleryImagesCache.findIndex(i => i.id == updatedImg.id);
-                if (index !== -1) galleryImagesCache[index] = updatedImg;
-                
-                await selectGalleryImage(updatedImg.url, updatedImg.focus_x, updatedImg.focus_y);
-            }
-        });
-    }
-}
-
-/**
- * Selects an image from the gallery and applies it to the target slide.
- *
+ * @param {number|string} slideId - Target slide ID.
  * @param {string} url - The URL of the selected image.
  * @param {number} [focusX=50] - The X coordinate percentage for object-position focus.
  * @param {number} [focusY=50] - The Y coordinate percentage for object-position focus.
  */
-async function selectGalleryImage(url, focusX = 50, focusY = 50) {
-    if (!galleryTargetSlideId) return;
-    const slide = currentSlides.find(s => s.id == galleryTargetSlideId);
+async function applyGalleryImageToSlide(slideId, url, focusX = 50, focusY = 50) {
+    const slide = currentSlides.find(s => s.id == slideId);
+    if (!slide) return;
     const data = JSON.parse(slide.content);
     data.imageUrl = url;
     data.focusX = focusX;
     data.focusY = focusY;
-    
-    galleryModal.classList.add('hidden');
     await updateSlide(slide.id, slide.type, data);
 }
 
@@ -2298,14 +2211,6 @@ document.addEventListener('click', (e) => {
         saveEdit(e);
     } else if (action === 'cancelEdit') {
         cancelEdit(e);
-    } else if (action === 'selectGalleryImage') {
-        selectGalleryImage(
-            target.getAttribute('data-url'),
-            parseFloat(target.getAttribute('data-focusx') || 50),
-            parseFloat(target.getAttribute('data-focusy') || 50)
-        );
-    } else if (action === 'openFocusSelector') {
-        openFocusSelector(target.getAttribute('data-imgid'));
     } else if (action === 'openProgrammeSettings') {
         openProgrammeSettings(target.getAttribute('data-id'));
     } else if (action === 'shiftProgrammeSlideDate') {

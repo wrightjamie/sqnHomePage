@@ -70,18 +70,18 @@ $isKiosk = isKioskModeRequest();
 
     <?php if (!$isKiosk): ?>
     <!-- Modals -->
-    <div id="reorder-modal" class="modal hidden">
+    <dialog id="reorder-modal" class="modal" closedby="any" aria-label="Reorder Slides">
         <div class="modal-content flex-col">
             <h2>Reorder Slides</h2>
             <div id="reorder-list" class="flex-col gap-sm mb-md reorder-list-container">
                 <!-- Reorder items injected here -->
             </div>
             <div class="flex-row gap-sm">
-                <button id="btn-save-reorder" class="btn-primary">Save Order</button>
-                <button id="btn-cancel-reorder" class="btn-secondary">Cancel</button>
+                <button id="btn-save-reorder" class="btn-primary" type="button">Save Order</button>
+                <button id="btn-cancel-reorder" class="btn-secondary" type="button">Cancel</button>
             </div>
         </div>
-    </div>
+    </dialog>
 
     <dialog id="prog-settings-dialog" class="prog-settings-dialog" aria-labelledby="prog-settings-dialog-title" closedby="any">
         <div class="prog-settings-dialog-body flex-col">

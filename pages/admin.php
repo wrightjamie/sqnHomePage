@@ -674,7 +674,7 @@ require_once 'api/utils.php';
     <?php include 'components/image_editor.php'; ?>
 
     <!-- Reorder Sets Modal -->
-    <div id="reorder-sets-modal" class="modal hidden">
+    <dialog id="reorder-sets-modal" class="modal" closedby="any" aria-label="Reorder Sets">
         <div class="modal-content modal-md flex-col">
             <h2>Reorder Sets</h2>
             <p class="text-sm text-muted mb-md">Drag and drop to reorder the sets.</p>
@@ -686,10 +686,10 @@ require_once 'api/utils.php';
                 <button class="btn btn-primary" type="button" id="btn-save-reorder-sets">Save Order</button>
             </div>
         </div>
-    </div>
+    </dialog>
 
     <!-- Add User Modal -->
-    <div id="add-user-modal" class="modal hidden">
+    <dialog id="add-user-modal" class="modal" closedby="any" aria-label="Add New User">
         <div class="modal-content max-w-sm">
             <h2>Add New User</h2>
             <form id="add-user-form">
@@ -713,10 +713,10 @@ require_once 'api/utils.php';
                 </div>
             </form>
         </div>
-    </div>
+    </dialog>
 
     <!-- Admin Change User Password Modal -->
-    <div id="admin-change-password-modal" class="modal hidden">
+    <dialog id="admin-change-password-modal" class="modal" closedby="any" aria-label="Change User Password">
         <div class="modal-content max-w-sm">
             <h2>Change User Password</h2>
             <p id="change-password-username-display" class="mb-md font-bold"></p>
@@ -735,7 +735,7 @@ require_once 'api/utils.php';
                 </div>
             </form>
         </div>
-    </div>
+    </dialog>
 
     <!-- Programme Item Rename Confirmation Dialog -->
     <dialog id="programme-rename-dialog" class="programme-rename-dialog" aria-labelledby="programme-rename-dialog-title" closedby="any">

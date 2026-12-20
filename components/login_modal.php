@@ -1,4 +1,4 @@
-<div id="login-modal" class="modal hidden">
+<dialog id="login-modal" class="modal" closedby="any" aria-label="Login">
     <div class="modal-content modal-sm flex-col">
         <h2>Login</h2>
         <form id="frontend-login-form" class="flex-col w-100">
@@ -14,4 +14,4 @@
         </div>
         <p id="login-error" class="text-error mt-sm"></p>
     </div>
-</div>
+</dialog>

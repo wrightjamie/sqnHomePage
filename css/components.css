@@ -13,6 +13,39 @@
     align-items: center;
 }
 
+dialog.modal {
+    border: none;
+    padding: 0;
+    background: transparent;
+    max-width: min(92vw, 900px);
+    max-height: 92vh;
+    width: auto;
+    height: auto;
+    inset: 0;
+    margin: auto;
+    overflow: visible;
+    display: block;
+}
+
+dialog.modal:not([open]) {
+    display: none;
+}
+
+dialog.modal::backdrop {
+    background: rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(2px);
+}
+
+dialog.modal > .modal-content {
+    width: min(92vw, 600px);
+    max-height: 90vh;
+    overflow-y: auto;
+}
+dialog.modal > .modal-content.modal-sm { width: min(92vw, 400px); }
+dialog.modal > .modal-content.modal-md { width: min(92vw, 500px); }
+dialog.modal > .modal-content.modal-lg { width: min(92vw, 800px); }
+dialog.modal > .modal-content.max-w-sm { width: min(92vw, 400px); }
+
 /* Modal Containers */
 .reorder-list-container {
     max-height: 50vh;
