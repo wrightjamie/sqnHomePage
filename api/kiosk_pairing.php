@@ -8,11 +8,14 @@ $action = $_GET['action'] ?? '';
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
 if ($action === 'create') {
-    if ($method !== 'POST') {
-        jsonError('Method not allowed', 405);
+    requireMethod(['POST']);
+    requireCsrfToken();
+    $ip = $_SERVER['REMOTE_ADDR'] ?? 'cli';
+    if (!checkRateLimit("kiosk_create:{$ip}", 20, 300)) {
+        jsonError('Too many pairing requests. Please wait a few minutes.', 429);
     }
-    $data = json_decode(file_get_contents('php://input'), true);
-    $mode = is_array($data) ? trim((string)($data['mode'] ?? '')) : '';
+    $data = getRequestData('POST');
+    $mode = trim((string)($data['mode'] ?? ''));
     if (!isValidKioskPairingAction($mode)) {
         jsonError('Invalid kiosk mode action.', 400);
     }
@@ -22,32 +25,27 @@ if ($action === 'create') {
 }
 
 if ($action === 'status') {
-    if ($method !== 'GET') {
-        jsonError('Method not allowed', 405);
-    }
+    requireMethod(['GET']);
     $token = trim((string)($_GET['token'] ?? ''));
     jsonResponse(pollKioskPairingToken($pdo, $token));
 }
 
 if ($action === 'inspect') {
-    if ($method !== 'GET') {
-        jsonError('Method not allowed', 405);
-    }
+    requireMethod(['GET']);
     $token = trim((string)($_GET['token'] ?? ''));
     jsonResponse(inspectKioskPairingToken($pdo, $token));
 }
 
 if ($action === 'approve') {
-    if ($method !== 'POST') {
-        jsonError('Method not allowed', 405);
-    }
+    requireMethod(['POST']);
+    requireCsrfToken();
     if (!isset($_SESSION['user_id'])) {
         jsonError('Unauthorized: Please sign in first.', 401);
     }
     requirePermission($pdo, 'set_kiosk');
 
-    $data = json_decode(file_get_contents('php://input'), true);
-    $token = is_array($data) ? trim((string)($data['token'] ?? '')) : '';
+    $data = getRequestData('POST');
+    $token = trim((string)($data['token'] ?? ''));
     $result = approveKioskPairingToken($pdo, $token, (int)$_SESSION['user_id']);
 
     if ($result['ok']) {
@@ -68,11 +66,10 @@ if ($action === 'approve') {
 }
 
 if ($action === 'cancel') {
-    if ($method !== 'POST') {
-        jsonError('Method not allowed', 405);
-    }
-    $data = json_decode(file_get_contents('php://input'), true);
-    $token = is_array($data) ? trim((string)($data['token'] ?? '')) : '';
+    requireMethod(['POST']);
+    requireCsrfToken();
+    $data = getRequestData('POST');
+    $token = trim((string)($data['token'] ?? ''));
     cancelKioskPairingToken($pdo, $token);
     jsonResponse(['cancelled' => true]);
 }

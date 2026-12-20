@@ -14,6 +14,9 @@ if ($method === 'GET') {
 }
 
 requirePermission($pdo, 'edit_programme'); // Only those who can edit the programme can manage NCOs
+if ($method !== 'GET' && $method !== 'HEAD') {
+    requireCsrfToken();
+}
 
 if ($method === 'POST') {
     $data = json_decode(file_get_contents('php://input'), true);

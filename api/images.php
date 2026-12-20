@@ -10,15 +10,7 @@ requirePermission($pdo, 'edit_slides');
 
 $action = $_GET['action'] ?? 'list';
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (!empty($_POST)) {
-        $data = $_POST;
-    } else {
-        $data = json_decode(file_get_contents('php://input'), true) ?? [];
-    }
-} else {
-    $data = $_GET;
-}
+$data = getRequestData();
 
 if ($action === 'list') {
     $page = max(1, isset($_GET['page']) ? (int)$_GET['page'] : 1);
@@ -96,10 +88,8 @@ if ($action === 'list') {
         'page' => $page
     ]);
 } elseif ($action === 'delete') {
-    $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
-    if ($method !== 'POST' && $method !== 'DELETE') {
-        jsonError('Method not allowed', 405);
-    }
+    requireMethod(['POST', 'DELETE']);
+    requireCsrfToken();
     $filename = (string)($data['filename'] ?? $_GET['filename'] ?? '');
     if ($filename === '' || basename($filename) !== $filename || strpos($filename, '..') !== false || strpos($filename, '/') !== false || strpos($filename, '\\') !== false) {
         jsonError('Invalid filename');
@@ -124,6 +114,8 @@ if ($action === 'list') {
     
     jsonResponse(['deleted' => $deleted]);
 } elseif ($action === 'update_metadata') {
+    requireMethod(['POST']);
+    requireCsrfToken();
     $id = $data['id'] ?? null;
     $title = $data['title'] ?? '';
     $description = $data['description'] ?? '';
@@ -142,6 +134,8 @@ if ($action === 'list') {
     
     jsonResponse(['message' => 'Success']);
 } elseif ($action === 'set_focus') {
+    requireMethod(['POST']);
+    requireCsrfToken();
     $id = $data['id'] ?? null;
     $focusX = $data['focus_x'] ?? 50;
     $focusY = $data['focus_y'] ?? 50;
@@ -178,6 +172,8 @@ if ($action === 'list') {
     $uniqueTags = array_keys($tagCounts);
     jsonResponse(['tags' => $uniqueTags]);
 } elseif ($action === 'upload') {
+    requireMethod(['POST']);
+    requireCsrfToken();
     $title = $data['title'] ?? '';
     $description = $data['description'] ?? '';
     $tags = $data['tags'] ?? '[]'; // Expecting JSON array of tags as string
@@ -189,6 +185,8 @@ if ($action === 'list') {
         jsonError('Upload failed: invalid or unsupported image file.', 400);
     }
 } elseif ($action === 'regenerate_all') {
+    requireMethod(['POST']);
+    requireCsrfToken();
     $uploadDir = '../uploads/';
     if (!is_dir($uploadDir)) {
         jsonError('Upload dir not found');

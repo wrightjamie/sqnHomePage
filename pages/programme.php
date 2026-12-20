@@ -12,6 +12,7 @@ requirePagePermission($pdo, 'view_programme');
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="<?= htmlspecialchars(getCsrfToken()) ?>">
     <title>Training Programme</title>
     <?php $kioskGuardMode = 'redirect'; include 'components/kiosk_guard.php'; ?>
     <link rel="icon" href="uploads/roundel.svg" type="image/svg+xml">

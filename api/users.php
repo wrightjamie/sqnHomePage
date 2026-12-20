@@ -11,10 +11,9 @@ requirePermission($pdo, 'manage_users');
 $action = $_GET['action'] ?? 'list';
 $method = $_SERVER['REQUEST_METHOD'];
 
-if ($method === 'POST') {
-    $data = json_decode(file_get_contents('php://input'), true) ?? [];
-} else {
-    $data = $_GET;
+$data = getRequestData($method);
+if ($method !== 'GET' && $method !== 'HEAD') {
+    requireCsrfToken();
 }
 
 if ($method === 'GET') {

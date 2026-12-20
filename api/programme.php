@@ -6,15 +6,7 @@ require_once 'programme_helpers.php';
 $action = $_GET['action'] ?? '';
 $method = $_SERVER['REQUEST_METHOD'];
 
-if ($method === 'POST') {
-    if (!empty($_POST)) {
-        $data = $_POST;
-    } else {
-        $data = json_decode(file_get_contents('php://input'), true) ?? [];
-    }
-} else {
-    $data = $_GET;
-}
+$data = getRequestData($method);
 
 if ($method === 'GET' && session_status() === PHP_SESSION_ACTIVE) {
     session_write_close();
@@ -97,8 +89,9 @@ if ($method === 'GET' && $action === 'rename_preview') {
     jsonResponse($preview);
 }
 
-// POST actions require authentication
+// POST actions require authentication and valid CSRF token
 if ($method === 'POST') {
+    requireCsrfToken();
     $hasEditProg = hasPermission($pdo, 'edit_programme');
     $hasEditDuties = hasPermission($pdo, 'edit_duties');
     if (!$hasEditProg && !$hasEditDuties) {

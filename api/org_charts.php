@@ -27,13 +27,12 @@ if ($method === 'GET') {
 }
 
 requirePermission($pdo, 'edit_squadron_info');
+if ($method !== 'GET' && $method !== 'HEAD') {
+    requireCsrfToken();
+}
 
 if ($method === 'POST') {
-    if (!empty($_POST)) {
-        $data = $_POST;
-    } else {
-        $data = json_decode(file_get_contents('php://input'), true) ?? [];
-    }
+    $data = getRequestData('POST');
 
     if ($action === 'save') {
         $name = trim((string)($data['name'] ?? ''));

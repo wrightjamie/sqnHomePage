@@ -607,7 +607,7 @@ document.addEventListener('DOMContentLoaded', () => {
         btnRegenThumbs.disabled = true;
         
         try {
-            const data = await apiFetch('api/images.php?action=regenerate_all');
+            const data = await apiFetch('api/images.php?action=regenerate_all', 'POST');
             
             const gdLoaded = data.gd_loaded !== undefined ? data.gd_loaded : (data.debug ? data.debug.gd_loaded : true);
             if (!gdLoaded) {

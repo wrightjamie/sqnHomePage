@@ -6,15 +6,7 @@ require_once 'utils.php';
 $action = $_GET['action'] ?? '';
 $method = $_SERVER['REQUEST_METHOD'];
 
-if ($method === 'POST') {
-    if (!empty($_POST)) {
-        $data = $_POST;
-    } else {
-        $data = json_decode(file_get_contents('php://input'), true) ?? [];
-    }
-} else {
-    $data = $_GET;
-}
+$data = getRequestData($method);
 
 if ($method === 'GET' && $action === 'global_config') {
     if (session_status() === PHP_SESSION_ACTIVE) {
@@ -33,6 +25,7 @@ if ($method === 'GET' && $action === 'global_config') {
 
 if ($method === 'POST' && $action === 'global_config') {
     requirePermission($pdo, 'manage_settings');
+    requireCsrfToken();
 
     $json_value = json_encode($data);
     $stmt = $pdo->prepare("INSERT OR REPLACE INTO settings (`key`, `value`) VALUES ('global_config', ?)");
@@ -66,6 +59,7 @@ if ($method === 'GET' && $action === 'menu_order') {
 
 if ($method === 'POST' && $action === 'menu_order') {
     requirePermission($pdo, 'manage_settings');
+    requireCsrfToken();
 
     $menu_order = $data['menu_order'] ?? ['home.php', 'programme.php', 'index.php', 'documents.php'];
     $default_page = $data['default_page'] ?? 'displayboard';

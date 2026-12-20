@@ -36,6 +36,9 @@ if ($method === 'GET' && $action === 'basic_list') {
 
 // Ensure user has manage_roles permission for full list and mutations
 requirePermission($pdo, 'manage_roles');
+if ($method !== 'GET' && $method !== 'HEAD') {
+    requireCsrfToken();
+}
 
 if ($method === 'GET' && $action === 'list') {
     $roles = $pdo->query("

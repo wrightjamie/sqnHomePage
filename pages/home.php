@@ -13,6 +13,7 @@ requirePagePermission($pdo, 'view_home');
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="<?= htmlspecialchars(getCsrfToken()) ?>">
   <title>RAFAC Squadron Homepage</title>
   <?php $kioskGuardMode = 'redirect'; include 'components/kiosk_guard.php'; ?>
   

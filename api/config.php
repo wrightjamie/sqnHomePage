@@ -3,10 +3,15 @@
 
 // Environment Detection: Automatically detect local dev vs. live production
 $httpHost = $_SERVER['HTTP_HOST'] ?? '';
-$isLocalHost = in_array($httpHost, ['localhost:8000', 'localhost', '127.0.0.1'], true)
+$hostLooksLocal = in_array($httpHost, ['localhost:8000', 'localhost', '127.0.0.1'], true)
     || strpos($httpHost, 'localhost:') === 0
-    || strpos($httpHost, '127.0.0.1:') === 0
-    || php_sapi_name() === 'cli';
+    || strpos($httpHost, '127.0.0.1:') === 0;
+$remoteAddr = $_SERVER['REMOTE_ADDR'] ?? '';
+$serverAddr = $_SERVER['SERVER_ADDR'] ?? '';
+$isLoopbackRemote = in_array($remoteAddr, ['127.0.0.1', '::1'], true);
+$isLoopbackServer = $serverAddr === '' || in_array($serverAddr, ['127.0.0.1', '::1'], true);
+$isLocalHost = php_sapi_name() === 'cli'
+    || ($hostLooksLocal && $isLoopbackRemote && $isLoopbackServer);
 
 // Optional local override file (ignored by Git) for custom environment/DB settings
 if (file_exists(__DIR__ . '/config.local.php')) {
@@ -45,6 +50,11 @@ try {
     $pdo = new PDO($dsn, $db_user, $db_pass);
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+    if (strpos($dsn, 'sqlite:') === 0) {
+        $pdo->exec('PRAGMA foreign_keys = ON');
+        $pdo->exec('PRAGMA busy_timeout = 5000');
+        $pdo->exec('PRAGMA journal_mode = WAL');
+    }
 } catch (PDOException $e) {
     error_log("Database Connection failed: " . $e->getMessage());
     die(IS_DEBUG ? "Database Connection failed: " . $e->getMessage() : "Database Connection failed.");

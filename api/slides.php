@@ -18,20 +18,45 @@ $action = $_GET['action'] ?? '';
  */
 function injectFocusCoordinates($pdo, &$slides) {
     if (!$slides) return;
-    $stmtImg = $pdo->prepare("SELECT focus_x, focus_y FROM images WHERE filename = ?");
-    foreach ($slides as &$slide) {
-        if ($slide['type'] === 'image' || $slide['type'] === 'gallery' || $slide['type'] === 'awards') {
-            $contentObj = json_decode($slide['content'], true);
-            if ($contentObj && !empty($contentObj['imageUrl'])) {
-                $filename = basename($contentObj['imageUrl']);
-                $stmtImg->execute([$filename]);
-                $img = $stmtImg->fetch();
-                if ($img) {
-                    $contentObj['focusX'] = $img['focus_x'];
-                    $contentObj['focusY'] = $img['focus_y'];
-                    $slide['content'] = json_encode($contentObj);
+
+    $decodedByIndex = [];
+    $filenames = [];
+    foreach ($slides as $idx => $slide) {
+        $type = $slide['type'] ?? '';
+        if ($type === 'image' || $type === 'gallery' || $type === 'awards') {
+            $contentObj = json_decode((string)$slide['content'], true);
+            if (is_array($contentObj) && !empty($contentObj['imageUrl'])) {
+                $filename = basename((string)$contentObj['imageUrl']);
+                if ($filename !== '') {
+                    $decodedByIndex[$idx] = [$filename, $contentObj];
+                    $filenames[$filename] = true;
                 }
             }
+        }
+    }
+
+    if (empty($filenames)) {
+        return;
+    }
+
+    $uniqueNames = array_keys($filenames);
+    $placeholders = implode(',', array_fill(0, count($uniqueNames), '?'));
+    $stmtImg = $pdo->prepare("SELECT filename, focus_x, focus_y FROM images WHERE filename IN ({$placeholders})");
+    $stmtImg->execute($uniqueNames);
+
+    $focusMap = [];
+    while ($row = $stmtImg->fetch(PDO::FETCH_ASSOC)) {
+        $focusMap[$row['filename']] = [
+            'focusX' => $row['focus_x'],
+            'focusY' => $row['focus_y'],
+        ];
+    }
+
+    foreach ($decodedByIndex as $idx => [$filename, $contentObj]) {
+        if (isset($focusMap[$filename])) {
+            $contentObj['focusX'] = $focusMap[$filename]['focusX'];
+            $contentObj['focusY'] = $focusMap[$filename]['focusY'];
+            $slides[$idx]['content'] = json_encode($contentObj);
         }
     }
 }
@@ -171,17 +196,11 @@ if ($method === 'GET' && $action === 'check_updates') {
 // Ensure user has edit_slides permission for all other actions
 requirePermission($pdo, 'edit_slides');
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // If it's a multipart/form-data request, json_decode php://input won't work for the main body
-    // because POST fields are in $_POST. We need to handle both cases.
-    if (!empty($_POST)) {
-        $data = $_POST;
-    } else {
-        $data = json_decode(file_get_contents('php://input'), true) ?? [];
-    }
-} else {
-    $data = $_GET;
+if ($method !== 'GET' && $method !== 'HEAD') {
+    requireCsrfToken();
 }
+
+$data = getRequestData($method);
 
 if ($method === 'GET') {
     if ($action === 'list_sets') {

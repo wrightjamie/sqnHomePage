@@ -5,15 +5,7 @@ require_once 'utils.php';
 $action = $_GET['action'] ?? '';
 $method = $_SERVER['REQUEST_METHOD'];
 
-if ($method === 'POST') {
-    if (!empty($_POST)) {
-        $data = $_POST;
-    } else {
-        $data = json_decode(file_get_contents('php://input'), true) ?? [];
-    }
-} else {
-    $data = $_GET;
-}
+$data = getRequestData($method);
 
 if ($method === 'GET' && $action === 'config') {
     requirePermission($pdo, 'view_home');
@@ -29,8 +21,11 @@ if ($method === 'GET' && $action === 'config') {
     exit;
 }
 
-// POST actions require edit_home permission
+// POST actions require edit_home permission and CSRF token
 requirePermission($pdo, 'edit_home');
+if ($method !== 'GET' && $method !== 'HEAD') {
+    requireCsrfToken();
+}
 
 if ($method === 'POST' && $action === 'config') {
     $jsonConfig = json_encode($data);

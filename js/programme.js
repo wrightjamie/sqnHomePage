@@ -1,6 +1,7 @@
 import { apiFetch } from "./api.js";
 import { Auth } from "./auth.js";
 import { Toast } from "./components/Toast.js";
+import { escapeHtml, sanitizeCssColor } from "./utils/sanitize.js";
 
 
 // js/programme.js
@@ -311,7 +312,7 @@ document.addEventListener('DOMContentLoaded', () => {
     async function loadMonth(year, month) {
         const monthName = new Date(year, month-1).toLocaleString('default', {month:'long'});
         const pageTitle = `Training Programme - ${monthName} ${year}`;
-        title.innerHTML = `Training Programme <span class="title-date-sep">-</span> <span class="title-month-year">${monthName} ${year}</span>`;
+        title.innerHTML = `Training Programme <span class="title-date-sep">-</span> <span class="title-month-year">${escapeHtml(monthName)} ${escapeHtml(year)}</span>`;
         document.title = pageTitle;
         
         currY = year; currM = month;
@@ -391,7 +392,7 @@ document.addEventListener('DOMContentLoaded', () => {
         
         // Month notes
         if (!currData.month_comments) currData.month_comments = [];
-        monthNotesContainer.innerHTML = currData.month_comments.filter(n => n).map(n => `• ${n}`).join('<br>') || '<em>No notes</em>';
+        monthNotesContainer.innerHTML = currData.month_comments.filter(n => n).map(n => `• ${escapeHtml(n)}`).join('<br>') || '<em>No notes</em>';
         
         renderGrid(paddingPrev, currData.parade_nights, paddingNext);
         updatePopularButtons();
@@ -561,9 +562,9 @@ document.addEventListener('DOMContentLoaded', () => {
         let unifColor = '';
         let unifText = rowData.uniform || '';
         let unifObj = config.uniforms.find(u => u.name === rowData.uniform);
-        if (unifObj) unifColor = unifObj.color;
+        if (unifObj) unifColor = sanitizeCssColor(unifObj.color);
         
-        let dutyHtml = `<div class="duty-indicators text-xs text-muted mt-xs">NCO: ${rowData.duty_nco || '-'}<br>Cdt: ${rowData.duty_cadet || '-'}</div>`;
+        let dutyHtml = `<div class="duty-indicators text-xs text-muted mt-xs">NCO: ${escapeHtml(rowData.duty_nco || '-')}<br>Cdt: ${escapeHtml(rowData.duty_cadet || '-')}</div>`;
 
         let styleStr = '';
         if (unifColor) {
@@ -573,10 +574,10 @@ document.addEventListener('DOMContentLoaded', () => {
         let html = `
             <td class="date-col" data-label="Date">
                 ${controlsHtml}
-                ${formatDateShort(dateObj)}
+                ${escapeHtml(formatDateShort(dateObj))}
             </td>
             <td class="uniform-col editable-cell" data-type="uniform" data-label="Uniform"${styleStr}>
-                ${unifText}
+                ${escapeHtml(unifText)}
             </td>
         `;
         
@@ -592,13 +593,13 @@ document.addEventListener('DOMContentLoaded', () => {
             
             let colspan = act.classifications.length;
             let actTypeObj = config.activity_types.find(t => t.name === act.activity_type);
-            let textColor = actTypeObj ? actTypeObj.color : '#000';
+            let textColor = (actTypeObj && sanitizeCssColor(actTypeObj.color)) || '#000';
             
-            let instStr = act.instructor ? `<div class="activity-instructor">${act.instructor}</div>` : '';
+            let instStr = act.instructor ? `<div class="activity-instructor">${escapeHtml(act.instructor)}</div>` : '';
             
             html += `
-                <td class="editable-cell" data-type="activity" data-col="${colIdx}" colspan="${colspan}" data-label="${act.classifications.join(' & ')}">
-                    <div class="activity-title" style="color: ${textColor};">${act.name || ''}</div>
+                <td class="editable-cell" data-type="activity" data-col="${colIdx}" colspan="${colspan}" data-label="${escapeHtml(act.classifications.join(' & '))}">
+                    <div class="activity-title" style="color: ${textColor};">${escapeHtml(act.name || '')}</div>
                     ${instStr}
                 </td>
             `;
@@ -606,7 +607,7 @@ document.addEventListener('DOMContentLoaded', () => {
         
         // Notes
         let notesText = (rowData.notes || []).join('\n');
-        let notesDisplay = (rowData.notes || []).filter(n => n).map(n => `• ${n}`).join('<br>');
+        let notesDisplay = (rowData.notes || []).filter(n => n).map(n => `• ${escapeHtml(n)}`).join('<br>');
         
         html += `
             <td class="duty-col editable-cell" data-type="duty" data-label="Duties">
@@ -868,7 +869,7 @@ window.openNotesPopover = function(e, cell, rowData, tr, monthType, type) {
         let lines = currentNotes.map(n => typeof n === "string" ? n.trim() : n).filter(l => l);
         if (type === "month-notes") {
             rowData.month_comments = lines;
-            window.ProgState.monthNotesContainer.innerHTML = lines.filter(n => n).map(n => `• ${n}`).join("<br>") || "<em>No notes</em>";
+            window.ProgState.monthNotesContainer.innerHTML = lines.filter(n => n).map(n => `• ${escapeHtml(n)}`).join("<br>") || "<em>No notes</em>";
         } else {
             rowData.notes = lines;
             window.ProgState.refreshRow(tr, rowData);

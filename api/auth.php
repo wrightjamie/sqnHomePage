@@ -6,11 +6,16 @@ require_once 'utils.php';
 $action = $_GET['action'] ?? '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $data = json_decode(file_get_contents('php://input'), true);
+    requireCsrfToken();
+    $data = getRequestData('POST');
     
     if ($action === 'login') {
         $username = strtolower(trim($data['username'] ?? ''));
         $password = $data['password'] ?? '';
+        $ip = $_SERVER['REMOTE_ADDR'] ?? 'cli';
+        if (!checkRateLimit("login:{$ip}:{$username}", 10, 300)) {
+            jsonError('Too many login attempts. Please try again in a few minutes.', 429);
+        }
         
         $stmt = $pdo->prepare("SELECT * FROM users WHERE username = ?");
         $stmt->execute([$username]);
@@ -28,13 +33,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['user_id'] = $user['id'];
             $_SESSION['username'] = $user['username'];
             $_SESSION['display_name'] = $user['display_name'];
-            jsonResponse(['message' => 'Logged in']);
+            $newCsrf = regenerateCsrfToken();
+            jsonResponse(['message' => 'Logged in', 'csrf_token' => $newCsrf]);
         } else {
             jsonError('Invalid credentials', 401);
         }
     }
     
     if ($action === 'register') {
+        $ip = $_SERVER['REMOTE_ADDR'] ?? 'cli';
+        if (!checkRateLimit("register:{$ip}", 5, 900)) {
+            jsonError('Too many registration attempts. Please try again later.', 429);
+        }
         $username = strtolower(trim($data['username'] ?? ''));
         $password = $data['password'] ?? '';
         $display_name = trim($data['display_name'] ?? '');
@@ -103,9 +113,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 if ($action === 'logout') {
-    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-        jsonError('Method not allowed', 405);
-    }
+    requireMethod(['POST']);
+    requireCsrfToken();
     $_SESSION = [];
     if (ini_get('session.use_cookies')) {
         $params = session_get_cookie_params();
@@ -160,7 +169,8 @@ if ($action === 'status') {
         'username' => $loggedIn ? $_SESSION['username'] : null,
         'display_name' => $displayName,
         'role' => $role,
-        'permissions' => $permissions
+        'permissions' => $permissions,
+        'csrf_token' => getCsrfToken()
     ]);
 }
 

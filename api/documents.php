@@ -110,7 +110,8 @@ function generateUniqueSlug($pdo, $slug, $excludeId = null) {
 
 if ($method === 'POST') {
     requirePermission($pdo, 'manage_settings');
-    $data = json_decode(file_get_contents('php://input'), true);
+    requireCsrfToken();
+    $data = getRequestData('POST');
     if (!isset($data['title']) || !isset($data['content'])) {
         jsonError('Title and content required');
     }
@@ -148,7 +149,8 @@ if ($method === 'POST') {
 }
 
 if ($method === 'PUT') {
-    $data = json_decode(file_get_contents('php://input'), true);
+    requireCsrfToken();
+    $data = getRequestData('PUT');
     if (!isset($data['id']) || !isset($data['title']) || !isset($data['content'])) {
         jsonError('ID, title, and content required');
     }
@@ -213,7 +215,8 @@ if ($method === 'PUT') {
 
 if ($method === 'DELETE') {
     requirePermission($pdo, 'manage_settings');
-    $data = json_decode(file_get_contents('php://input'), true);
+    requireCsrfToken();
+    $data = getRequestData('DELETE');
     if (!isset($data['id'])) {
         jsonError('ID required');
     }

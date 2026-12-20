@@ -21,7 +21,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $submittedRaw = (string)($_POST['reset_code'] ?? '');
     $submitted = strtoupper((string)preg_replace('/[^A-Za-z0-9]/', '', $submittedRaw));
 
-    if ($submitted === '') {
+    if (!verifyCsrfToken(isset($_POST['csrf_token']) ? (string)$_POST['csrf_token'] : null)) {
+        $message = "Invalid or missing CSRF token. Please reload the page and try again.";
+    } elseif ($submitted === '') {
         $message = "You must enter a terminal reset code to confirm.";
     } elseif (!is_file($tokenFile)) {
         $message = "No active reset code exists. Generate one in the server terminal using: php scripts/generate_reset_code.php";
@@ -50,22 +52,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             @unlink($tokenFile);
 
             try {
-                // Drop all tables in dependency-safe order
-                $tables = [
-                    'role_permissions',
-                    'users',
-                    'roles',
-                    'permissions',
-                    'slides',
-                    'slide_sets',
-                    'images',
-                    'ncos',
-                    'documents',
-                    'settings',
-                ];
-                foreach ($tables as $table) {
-                    $pdo->exec("DROP TABLE IF EXISTS {$table}");
-                }
+                // Drop all SQLite user tables dynamically so future schema additions are always wiped
+                dropAllSqliteTables($pdo);
 
                 // Delete uploaded files while preserving .htaccess and .gitkeep
                 $uploadDir = __DIR__ . '/uploads/';
@@ -122,6 +110,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <?php endif; ?>
 
         <form method="POST">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(getCsrfToken()) ?>">
             <label for="reset_code" class="text-center d-block margin-bottom-sm">Enter your <strong>Terminal Reset Code</strong> to confirm:</label>
             <input type="text" id="reset_code" class="form-control text-center margin-bottom-lg" name="reset_code" placeholder="XXXX-XXXX" autocomplete="off" required>
             
