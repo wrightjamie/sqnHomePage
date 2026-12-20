@@ -1,0 +1,216 @@
+{
+  "app": "aircadet-displayboard",
+  "schema_version": 1,
+  "type": "org_charts",
+  "exported_at": "2026-12-20T14:25:00Z",
+  "data": {
+    "charts": [
+      {
+        "name": "Cumbria & Lancashire Wing Staff",
+        "subtitle": "Cumbria & Lancashire Wing HQ",
+        "tiers": [
+          {
+            "title": "Wing Command",
+            "accent": "gold",
+            "members": [
+              {
+                "rank": "Wg Cdr",
+                "name": "S. Nibloe",
+                "role": "Wing Commander",
+                "group": "",
+                "photoUrl": ""
+              },
+              {
+                "rank": "Sqn Ldr",
+                "name": "K. Lane",
+                "role": "Deputy Wing Commander",
+                "group": "",
+                "photoUrl": ""
+              },
+              {
+                "rank": "WO",
+                "name": "M. Shuttleworth",
+                "role": "Wing Warrant Officer & Inclusion",
+                "group": "",
+                "photoUrl": ""
+              }
+            ]
+          },
+          {
+            "title": "Sector Commanders",
+            "accent": "deep-blue",
+            "members": [
+              {
+                "rank": "Sqn Ldr",
+                "name": "S. Dunnett",
+                "role": "Sector 1 Commander",
+                "group": "",
+                "photoUrl": ""
+              },
+              {
+                "rank": "Sqn Ldr",
+                "name": "E. Parker",
+                "role": "Sector 2 Commander",
+                "group": "",
+                "photoUrl": ""
+              },
+              {
+                "rank": "Sqn Ldr",
+                "name": "A. Faulkner",
+                "role": "Sector 3 Commander & Staff Dev",
+                "group": "",
+                "photoUrl": ""
+              },
+              {
+                "rank": "Sqn Ldr",
+                "name": "S. Faulkner",
+                "role": "Sector 4 Commander",
+                "group": "",
+                "photoUrl": ""
+              },
+              {
+                "rank": "Sqn Ldr",
+                "name": "G. Fox",
+                "role": "Sector 5 Commander",
+                "group": "",
+                "photoUrl": ""
+              },
+              {
+                "rank": "Sqn Ldr",
+                "name": "A. Stewart",
+                "role": "Sector 6 Commander",
+                "group": "",
+                "photoUrl": ""
+              }
+            ]
+          },
+          {
+            "title": "Wing Staff Officers & SMEs",
+            "accent": "light-blue",
+            "members": [
+              {
+                "rank": "Sqn Ldr",
+                "name": "P. Morton",
+                "role": "Wing Training Officer",
+                "group": "",
+                "photoUrl": ""
+              },
+              {
+                "rank": "Sqn Ldr",
+                "name": "S. Maddock",
+                "role": "Wing Sports Officer",
+                "group": "",
+                "photoUrl": ""
+              },
+              {
+                "rank": "Sqn Ldr",
+                "name": "L. Head",
+                "role": "Wing Aviation Officer",
+                "group": "",
+                "photoUrl": ""
+              },
+              {
+                "rank": "Sqn Ldr",
+                "name": "R. Mehta",
+                "role": "Wing SGA",
+                "group": "",
+                "photoUrl": ""
+              },
+              {
+                "rank": "Flt Lt",
+                "name": "P. Reardon",
+                "role": "Wing AT Officer",
+                "group": "",
+                "photoUrl": ""
+              },
+              {
+                "rank": "Flt Lt",
+                "name": "N. Anderson",
+                "role": "Wing Cyber Officer",
+                "group": "",
+                "photoUrl": ""
+              },
+              {
+                "rank": "Fg Off",
+                "name": "K. Eastwood",
+                "role": "Wing Shooting Officer",
+                "group": "",
+                "photoUrl": ""
+              },
+              {
+                "rank": "Fg Off",
+                "name": "J. Owen",
+                "role": "Wing Media Comms & IT Officer",
+                "group": "",
+                "photoUrl": ""
+              },
+              {
+                "rank": "WO",
+                "name": "I. Middlemore",
+                "role": "Wing H&S Officer",
+                "group": "",
+                "photoUrl": ""
+              },
+              {
+                "rank": "WO",
+                "name": "J. Cooke",
+                "role": "Wing BADER POC",
+                "group": "",
+                "photoUrl": ""
+              },
+              {
+                "rank": "FS",
+                "name": "A. Pollitt",
+                "role": "Wing First Aid Officer",
+                "group": "",
+                "photoUrl": ""
+              },
+              {
+                "rank": "FS",
+                "name": "C. Paton",
+                "role": "Wing Radio Officer",
+                "group": "",
+                "photoUrl": ""
+              },
+              {
+                "rank": "CI",
+                "name": "K. Dolan",
+                "role": "Wing DofE Officer",
+                "group": "",
+                "photoUrl": ""
+              },
+              {
+                "rank": "CI",
+                "name": "N. Walker",
+                "role": "Wing Music Officer",
+                "group": "",
+                "photoUrl": ""
+              },
+              {
+                "rank": "CI",
+                "name": "K. Driscoll",
+                "role": "Wing BTEC Officer",
+                "group": "",
+                "photoUrl": ""
+              },
+              {
+                "rank": "CI",
+                "name": "D. Bolton",
+                "role": "Wing Space Officer",
+                "group": "",
+                "photoUrl": ""
+              },
+              {
+                "rank": "CI",
+                "name": "D. Maclennan",
+                "role": "Wing STEM Officer",
+                "group": "",
+                "photoUrl": ""
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

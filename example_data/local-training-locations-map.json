@@ -1,0 +1,76 @@
+{
+  "app": "aircadet-displayboard",
+  "schema_version": 1,
+  "type": "map_locations",
+  "exported_at": "2026-12-20T15:35:00Z",
+  "data": {
+    "locations": [
+      {
+        "name": "Halton Training Camp",
+        "short_label": "Halton",
+        "category": "Training Centre",
+        "latitude": 54.072022,
+        "longitude": -2.78506,
+        "logo_url": "",
+        "is_home": 0,
+        "description": "<p><strong>Training Centre</strong></p><ul><li><strong>Address:</strong> Halton Road, Halton, Lancaster, Lancashire, LA2 6LW</li><li><strong>Facilities:</strong> North West Adventurous Training &amp; Cadet Training Camp beside the River Lune (distinct from RAF Halton in Buckinghamshire).</li></ul>",
+        "sort_order": 0
+      },
+      {
+        "name": "Inskip Cadet Centre",
+        "short_label": "Inskip",
+        "category": "Training Centre",
+        "latitude": 53.825803,
+        "longitude": -2.823593,
+        "logo_url": "",
+        "is_home": 0,
+        "description": "<p><strong>Training Centre</strong></p><ul><li><strong>Address:</strong> Higham Side Road, Inskip, Preston, Lancashire, PR4 0TF</li><li><strong>Facilities:</strong> Headquarters Cumbria &amp; Lancashire Wing RAF Air Cadets and residential weekend/fieldcraft training centre.</li></ul>",
+        "sort_order": 1
+      },
+      {
+        "name": "Weeton Barracks",
+        "short_label": "Weeton",
+        "category": "Training Centre",
+        "latitude": 53.820893,
+        "longitude": -2.937623,
+        "logo_url": "",
+        "is_home": 0,
+        "description": "<p><strong>Training Centre</strong></p><ul><li><strong>Address:</strong> Weeton-with-Preese, Preston, Lancashire, PR4 3JQ</li><li><strong>Facilities:</strong> British Army barracks on the Fylde (home of 1st Battalion The Duke of Lancaster's Regiment) with local training and range facilities.</li></ul>",
+        "sort_order": 2
+      },
+      {
+        "name": "Warcop Training Camp",
+        "short_label": "Warcop",
+        "category": "Training Centre",
+        "latitude": 54.536632,
+        "longitude": -2.390125,
+        "logo_url": "",
+        "is_home": 0,
+        "description": "<p><strong>Training Centre</strong></p><ul><li><strong>Address:</strong> Warcop Training Area, Appleby-in-Westmorland, Cumbria, CA16 6PA</li><li><strong>Facilities:</strong> Defence Training Estate (North) camp, fieldcraft training area, and live-firing ranges in Cumbria.</li></ul>",
+        "sort_order": 3
+      },
+      {
+        "name": "Spadeadam Training Area",
+        "short_label": "Spadeadam",
+        "category": "Training Centre",
+        "latitude": 55.02669,
+        "longitude": -2.603941,
+        "logo_url": "",
+        "is_home": 0,
+        "description": "<p><strong>Training Centre</strong></p><ul><li><strong>Address:</strong> Gilsland, Brampton, Cumbria, CA8 7AT</li><li><strong>Facilities:</strong> Cadet training and fieldcraft facilities at the RAF Spadeadam Electronic Warfare Tactics Range.</li></ul>",
+        "sort_order": 4
+      },
+      {
+        "name": "Altcar Training Camp",
+        "short_label": "Altcar",
+        "category": "Training Centre",
+        "latitude": 53.534598,
+        "longitude": -3.06382,
+        "logo_url": "",
+        "is_home": 0,
+        "description": "<p><strong>Training Centre</strong></p><ul><li><strong>Address:</strong> Hightown, Liverpool, Merseyside, L38 7JD (Satnav entrance: L38 0BA)</li><li><strong>Facilities:</strong> North West RFCA Headquarters, residential cadet camp, and full-bore/small-bore rifle ranges.</li></ul>",
+        "sort_order": 5
+      }
+    ]
+  }
+}

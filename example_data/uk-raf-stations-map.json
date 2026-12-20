@@ -1,0 +1,318 @@
+{
+  "app": "aircadet-displayboard",
+  "schema_version": 1,
+  "type": "map_locations",
+  "exported_at": "2026-12-20T15:35:00Z",
+  "data": {
+    "locations": [
+      {
+        "name": "RAF Barkston Heath",
+        "short_label": "Barkston Heath",
+        "category": "RAF Station",
+        "latitude": 52.962222,
+        "longitude": -0.561667,
+        "logo_url": "",
+        "is_home": 0,
+        "description": "<p><strong>Lincolnshire</strong></p><ul><li><strong>Primary Role:</strong> Elementary Flying Training (57 Sqn / Prefect T1) &amp; Relief Landing Ground for RAF Cranwell</li></ul>",
+        "sort_order": 0
+      },
+      {
+        "name": "RAF Benson",
+        "short_label": "Benson",
+        "category": "RAF Station",
+        "latitude": 51.616389,
+        "longitude": -1.095833,
+        "logo_url": "",
+        "is_home": 0,
+        "description": "<p><strong>Oxfordshire</strong></p><ul><li><strong>Primary Role:</strong> Support Helicopter Force base, No. 28 Sqn (Chinook/Puma OCU), Oxford UAS &amp; No. 6 Air Experience Flight</li></ul>",
+        "sort_order": 1
+      },
+      {
+        "name": "RAF Boulmer",
+        "short_label": "Boulmer",
+        "category": "RAF Station",
+        "latitude": 55.421944,
+        "longitude": -1.603333,
+        "logo_url": "",
+        "is_home": 0,
+        "description": "<p><strong>Northumberland</strong></p><ul><li><strong>Primary Role:</strong> Air Command &amp; Control Force, Control and Reporting Centre (CRC) Boulmer &amp; Aerospace Battle Manager School</li></ul>",
+        "sort_order": 2
+      },
+      {
+        "name": "RAF Brize Norton",
+        "short_label": "Brize Norton",
+        "category": "RAF Station",
+        "latitude": 51.75,
+        "longitude": -1.583611,
+        "logo_url": "",
+        "is_home": 0,
+        "description": "<p><strong>Oxfordshire</strong></p><ul><li><strong>Primary Role:</strong> Largest RAF station — Air Mobility Force hub (A400M Atlas, C-17 Globemaster III, Voyager)</li></ul>",
+        "sort_order": 3
+      },
+      {
+        "name": "RAF Coningsby",
+        "short_label": "Coningsby",
+        "category": "RAF Station",
+        "latitude": 53.093056,
+        "longitude": -0.166111,
+        "logo_url": "",
+        "is_home": 0,
+        "description": "<p><strong>Lincolnshire</strong></p><ul><li><strong>Primary Role:</strong> Southern Quick Reaction Alert (QRA) Typhoon Force base &amp; Battle of Britain Memorial Flight (BBMF)</li></ul>",
+        "sort_order": 4
+      },
+      {
+        "name": "RAF Cosford",
+        "short_label": "Cosford",
+        "category": "RAF Station",
+        "latitude": 52.645,
+        "longitude": -2.255556,
+        "logo_url": "",
+        "is_home": 0,
+        "description": "<p><strong>Shropshire</strong></p><ul><li><strong>Primary Role:</strong> Defence School of Aeronautical Engineering (No. 1 School of Technical Training), RAF Museum Midlands &amp; No. 8 AEF</li></ul>",
+        "sort_order": 5
+      },
+      {
+        "name": "RAF Cranwell",
+        "short_label": "Cranwell",
+        "category": "RAF Station",
+        "latitude": 53.030278,
+        "longitude": -0.483333,
+        "logo_url": "",
+        "is_home": 0,
+        "description": "<p><strong>Lincolnshire</strong></p><ul><li><strong>Primary Role:</strong> RAF College Cranwell (Officer training), HQ RAF Air Cadets, Elementary &amp; Multi-Engine Flying Training</li></ul>",
+        "sort_order": 6
+      },
+      {
+        "name": "RAF Digby",
+        "short_label": "Digby",
+        "category": "RAF Station",
+        "latitude": 53.090833,
+        "longitude": -0.434167,
+        "logo_url": "",
+        "is_home": 0,
+        "description": "<p><strong>Lincolnshire</strong></p><ul><li><strong>Primary Role:</strong> Joint Service Signals Organisation (JSSO) &amp; intelligence/communications hub</li></ul>",
+        "sort_order": 7
+      },
+      {
+        "name": "RAF Fylingdales",
+        "short_label": "Fylingdales",
+        "category": "RAF Station",
+        "latitude": 54.358889,
+        "longitude": -0.669722,
+        "logo_url": "",
+        "is_home": 0,
+        "description": "<p><strong>North Yorkshire</strong></p><ul><li><strong>Primary Role:</strong> Ballistic Missile Early Warning &amp; Space Surveillance Radar (UK Space Command)</li></ul>",
+        "sort_order": 8
+      },
+      {
+        "name": "RAF Halton",
+        "short_label": "Halton",
+        "category": "RAF Station",
+        "latitude": 51.791667,
+        "longitude": -0.736111,
+        "logo_url": "",
+        "is_home": 0,
+        "description": "<p><strong>Buckinghamshire</strong></p><ul><li><strong>Primary Role:</strong> Recruit Training Squadron (Basic Recruit Training) &amp; RAF Halton Airfield</li><li><strong>Note:</strong> Wendover, Bucks (distinct from Halton Training Camp near Lancaster)</li></ul>",
+        "sort_order": 9
+      },
+      {
+        "name": "RAF High Wycombe",
+        "short_label": "High Wycombe",
+        "category": "RAF Station",
+        "latitude": 51.681389,
+        "longitude": -0.801944,
+        "logo_url": "",
+        "is_home": 0,
+        "description": "<p><strong>Buckinghamshire</strong></p><ul><li><strong>Primary Role:</strong> Headquarters Air Command (RAF operational command HQ) &amp; No. 1 / No. 2 / No. 22 Group HQs</li></ul>",
+        "sort_order": 10
+      },
+      {
+        "name": "RAF Honington",
+        "short_label": "Honington",
+        "category": "RAF Station",
+        "latitude": 52.3425,
+        "longitude": 0.773056,
+        "logo_url": "",
+        "is_home": 0,
+        "description": "<p><strong>Suffolk</strong></p><ul><li><strong>Primary Role:</strong> Home of the RAF Regiment &amp; RAF Force Protection Force Headquarters</li></ul>",
+        "sort_order": 11
+      },
+      {
+        "name": "RAF Leeming",
+        "short_label": "Leeming",
+        "category": "RAF Station",
+        "latitude": 54.2925,
+        "longitude": -1.535556,
+        "logo_url": "",
+        "is_home": 0,
+        "description": "<p><strong>North Yorkshire</strong></p><ul><li><strong>Primary Role:</strong> No. 11 Sqn (Qatar Emiri Air Force Hawk T2 training), Northumbrian &amp; Yorkshire UAS, No. 11 AEF &amp; 90 Signals Unit</li></ul>",
+        "sort_order": 12
+      },
+      {
+        "name": "RAF Lossiemouth",
+        "short_label": "Lossiemouth",
+        "category": "RAF Station",
+        "latitude": 57.705278,
+        "longitude": -3.339167,
+        "logo_url": "",
+        "is_home": 0,
+        "description": "<p><strong>Moray, Scotland</strong></p><ul><li><strong>Primary Role:</strong> Northern Quick Reaction Alert (QRA) Typhoon Force, P-8A Poseidon Maritime Patrol &amp; Wedgetail AEW1 base</li></ul>",
+        "sort_order": 13
+      },
+      {
+        "name": "RAF Marham",
+        "short_label": "Marham",
+        "category": "RAF Station",
+        "latitude": 52.648333,
+        "longitude": 0.550556,
+        "logo_url": "",
+        "is_home": 0,
+        "description": "<p><strong>Norfolk</strong></p><ul><li><strong>Primary Role:</strong> Home of the UK F-35B Lightning Force (617 Sqn \"Dambusters\", 207 Sqn OCU, 809 NAS)</li></ul>",
+        "sort_order": 14
+      },
+      {
+        "name": "RAF Mona",
+        "short_label": "Mona",
+        "category": "RAF Station",
+        "latitude": 53.258611,
+        "longitude": -4.373611,
+        "logo_url": "",
+        "is_home": 0,
+        "description": "<p><strong>Anglesey, Wales</strong></p><ul><li><strong>Primary Role:</strong> Relief Landing Ground for RAF Valley fast-jet training</li></ul>",
+        "sort_order": 15
+      },
+      {
+        "name": "RAF Northolt",
+        "short_label": "Northolt",
+        "category": "RAF Station",
+        "latitude": 51.553056,
+        "longitude": -0.418333,
+        "logo_url": "",
+        "is_home": 0,
+        "description": "<p><strong>Greater London</strong></p><ul><li><strong>Primary Role:</strong> No. 32 (The Royal) Squadron (VIP/Command Support air transport), 63 Sqn RAF Regiment (King's Colour Sqn) &amp; Central Band of the RAF</li></ul>",
+        "sort_order": 16
+      },
+      {
+        "name": "RAF Odiham",
+        "short_label": "Odiham",
+        "category": "RAF Station",
+        "latitude": 51.234167,
+        "longitude": -0.942778,
+        "logo_url": "",
+        "is_home": 0,
+        "description": "<p><strong>Hampshire</strong></p><ul><li><strong>Primary Role:</strong> Home of the RAF Chinook Force (7 Sqn, 18(B) Sqn, 27 Sqn)</li></ul>",
+        "sort_order": 17
+      },
+      {
+        "name": "RAF Shawbury",
+        "short_label": "Shawbury",
+        "category": "RAF Station",
+        "latitude": 52.798056,
+        "longitude": -2.668056,
+        "logo_url": "",
+        "is_home": 0,
+        "description": "<p><strong>Shropshire</strong></p><ul><li><strong>Primary Role:</strong> No. 1 Flying Training School (Defence Helicopter Flying School — Juno &amp; Jupiter helicopters) &amp; School of Air Operations Control</li></ul>",
+        "sort_order": 18
+      },
+      {
+        "name": "RAF Spadeadam",
+        "short_label": "Spadeadam",
+        "category": "RAF Station",
+        "latitude": 55.025,
+        "longitude": -2.602222,
+        "logo_url": "",
+        "is_home": 0,
+        "description": "<p><strong>Cumbria</strong></p><ul><li><strong>Primary Role:</strong> UK Electronic Warfare Tactics Range (9,000-acre air-to-ground EW training range)</li></ul>",
+        "sort_order": 19
+      },
+      {
+        "name": "RAF St Mawgan",
+        "short_label": "St Mawgan",
+        "category": "RAF Station",
+        "latitude": 50.434722,
+        "longitude": -5.013056,
+        "logo_url": "",
+        "is_home": 0,
+        "description": "<p><strong>Cornwall</strong></p><ul><li><strong>Primary Role:</strong> Defence Survival, Evasion, Resistance and Extraction (SERE) Training Organisation &amp; Joint Air Delivery Test and Evaluation Unit</li></ul>",
+        "sort_order": 20
+      },
+      {
+        "name": "RAF Syerston",
+        "short_label": "Syerston",
+        "category": "RAF Station",
+        "latitude": 53.023333,
+        "longitude": -0.911667,
+        "logo_url": "",
+        "is_home": 0,
+        "description": "<p><strong>Nottinghamshire</strong></p><ul><li><strong>Primary Role:</strong> HQ No. 2 Flying Training School (RAF Air Cadets gliding HQ) &amp; Central Gliding School (Viking T1)</li></ul>",
+        "sort_order": 21
+      },
+      {
+        "name": "RAF Valley",
+        "short_label": "Valley",
+        "category": "RAF Station",
+        "latitude": 53.248056,
+        "longitude": -4.535278,
+        "logo_url": "",
+        "is_home": 0,
+        "description": "<p><strong>Anglesey, Wales</strong></p><ul><li><strong>Primary Role:</strong> No. 4 Flying Training School — Basic &amp; Advanced Fast-Jet Training (Texan T1 &amp; Hawk T2)</li></ul>",
+        "sort_order": 22
+      },
+      {
+        "name": "RAF Waddington",
+        "short_label": "Waddington",
+        "category": "RAF Station",
+        "latitude": 53.1725,
+        "longitude": -0.530833,
+        "logo_url": "",
+        "is_home": 0,
+        "description": "<p><strong>Lincolnshire</strong></p><ul><li><strong>Primary Role:</strong> ISTAR hub (RC-135W Rivet Joint, Shadow R1, Protector RG1) &amp; home of the RAF Aerobatic Team (Red Arrows)</li></ul>",
+        "sort_order": 23
+      },
+      {
+        "name": "RAF Weston-on-the-Green",
+        "short_label": "Weston-on-the-Green",
+        "category": "RAF Station",
+        "latitude": 51.879167,
+        "longitude": -1.226389,
+        "logo_url": "",
+        "is_home": 0,
+        "description": "<p><strong>Oxfordshire</strong></p><ul><li><strong>Primary Role:</strong> Military parachute drop zone supporting RAF Brize Norton &amp; No. 1 Parachute Training School</li></ul>",
+        "sort_order": 24
+      },
+      {
+        "name": "RAF Wittering",
+        "short_label": "Wittering",
+        "category": "RAF Station",
+        "latitude": 52.6125,
+        "longitude": -0.476389,
+        "logo_url": "",
+        "is_home": 0,
+        "description": "<p><strong>Cambridgeshire</strong></p><ul><li><strong>Primary Role:</strong> Support Force HQ (A4 Force Elements), Cambridge &amp; London UAS, No. 5 AEF &amp; No. 115 Sqn (Tutor T1)</li></ul>",
+        "sort_order": 25
+      },
+      {
+        "name": "RAF Woodvale",
+        "short_label": "Woodvale",
+        "category": "RAF Station",
+        "latitude": 53.581667,
+        "longitude": -3.055556,
+        "logo_url": "",
+        "is_home": 0,
+        "description": "<p><strong>Merseyside</strong></p><ul><li><strong>Primary Role:</strong> Home of No. 10 Air Experience Flight (Tutor T1 — flying for Cumbria &amp; Lancashire Wing cadets), Liverpool UAS &amp; Manchester and Salford UAS</li></ul>",
+        "sort_order": 26
+      },
+      {
+        "name": "RAF Wyton",
+        "short_label": "Wyton",
+        "category": "RAF Station",
+        "latitude": 52.357222,
+        "longitude": -0.107778,
+        "logo_url": "",
+        "is_home": 0,
+        "description": "<p><strong>Cambridgeshire</strong></p><ul><li><strong>Primary Role:</strong> Defence Intelligence &amp; Pathfinder Building (National Centre for Geospatial Intelligence)</li></ul>",
+        "sort_order": 27
+      }
+    ]
+  }
+}
