@@ -53,3 +53,28 @@ export function sanitizeUrl(url, { allowRelative = true } = {}) {
 
     return allowRelative ? trimmed : '';
 }
+
+/**
+ * Validates a CSS color token for safe interpolation into inline style attributes.
+ * Allows hex colors, rgb()/rgba() functional notation, and CSS custom property references.
+ *
+ * @param {*} color Candidate CSS color value.
+ * @returns {string} Trimmed safe color string, or empty string if unsafe.
+ */
+export function sanitizeCssColor(color) {
+    if (color === null || color === undefined) return '';
+    const trimmed = String(color).trim();
+    if (!trimmed) return '';
+
+    if (/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(trimmed)) {
+        return trimmed;
+    }
+    if (/^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\)$/.test(trimmed)) {
+        return trimmed;
+    }
+    if (/^var\(\s*--[a-zA-Z0-9-]+\s*\)$/.test(trimmed)) {
+        return trimmed;
+    }
+    return '';
+}
+

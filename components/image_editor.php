@@ -1,4 +1,4 @@
-<div id="unified-image-editor-modal" class="modal hidden">
+<dialog id="unified-image-editor-modal" class="modal" closedby="any" aria-labelledby="uie-modal-title">
     <div class="modal-content modal-lg">
         <h2 id="uie-modal-title">Edit Image</h2>
         
@@ -54,4 +54,4 @@
             <button id="uie-btn-save" class="btn btn-primary" type="button">Save Image</button>
         </div>
     </div>
-</div>
+</dialog>

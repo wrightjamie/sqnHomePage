@@ -46,7 +46,7 @@ describe('API Response Unwrapping Contract & Toast', () => {
             ok: true,
             json: async () => ({ success: true, data: { count: 3, gd_loaded: true } })
         });
-        const regen = await apiFetch('api/images.php?action=regenerate_all');
+        const regen = await apiFetch('api/images.php?action=regenerate_all', 'POST');
         expect(regen.count).toBe(3);
         expect(regen.gd_loaded).toBe(true);
     });

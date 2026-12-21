@@ -531,8 +531,182 @@ function touchDisplayboardLastUpdated(PDO $pdo, ?int $nowMs = null): int {
 }
 
 /**
+ * Returns normalized request parameters from query string, form POST, or JSON body.
+ *
+ * @param string|null $method Optional HTTP method override.
+ * @return array Parsed request payload.
+ */
+function getRequestData(?string $method = null): array {
+    $httpMethod = strtoupper($method ?? ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+    if ($httpMethod === 'GET' || $httpMethod === 'HEAD') {
+        return $_GET;
+    }
+    if ($httpMethod === 'POST' && !empty($_POST)) {
+        return $_POST;
+    }
+    $raw = file_get_contents('php://input');
+    if (!is_string($raw) || trim($raw) === '') {
+        return [];
+    }
+    $decoded = json_decode($raw, true);
+    return is_array($decoded) ? $decoded : [];
+}
+
+/**
+ * Ensures the current HTTP request method is in the allowed list; otherwise emits 405 JSON error.
+ *
+ * @param array<int, string> $allowedMethods Allowed uppercase HTTP verbs (e.g. ['POST']).
+ * @return void
+ */
+function requireMethod(array $allowedMethods): void {
+    $current = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
+    $normalized = array_map('strtoupper', $allowedMethods);
+    if (!in_array($current, $normalized, true)) {
+        jsonError('Method not allowed', 405);
+    }
+}
+
+/**
+ * Returns the active session CSRF token, generating one if not yet initialized.
+ *
+ * @return string 64-character hex CSRF token.
+ */
+function getCsrfToken(): string {
+    if (!isset($_SESSION) || !is_array($_SESSION)) {
+        $_SESSION = [];
+    }
+    if (empty($_SESSION['csrf_token']) || !is_string($_SESSION['csrf_token'])) {
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['csrf_token'];
+}
+
+/**
+ * Rotates and returns a new CSRF token for the active session (e.g. after login).
+ *
+ * @return string Fresh 64-character hex CSRF token.
+ */
+function regenerateCsrfToken(): string {
+    if (!isset($_SESSION) || !is_array($_SESSION)) {
+        $_SESSION = [];
+    }
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    return $_SESSION['csrf_token'];
+}
+
+/**
+ * Performs a constant-time comparison between a provided CSRF token and the expected session token.
+ *
+ * @param string|null $provided Candidate token from request header or body.
+ * @param string|null $expected Optional expected token override (defaults to session token).
+ * @return bool True when both tokens are non-empty strings and match identically.
+ */
+function verifyCsrfToken(?string $provided, ?string $expected = null): bool {
+    $target = $expected ?? (isset($_SESSION['csrf_token']) && is_string($_SESSION['csrf_token']) ? $_SESSION['csrf_token'] : '');
+    if (!is_string($provided) || $provided === '' || $target === '') {
+        return false;
+    }
+    return hash_equals($target, $provided);
+}
+
+/**
+ * Requires a valid X-CSRF-Token header or csrf_token POST field, emitting HTTP 403 otherwise.
+ *
+ * @return void
+ */
+function requireCsrfToken(): void {
+    $provided = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? ($_POST['csrf_token'] ?? null);
+    if (!is_string($provided)) {
+        $provided = null;
+    }
+    if (!verifyCsrfToken($provided)) {
+        jsonError('Invalid or missing CSRF token. Please refresh the page.', 403);
+    }
+}
+
+/**
+ * Sliding-window file-based rate limiter stored under data/ratelimit/ (respecting global $data_dir).
+ *
+ * @param string      $bucket        Logical bucket identifier (e.g. 'login:127.0.0.1:admin').
+ * @param int         $maxAttempts   Maximum allowed attempts inside the window.
+ * @param int         $windowSeconds Window length in seconds.
+ * @param string|null $storageDir    Optional directory override for isolated testing.
+ * @return bool True if the attempt is allowed (and recorded); false if rate-limited.
+ */
+function checkRateLimit(string $bucket, int $maxAttempts, int $windowSeconds, ?string $storageDir = null): bool {
+    global $data_dir;
+    $dir = $storageDir ?? (rtrim((string)($data_dir ?? (__DIR__ . '/../data')), '/\\') . '/ratelimit');
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0755, true);
+    }
+    $htaccess = $dir . '/.htaccess';
+    if ($storageDir === null && !is_file($htaccess)) {
+        @file_put_contents($htaccess, "Require all denied\n");
+    }
+
+    $filePath = $dir . '/' . hash('sha256', $bucket) . '.json';
+    $now = time();
+    $cutoff = $now - $windowSeconds;
+
+    $fp = @fopen($filePath, 'c+');
+    if (!$fp) {
+        return true; // Fail open if filesystem cannot be written
+    }
+
+    try {
+        if (!flock($fp, LOCK_EX)) {
+            return true;
+        }
+        $content = stream_get_contents($fp);
+        $decoded = is_string($content) && $content !== '' ? json_decode($content, true) : [];
+        $timestamps = is_array($decoded) ? array_values(array_filter($decoded, static fn($ts) => is_int($ts) && $ts > $cutoff)) : [];
+
+        if (count($timestamps) >= $maxAttempts) {
+            ftruncate($fp, 0);
+            rewind($fp);
+            fwrite($fp, json_encode($timestamps));
+            fflush($fp);
+            return false;
+        }
+
+        $timestamps[] = $now;
+        ftruncate($fp, 0);
+        rewind($fp);
+        fwrite($fp, json_encode($timestamps));
+        fflush($fp);
+        return true;
+    } finally {
+        flock($fp, LOCK_UN);
+        fclose($fp);
+    }
+}
+
+/**
+ * Drops all non-internal SQLite user tables dynamically (disabling foreign key checks during teardown).
+ *
+ * @param PDO $pdo Active SQLite PDO connection.
+ * @return array<int, string> List of dropped table names.
+ */
+function dropAllSqliteTables(PDO $pdo): array {
+    $pdo->exec('PRAGMA foreign_keys = OFF');
+    try {
+        $tables = $pdo->query("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")->fetchAll(PDO::FETCH_COLUMN);
+        foreach ($tables as $table) {
+            $quoted = '"' . str_replace('"', '""', (string)$table) . '"';
+            $pdo->exec("DROP TABLE IF EXISTS {$quoted}");
+        }
+        return array_map('strval', $tables);
+    } finally {
+        $pdo->exec('PRAGMA foreign_keys = ON');
+    }
+}
+
+/**
  * Computes a short deterministic fingerprint over VERSION and core displayboard assets
  * so connected displays can automatically trigger a full page reload after code updates.
+ *
+ * Automatically includes all JS files under js/displayboard/ and CSS files matching
+ * css/pages/displayboard-*.css in addition to the core asset list.
  *
  * @param string|null $rootDir Optional repository root directory override for testing.
  * @return string 12-character hex asset version hash.
@@ -550,7 +724,11 @@ function getDisplayboardAssetVersion(?string $rootDir = null): string {
         'css/pages/index.css',
         'js/display-board.js',
         'js/api.js',
+        'js/components/GalleryModal.js',
+        'js/utils/modal.js',
         'js/utils/displayboard-sync.js',
+        'js/utils/awards-catalogue.js',
+        'js/utils/awards-slides.js',
         'js/utils/map-slides.js',
         'js/utils/org-chart-slides.js',
         'js/utils/flights-slides.js',
@@ -558,8 +736,35 @@ function getDisplayboardAssetVersion(?string $rootDir = null): string {
         'js/utils/sanitize.js',
     ];
 
+    $dynamicPaths = [];
+    $cssPagesDir = $dir . DIRECTORY_SEPARATOR . 'css' . DIRECTORY_SEPARATOR . 'pages';
+    if (is_dir($cssPagesDir)) {
+        $cssMatches = glob($cssPagesDir . DIRECTORY_SEPARATOR . 'displayboard-*.css') ?: [];
+        foreach ($cssMatches as $match) {
+            if (is_file($match)) {
+                $dynamicPaths[] = 'css/pages/' . basename($match);
+            }
+        }
+    }
+
+    $displayboardJsDir = $dir . DIRECTORY_SEPARATOR . 'js' . DIRECTORY_SEPARATOR . 'displayboard';
+    if (is_dir($displayboardJsDir)) {
+        $it = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($displayboardJsDir, RecursiveDirectoryIterator::SKIP_DOTS)
+        );
+        foreach ($it as $fileInfo) {
+            if ($fileInfo->isFile() && strtolower($fileInfo->getExtension()) === 'js') {
+                $rel = str_replace('\\', '/', substr($fileInfo->getPathname(), strlen($dir) + 1));
+                $dynamicPaths[] = $rel;
+            }
+        }
+    }
+
+    sort($dynamicPaths);
+    $allPaths = array_values(array_unique(array_merge($relativePaths, $dynamicPaths)));
+
     $parts = [];
-    foreach ($relativePaths as $relPath) {
+    foreach ($allPaths as $relPath) {
         $fullPath = $dir . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relPath);
         if (!is_file($fullPath)) {
             continue;

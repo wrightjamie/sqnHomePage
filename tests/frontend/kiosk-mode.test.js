@@ -15,9 +15,13 @@ describe('Display Board Kiosk (Slideshow-Only) Mode', () => {
     const phpTemplate = fs.readFileSync(path.join(root, 'pages/displayboard.php'), 'utf8');
     const menuTemplate = fs.readFileSync(path.join(root, 'components/menu.php'), 'utf8');
     const css = fs.readFileSync(path.join(root, 'css/pages/index.css'), 'utf8');
-    const js = fs.readFileSync(path.join(root, 'js/display-board.js'), 'utf8');
+    const js = fs.readFileSync(path.join(root, 'js/display-board.js'), 'utf8')
+        + '\n'
+        + fs.readFileSync(path.join(root, 'js/displayboard/slides/programme-slide.js'), 'utf8');
     const adminTemplate = fs.readFileSync(path.join(root, 'pages/admin.php'), 'utf8');
-    const adminJs = fs.readFileSync(path.join(root, 'js/admin.js'), 'utf8');
+    const adminJs = fs.readFileSync(path.join(root, 'js/admin.js'), 'utf8')
+        + '\n'
+        + fs.readFileSync(path.join(root, 'js/admin/settings-admin.js'), 'utf8');
 
     it('adds kiosk-mode body class and gates slideshow tabs in displayboard.php while keeping swoosh sidebar and controls menu', () => {
         expect(phpTemplate).toContain('$isKiosk = isKioskModeRequest();');
@@ -73,8 +77,9 @@ describe('Display Board Kiosk (Slideshow-Only) Mode', () => {
     });
 
     it('guards optional DOM elements and keeps programme date navigation enabled in display-board.js', () => {
+        const galleryModalJs = fs.readFileSync(path.join(root, 'js/components/GalleryModal.js'), 'utf8');
         expect(js).toContain('isKioskMode');
-        expect(js).toContain("document.getElementById('gallery-pagination')");
+        expect(galleryModalJs).toContain("document.getElementById('gallery-pagination')");
         expect(js).toContain('if (isKioskMode || !menu) return;');
         expect(js).toContain('if (isKioskMode) return;');
         expect(js).not.toContain('!isKioskMode && prevDate');

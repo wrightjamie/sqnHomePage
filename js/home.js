@@ -1,7 +1,7 @@
 import { apiFetch } from "./api.js";
 import { Auth } from "./auth.js";
 import { Toast } from "./components/Toast.js";
-import { Pagination } from "./components/Pagination.js";
+import { GalleryModal } from "./components/GalleryModal.js";
 import { escapeHtml, sanitizeUrl } from "./utils/sanitize.js";
 
 
@@ -852,8 +852,7 @@ function initEditorUI() {
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && isEditMode && sidebarWrapperEl && !sidebarWrapperEl.classList.contains('collapsed')) {
-      const galleryModal = document.getElementById('gallery-modal');
-      if (galleryModal && !galleryModal.classList.contains('hidden') && galleryModal.style.display !== 'none') {
+      if (GalleryModal.isOpen()) {
         return;
       }
       const sideToggleBtn = document.getElementById('sidebar-toggle-btn');
@@ -1113,69 +1112,20 @@ function bindEditorSettings() {
 }
 
 function bindGalleryModal() {
-  const galleryModal = document.getElementById('gallery-modal');
-
-  document.getElementById('add-bg-btn').onclick = () => {
-      galleryModal.classList.remove('hidden');
-      loadGallery(1); // Load first page of gallery
-  };
-
-  document.getElementById('btn-close-gallery').onclick = () => {
-      galleryModal.classList.add('hidden');
-  };
-
-  document.getElementById('btn-upload-new').onclick = () => {
-      if (window.ImageEditor) {
-          window.ImageEditor.openNew({
-              buttonText: 'Accept Image',
-              onAccept: (updatedImg) => {
-                  selectGalleryImage(updatedImg.url);
-                  loadGallery(1);
-              }
-          });
-      }
-  };
-
-  const loadGallery = async (page) => {
-      try {
-          const data = await apiFetch(`api/images.php?action=list&page=${page}`);
-          const grid = document.getElementById('gallery-grid');
-          grid.innerHTML = data.images.map(img => `
-              <div class="gallery-item gallery-item-wrapper" data-url="${escapeHtml(sanitizeUrl(img.url))}">
-                  <img src="${escapeHtml(sanitizeUrl(img.thumb_url || img.thumbnail_url || img.url))}" alt="${escapeHtml(img.title || '')}" class="gallery-item-img">
-              </div>
-          `).join('');
-
-          // Attach event listeners for gallery items
-          grid.querySelectorAll('.gallery-item-wrapper').forEach((item, idx) => {
-              item.addEventListener('click', () => {
-                  const img = data.images[idx];
-                  if (img && window.ImageEditor) {
-                      window.ImageEditor.edit(img, {
-                          buttonText: 'Accept Image',
-                          onAccept: (updatedImg) => {
-                              selectGalleryImage(updatedImg.url);
-                          }
-                      });
-                  } else {
-                      selectGalleryImage(img.url);
-                  }
-              });
-          });
-
-          const pag = new Pagination('gallery-pagination', loadGallery);
-          pag.render(data.page, data.pages);
-      } catch(e) {
-          console.error("Gallery load error", e);
-      }
-  };
-
   const selectGalleryImage = (url) => {
       if (!CONFIG.backgrounds) CONFIG.backgrounds = [];
       CONFIG.backgrounds.push(url);
       renderBgList();
       updateApp();
-      galleryModal.classList.add('hidden');
+  };
+
+  document.getElementById('add-bg-btn').onclick = () => {
+      GalleryModal.open({
+          acceptButtonText: 'Accept Image',
+          onSelect: (updatedImg) => {
+              selectGalleryImage(updatedImg.url);
+          }
+      });
   };
 }
 

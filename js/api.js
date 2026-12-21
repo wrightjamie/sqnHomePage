@@ -1,8 +1,51 @@
 import { Toast } from './components/Toast.js';
 
+let cachedCsrfToken = null;
+
+/**
+ * Resolves the current CSRF token from memory cache or the document <meta name="csrf-token"> tag.
+ *
+ * @returns {string} Active CSRF token or empty string if unavailable.
+ */
+export function getCsrfToken() {
+    if (cachedCsrfToken) {
+        return cachedCsrfToken;
+    }
+    if (typeof document !== 'undefined') {
+        const meta = document.querySelector('meta[name="csrf-token"]');
+        const content = meta?.getAttribute('content') || '';
+        if (content) {
+            return content;
+        }
+    }
+    return '';
+}
+
+/**
+ * Updates the cached CSRF token (and keeps the document meta tag in sync if present).
+ *
+ * @param {string|null} token Fresh CSRF token value.
+ */
+export function setCsrfToken(token) {
+    cachedCsrfToken = token ? String(token) : null;
+    if (cachedCsrfToken && typeof document !== 'undefined') {
+        const meta = document.querySelector('meta[name="csrf-token"]');
+        if (meta) {
+            meta.setAttribute('content', cachedCsrfToken);
+        }
+    }
+}
+
+/**
+ * Clears the cached CSRF token (intended for unit tests).
+ */
+export function resetCsrfTokenForTests() {
+    cachedCsrfToken = null;
+}
+
 /**
  * Generic wrapper for API fetch requests.
- * Automatically unpacks the {success: true, data: ...} PHP wrapper.
+ * Automatically unpacks the {success: true, data: ...} PHP wrapper and attaches X-CSRF-Token on mutations.
  *
  * @param {string} endpoint - API URL to fetch.
  * @param {string} [method='GET'] - HTTP method.
@@ -11,14 +54,29 @@ import { Toast } from './components/Toast.js';
  * @returns {Promise<any>} Unwrapped API response data, or `{ blob, contentDisposition }` for blob downloads.
  */
 export async function apiFetch(endpoint, method = 'GET', bodyObj = null, { silent = false, responseType = 'json' } = {}) {
-    const options = { method, credentials: 'include' };
+    const upperMethod = String(method || 'GET').toUpperCase();
+    const options = { method: upperMethod, credentials: 'include' };
+    const headers = {};
+
+    const isMutating = !['GET', 'HEAD', 'OPTIONS'].includes(upperMethod);
+    if (isMutating) {
+        const token = getCsrfToken();
+        if (token) {
+            headers['X-CSRF-Token'] = token;
+        }
+    }
+
     if (bodyObj) {
         if (bodyObj instanceof FormData) {
             options.body = bodyObj;
         } else {
-            options.headers = { 'Content-Type': 'application/json' };
+            headers['Content-Type'] = 'application/json';
             options.body = JSON.stringify(bodyObj);
         }
+    }
+
+    if (Object.keys(headers).length > 0) {
+        options.headers = headers;
     }
 
     const res = await fetch(endpoint, options);
@@ -76,5 +134,9 @@ export async function apiFetch(endpoint, method = 'GET', bodyObj = null, { silen
 
     // If our PHP backend wrapped the response in {success: true, data: ...}, unwrap it
     // If not (e.g. legacy endpoint), return the raw data payload.
-    return data.data !== undefined ? data.data : data;
+    const unwrapped = data.data !== undefined ? data.data : data;
+    if (unwrapped && typeof unwrapped === 'object' && typeof unwrapped.csrf_token === 'string' && unwrapped.csrf_token) {
+        setCsrfToken(unwrapped.csrf_token);
+    }
+    return unwrapped;
 }

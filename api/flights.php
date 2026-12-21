@@ -68,13 +68,12 @@ if ($method === 'GET') {
 }
 
 requirePermission($pdo, 'edit_flights');
+if ($method !== 'GET' && $method !== 'HEAD') {
+    requireCsrfToken();
+}
 
 if ($method === 'POST') {
-    if (!empty($_POST)) {
-        $data = $_POST;
-    } else {
-        $data = json_decode(file_get_contents('php://input'), true) ?? [];
-    }
+    $data = getRequestData('POST');
 
     if ($action === 'save_flight') {
         $validation = sanitizeFlightPayload($data);
@@ -101,7 +100,6 @@ if ($method === 'POST') {
         if ($id <= 0) {
             jsonError('Valid flight id required', 400);
         }
-        $pdo->exec('PRAGMA foreign_keys = ON');
         $stmt = $pdo->prepare("DELETE FROM flights WHERE id = ?");
         $stmt->execute([$id]);
         touchDisplayboardLastUpdated($pdo);

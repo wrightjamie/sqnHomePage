@@ -1,8 +1,8 @@
 import { apiFetch } from "./api.js";
 import { Auth } from "./auth.js";
 import { Toast } from "./components/Toast.js";
-import { Pagination } from "./components/Pagination.js";
-import { escapeHtml, sanitizeUrl } from "./utils/sanitize.js";
+import { GalleryModal } from "./components/GalleryModal.js";
+import { escapeHtml } from "./utils/sanitize.js";
 
 let isSlugView = false;
 
@@ -199,81 +199,26 @@ document.addEventListener('DOMContentLoaded', async () => {
             <div id="editor-container"></div>
         `;
 
-        const galleryModal = document.getElementById('gallery-modal');
         let currentRange = null;
 
         const selectDocGalleryImage = (url) => {
             if (currentRange && quill) {
                 quill.insertEmbed(currentRange.index, 'image', url);
             }
-            if (galleryModal) galleryModal.classList.add('hidden');
-        };
-
-        const loadGallery = async (page) => {
-            try {
-                const data = await apiFetch(`api/images.php?action=list&page=${page}`);
-                const grid = document.getElementById('gallery-grid');
-                grid.innerHTML = data.images.map(img => `
-                    <div class="gallery-item" style="position:relative; cursor:pointer;" data-url="${escapeHtml(sanitizeUrl(img.url))}">
-                        <img src="${escapeHtml(sanitizeUrl(img.thumb_url || img.url))}" alt="${escapeHtml(img.title || '')}" style="width:100%; height:7.5rem; object-fit:cover; border-radius:0.25rem; box-shadow:0 0.125rem 0.25rem rgba(0,0,0,0.2);">
-                    </div>
-                `).join('');
-
-                // Attach event listeners for gallery items
-                grid.querySelectorAll('.gallery-item').forEach((item, idx) => {
-                    item.addEventListener('click', () => {
-                        const img = data.images[idx];
-                        if (img && window.ImageEditor) {
-                            window.ImageEditor.edit(img, {
-                                buttonText: 'Accept Image',
-                                onAccept: (updatedImg) => {
-                                    selectDocGalleryImage(updatedImg.url);
-                                }
-                            });
-                        } else {
-                            selectDocGalleryImage(img.url);
-                        }
-                    });
-                });
-
-                if (typeof Pagination !== 'undefined') {
-                    const pag = new Pagination('gallery-pagination', loadGallery);
-                    pag.render(data.page, data.pages);
-                }
-            } catch(e) {
-                console.error("Gallery load error", e);
-            }
         };
 
         const imageHandler = () => {
             if (quill) {
                 currentRange = quill.getSelection(true);
-                if (galleryModal) {
-                    galleryModal.classList.remove('hidden');
-                    loadGallery(1);
-                }
+                GalleryModal.open({
+                    acceptButtonText: 'Accept Image',
+                    refreshAfterUpload: false,
+                    onSelect: (updatedImg) => {
+                        selectDocGalleryImage(updatedImg.url);
+                    }
+                });
             }
         };
-
-        if (document.getElementById('btn-close-gallery')) {
-            document.getElementById('btn-close-gallery').onclick = () => {
-                if (galleryModal) galleryModal.classList.add('hidden');
-            };
-        }
-
-        if (document.getElementById('btn-upload-new')) {
-            document.getElementById('btn-upload-new').onclick = () => {
-                if (window.ImageEditor) {
-                    window.ImageEditor.openNew({
-                        buttonText: 'Accept Image',
-                        onAccept: (updatedImg) => {
-                            selectDocGalleryImage(updatedImg.url);
-                            loadGallery(1);
-                        }
-                    });
-                }
-            };
-        }
 
         quill = new Quill('#editor-container', {
             theme: 'snow',

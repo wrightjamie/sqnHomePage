@@ -25,11 +25,11 @@ if ($method === 'GET' && $action === 'list') {
 }
 
 requirePermission($pdo, 'edit_awards');
-
-$data = json_decode(file_get_contents('php://input'), true);
-if (!is_array($data)) {
-    $data = $_POST;
+if ($method !== 'GET' && $method !== 'HEAD') {
+    requireCsrfToken();
 }
+
+$data = getRequestData($method);
 
 if ($method === 'POST' && $action === 'import') {
     $records = $data['records'] ?? null;

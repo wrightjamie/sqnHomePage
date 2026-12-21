@@ -1,5 +1,8 @@
 // js/utils/programme-settings-editor.js
 import { Toast } from '../components/Toast.js';
+import { escapeHtml } from './sanitize.js';
+
+export { escapeHtml };
 
 export const DEFAULT_STAFF_RANKS = [
     'Wg Cdr', 'Sqn Ldr', 'Flt Lt', 'Fg Off', 'Plt Off',
@@ -314,21 +317,6 @@ export const RANK_SVG_MAP = {
  */
 export function getRankSvg(rank) {
     return RANK_SVG_MAP[rank] ? `images/ranks/${RANK_SVG_MAP[rank]}` : 'images/ranks/cdt.svg';
-}
-
-/**
- * Escapes HTML special characters for safe template interpolation.
- *
- * @param {string} value - Raw string value.
- * @returns {string} HTML-escaped string.
- */
-export function escapeHtml(value) {
-    return String(value ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
 }
 
 /**

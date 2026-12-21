@@ -1,6 +1,7 @@
 import { apiFetch } from '../api.js';
 import { Toast } from '../components/Toast.js';
 import { escapeHtml } from './sanitize.js';
+import { openModal, closeModal, bindModalBackdropClose } from './modal.js';
 
 /**
  * ImageEditor - Unified UI for uploading and editing images.
@@ -223,7 +224,8 @@ export class ImageEditor {
         this.editView.classList.add('hidden');
         this.uploadView.classList.remove('hidden');
         
-        this.modal.classList.remove('hidden');
+        bindModalBackdropClose(this.modal, () => { this.onAcceptCallback = null; });
+        openModal(this.modal);
     }
 
     /**
@@ -241,7 +243,8 @@ export class ImageEditor {
         this.btnSave.textContent = options.buttonText || "Save Changes";
         
         this.loadEditState(imgData);
-        this.modal.classList.remove('hidden');
+        bindModalBackdropClose(this.modal, () => { this.onAcceptCallback = null; });
+        openModal(this.modal);
     }
 
     static async save() {
@@ -290,7 +293,7 @@ export class ImageEditor {
 
     static close() {
         if (this.modal) {
-            this.modal.classList.add('hidden');
+            closeModal(this.modal);
             this.onAcceptCallback = null;
         }
     }

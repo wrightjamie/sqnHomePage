@@ -13,6 +13,7 @@ $isKiosk = isKioskModeRequest();
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="<?= htmlspecialchars(getCsrfToken()) ?>">
     <title>Sqn Display Board</title>
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet" />
     <link href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" rel="stylesheet">
@@ -22,6 +23,8 @@ $isKiosk = isKioskModeRequest();
     <link rel="stylesheet" href="css/core.css?v=<?= file_exists(__DIR__ . '/../css/core.css') ? filemtime(__DIR__ . '/../css/core.css') : '1' ?>">
     <link rel="stylesheet" href="css/components.css?v=<?= file_exists(__DIR__ . '/../css/components.css') ? filemtime(__DIR__ . '/../css/components.css') : '1' ?>">
     <link rel="stylesheet" href="css/pages/index.css?v=<?= file_exists(__DIR__ . '/../css/pages/index.css') ? filemtime(__DIR__ . '/../css/pages/index.css') : '1' ?>">
+    <link rel="stylesheet" href="css/pages/displayboard-awards.css?v=<?= file_exists(__DIR__ . '/../css/pages/displayboard-awards.css') ? filemtime(__DIR__ . '/../css/pages/displayboard-awards.css') : '1' ?>">
+    <link rel="stylesheet" href="css/pages/displayboard-squadron.css?v=<?= file_exists(__DIR__ . '/../css/pages/displayboard-squadron.css') ? filemtime(__DIR__ . '/../css/pages/displayboard-squadron.css') : '1' ?>">
     <link rel="icon" href="uploads/roundel.svg" type="image/svg+xml">
 </head>
 <body<?= $isKiosk ? ' class="kiosk-mode"' : '' ?>>
@@ -69,18 +72,18 @@ $isKiosk = isKioskModeRequest();
 
     <?php if (!$isKiosk): ?>
     <!-- Modals -->
-    <div id="reorder-modal" class="modal hidden">
+    <dialog id="reorder-modal" class="modal" closedby="any" aria-label="Reorder Slides">
         <div class="modal-content flex-col">
             <h2>Reorder Slides</h2>
             <div id="reorder-list" class="flex-col gap-sm mb-md reorder-list-container">
                 <!-- Reorder items injected here -->
             </div>
             <div class="flex-row gap-sm">
-                <button id="btn-save-reorder" class="btn-primary">Save Order</button>
-                <button id="btn-cancel-reorder" class="btn-secondary">Cancel</button>
+                <button id="btn-save-reorder" class="btn-primary" type="button">Save Order</button>
+                <button id="btn-cancel-reorder" class="btn-secondary" type="button">Cancel</button>
             </div>
         </div>
-    </div>
+    </dialog>
 
     <dialog id="prog-settings-dialog" class="prog-settings-dialog" aria-labelledby="prog-settings-dialog-title" closedby="any">
         <div class="prog-settings-dialog-body flex-col">

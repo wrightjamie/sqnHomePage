@@ -26,6 +26,23 @@ jobs:
           node scripts/check-version-bump.js --mode=range --base="${{ github.event.before }}" --head="${{ github.sha }}"
         fi
 
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - name: Setup PHP
+      uses: shivammathur/setup-php@v2
+      with:
+        php-version: '8.2'
+    - name: Use Node.js 20.x
+      uses: actions/setup-node@v4
+      with:
+        node-version: 20.x
+    - name: Lint PHP files
+      run: find . -maxdepth 3 -name "*.php" -not -path "./vendor/*" -print0 | xargs -0 -n1 php -l
+    - name: Syntax check scripts/*.js
+      run: find scripts -name "*.js" -print0 | xargs -0 -n1 node --check
+
   test-backend:
     runs-on: ubuntu-latest
     steps:
@@ -54,7 +71,7 @@ jobs:
       run: npm test
 
   publish-release:
-    needs: [check-version, test-backend, test-frontend]
+    needs: [check-version, lint, test-backend, test-frontend]
     if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     permissions:
