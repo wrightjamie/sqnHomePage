@@ -651,8 +651,6 @@ document.addEventListener('DOMContentLoaded', () => {
                     let acts = config.classifications.map(c => ({ classifications: [c], activity_type: '', name: '', instructor: '' }));
                     rowData.uniform = '';
                     rowData.notes = [];
-                    rowData.duty_nco = '';
-                    rowData.duty_cadet = '';
                     rowData.activities = acts;
                     
                     let monthType = 'curr';
@@ -1171,34 +1169,26 @@ window.setupDragAndDrop = function() {
             else if (targetTr.classList.contains('next-month')) tgtMonthType = 'next';
 
             if (dragMode === 'swap') {
-                // Swap contents
+                // Swap contents (excluding duties)
                 let tempUniform = srcData.uniform;
                 let tempNotes = srcData.notes;
                 let tempActs = srcData.activities;
-                let tempDutyNco = srcData.duty_nco;
-                let tempDutyCadet = srcData.duty_cadet;
 
                 srcData.uniform = tgtData.uniform;
                 srcData.notes = tgtData.notes;
                 srcData.activities = tgtData.activities;
-                srcData.duty_nco = tgtData.duty_nco;
-                srcData.duty_cadet = tgtData.duty_cadet;
 
                 tgtData.uniform = tempUniform;
                 tgtData.notes = tempNotes;
                 tgtData.activities = tempActs;
-                tgtData.duty_nco = tempDutyNco;
-                tgtData.duty_cadet = tempDutyCadet;
 
                 window.ProgState.refreshRow(dragSrcEl, srcData);
                 if (srcMonthType !== tgtMonthType) window.ProgState.autoSave(srcMonthType);
             } else if (dragMode === 'copy') {
-                // Copy contents
+                // Copy contents (excluding duties)
                 tgtData.uniform = srcData.uniform;
-                tgtData.notes = JSON.parse(JSON.stringify(srcData.notes));
-                tgtData.activities = JSON.parse(JSON.stringify(srcData.activities));
-                tgtData.duty_nco = srcData.duty_nco;
-                tgtData.duty_cadet = srcData.duty_cadet;
+                tgtData.notes = JSON.parse(JSON.stringify(srcData.notes || []));
+                tgtData.activities = JSON.parse(JSON.stringify(srcData.activities || []));
             }
 
             window.ProgState.refreshRow(targetTr, tgtData);
