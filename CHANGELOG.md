@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.7.0] - 2026-12-22 (Minor)
+
+Add per-element JSON and ZIP image-bundle import/export with built-in example_data picker and pure-PHP ZIP fallback; harden security with CSRF protection, rate limiting, XSS sanitization, and SQLite pragmas; migrate all modals to centered native dialogs with polished Edit Image styling; modularize displayboard, admin, and CSS architecture; preserve duties on programme row copy/swap/clear with hover duty clear button and fix programme date rendering and drag-end errors
+
 ## [1.6.0] - 2026-12-13 (Minor)
 
 Add DB v12 Squadron admin tab with Area Map, Org Chart, and Flights slide types, OpenStreetMap tiles, compact Org Chart editor controls, and dummy flights seeder; scale Awards Summary bars and headings fluidly using container queries on large kiosk screens
