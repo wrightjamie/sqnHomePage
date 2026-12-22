@@ -246,4 +246,87 @@ describe('data-transfer utilities', () => {
         expect(uploadOpts.body.get('preview')).toBeNull();
         expect(onImported).toHaveBeenCalledTimes(1);
     });
+
+    it('lists suitable example_data files and loads one into preview when clicked', async () => {
+        const { openDataImportDialog } = await import('../../js/utils/data-transfer.js');
+
+        document.body.innerHTML = `
+            <dialog id="data-import-dialog">
+                <h2 id="data-import-dialog-title"></h2>
+                <p id="data-import-dialog-desc"></p>
+                <input type="file" id="data-import-file" />
+                <div id="data-import-examples" class="hidden">
+                    <div id="data-import-examples-list"></div>
+                </div>
+                <div id="data-import-preview" class="hidden"></div>
+                <div id="data-import-error" class="hidden"></div>
+                <div id="data-import-programme-sections" class="hidden"></div>
+                <select id="data-import-mode"></select>
+                <div id="data-import-replace-warning" class="hidden"></div>
+                <button id="btn-confirm-data-import" disabled></button>
+                <button id="btn-cancel-data-import"></button>
+            </dialog>
+        `;
+        const dialog = document.getElementById('data-import-dialog');
+        dialog.showModal = jest.fn(() => { dialog.open = true; });
+        dialog.close = jest.fn(() => { dialog.open = false; });
+
+        const exampleEnvelope = {
+            type: 'org_charts',
+            schema_version: 1,
+            data: {
+                charts: [{ name: 'Wing Staff', tiers: [{ title: 'HQ', members: [{ rank: 'Wg Cdr', name: 'A. One' }] }] }]
+            }
+        };
+
+        const mockFetch = jest.fn()
+            .mockResolvedValueOnce({
+                ok: true,
+                json: async () => ({
+                    success: true,
+                    data: {
+                        files: [
+                            {
+                                filename: 'cumbria-lancashire-wing-staff-org-chart.json',
+                                label: 'Cumbria Lancashire Wing Staff Org Chart',
+                                format: 'json',
+                                summary: '1 chart · 1 person'
+                            }
+                        ]
+                    }
+                })
+            })
+            .mockResolvedValueOnce({
+                ok: true,
+                headers: { get: () => '' },
+                blob: async () => new Blob([JSON.stringify(exampleEnvelope)], { type: 'application/json' })
+            });
+        global.fetch = mockFetch;
+
+        openDataImportDialog({
+            type: 'org_charts',
+            title: 'Import Org Charts',
+            endpoint: 'api/org_charts.php?action=import'
+        });
+        await new Promise((r) => setTimeout(r, 20));
+
+        expect(mockFetch).toHaveBeenCalledWith('api/example_data.php?action=list&type=org_charts', expect.any(Object));
+        const examplesWrap = document.getElementById('data-import-examples');
+        expect(examplesWrap.classList.contains('hidden')).toBe(false);
+
+        const itemBtn = document.querySelector('.data-import-example-item');
+        expect(itemBtn).not.toBeNull();
+        expect(itemBtn.textContent).toContain('Cumbria Lancashire Wing Staff Org Chart');
+
+        itemBtn.click();
+        await new Promise((r) => setTimeout(r, 20));
+
+        expect(mockFetch).toHaveBeenCalledWith(
+            'api/example_data.php?action=fetch&type=org_charts&file=cumbria-lancashire-wing-staff-org-chart.json',
+            expect.any(Object)
+        );
+        expect(itemBtn.classList.contains('active')).toBe(true);
+        expect(document.getElementById('data-import-preview').innerHTML).toContain('1 org chart');
+        expect(document.getElementById('btn-confirm-data-import').disabled).toBe(false);
+    });
 });

@@ -192,4 +192,58 @@ describe('programme.js row copy, swap/move, and clear preserve duties', () => {
         expect(dutyClearMatch[1]).toContain("rowData.duty_nco = ''");
         expect(dutyClearMatch[1]).toContain("rowData.duty_cadet = ''");
     });
+
+    it('renders structured date HTML rather than escaped literal tags in .date-col', () => {
+        const dateCell = document.querySelector('#prog-body tr.current-month .date-col');
+        expect(dateCell.querySelector('.date-day')).not.toBeNull();
+        expect(dateCell.querySelector('.date-num')).not.toBeNull();
+        expect(dateCell.textContent).not.toContain('<span');
+    });
+
+    it('completes dragend on .btn-copy-row and .btn-swap-row after drop without throwing and restores opacity', () => {
+        const rows = document.querySelectorAll('#prog-body tr.current-month');
+        const srcRow = rows[0];
+        const tgtRow = rows[1];
+        const copyBtn = srcRow.querySelector('.btn-copy-row');
+
+        copyBtn.dispatchEvent(createDragEvent('dragstart'));
+        expect(srcRow.style.opacity).toBe('0.4');
+        tgtRow.dispatchEvent(createDragEvent('drop'));
+        expect(() => copyBtn.dispatchEvent(createDragEvent('dragend'))).not.toThrow();
+        expect(srcRow.style.opacity).toBe('1');
+
+        const updatedRows = document.querySelectorAll('#prog-body tr.current-month');
+        const swapBtn = updatedRows[0].querySelector('.btn-swap-row');
+        swapBtn.dispatchEvent(createDragEvent('dragstart'));
+        expect(updatedRows[0].style.opacity).toBe('0.4');
+        updatedRows[1].dispatchEvent(createDragEvent('drop'));
+        expect(() => swapBtn.dispatchEvent(createDragEvent('dragend'))).not.toThrow();
+        expect(updatedRows[0].style.opacity).toBe('1');
+    });
+
+    it('clicking .btn-clear-duty clears duties only, does not open duty popover, and triggers autoSave', () => {
+        const dutyPopover = document.getElementById('duty-popover');
+        dutyPopover.showPopover = jest.fn();
+
+        const srcRow = document.querySelectorAll('#prog-body tr.current-month')[0];
+        const clearDutyBtn = srcRow.querySelector('.btn-clear-duty');
+        expect(clearDutyBtn).not.toBeNull();
+
+        clearDutyBtn.click();
+
+        const srcData = window.ProgState.programmeData.parade_nights[0];
+        expect(srcData.duty_nco).toBe('');
+        expect(srcData.duty_cadet).toBe('');
+        expect(srcData.uniform).toBe('Greens');
+        expect(srcData.notes).toEqual(['Bring boots']);
+        expect(srcData.activities[0].name).toBe('Foot Drill');
+        expect(dutyPopover.showPopover).not.toHaveBeenCalled();
+
+        jest.advanceTimersByTime(600);
+        expect(mockApiFetch).toHaveBeenCalledWith(
+            'api/programme.php?action=month',
+            'POST',
+            expect.objectContaining({ year: 2026, month: 5 })
+        );
+    });
 });

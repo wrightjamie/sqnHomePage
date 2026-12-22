@@ -565,11 +565,10 @@ class DataTransferTest extends TestCase {
         try {
             // 1. Path traversal entry rejected
             $traversalZip = $dir . '/traversal.zip';
-            $z = new ZipArchive();
-            $z->open($traversalZip, ZipArchive::CREATE | ZipArchive::OVERWRITE);
-            $z->addFromString('data.json', json_encode(buildExportEnvelope('map_locations', ['locations' => [['name' => 'X']]])));
-            $z->addFromString('../evil.php', '<?php echo 1;');
-            $z->close();
+            $this->assertTrue(writePurePhpZip($traversalZip, [
+                'data.json' => (string)json_encode(buildExportEnvelope('map_locations', ['locations' => [['name' => 'X']]])),
+                '../evil.php' => '<?php echo 1;',
+            ]));
 
             $res1 = inspectDataTransferZipBundle($traversalZip, 'map_locations');
             $this->assertFalse($res1['ok']);
@@ -577,10 +576,9 @@ class DataTransferTest extends TestCase {
 
             // 2. Mismatched export type rejected
             $mismatchZip = $dir . '/mismatch.zip';
-            $z2 = new ZipArchive();
-            $z2->open($mismatchZip, ZipArchive::CREATE | ZipArchive::OVERWRITE);
-            $z2->addFromString('data.json', json_encode(buildExportEnvelope('org_charts', ['charts' => []])));
-            $z2->close();
+            $this->assertTrue(writePurePhpZip($mismatchZip, [
+                'data.json' => (string)json_encode(buildExportEnvelope('org_charts', ['charts' => []])),
+            ]));
 
             $res2 = inspectDataTransferZipBundle($mismatchZip, 'map_locations');
             $this->assertFalse($res2['ok']);
@@ -588,21 +586,20 @@ class DataTransferTest extends TestCase {
 
             // 3. Disguised non-image (.php payload named .png) skipped safely
             $fakeZip = $dir . '/fake-img.zip';
-            $z3 = new ZipArchive();
-            $z3->open($fakeZip, ZipArchive::CREATE | ZipArchive::OVERWRITE);
-            $z3->addFromString('data.json', json_encode(buildExportEnvelope('map_locations', [
-                'locations' => [
-                    [
-                        'name' => 'Bad Crest Sqn',
-                        'category' => 'Squadron',
-                        'latitude' => 53.8,
-                        'longitude' => -3.0,
-                        'logo_url' => 'assets/fake.png',
+            $this->assertTrue(writePurePhpZip($fakeZip, [
+                'data.json' => (string)json_encode(buildExportEnvelope('map_locations', [
+                    'locations' => [
+                        [
+                            'name' => 'Bad Crest Sqn',
+                            'category' => 'Squadron',
+                            'latitude' => 53.8,
+                            'longitude' => -3.0,
+                            'logo_url' => 'assets/fake.png',
+                        ],
                     ],
-                ],
-            ])));
-            $z3->addFromString('assets/fake.png', '<?php system("id"); ?>');
-            $z3->close();
+                ])),
+                'assets/fake.png' => '<?php system("id"); ?>',
+            ]));
 
             $insp3 = inspectDataTransferZipBundle($fakeZip, 'map_locations');
             $this->assertTrue($insp3['ok']);
@@ -616,5 +613,58 @@ class DataTransferTest extends TestCase {
             $this->removeDirRecursive($dir);
             $this->removeDirRecursive($destUploads);
         }
+    }
+
+    public function testPurePhpZipRoundTripAndExampleBundleInspection(): void {
+        $dir = $this->createTempDir();
+        try {
+            $zipPath = $dir . '/pure.zip';
+            $entries = [
+                'data.json' => '{"hello":"world"}',
+                'assets/sample.txt' => str_repeat('RAF Air Cadets ', 20),
+            ];
+            $this->assertTrue(writePurePhpZip($zipPath, $entries));
+
+            $parsed = readPurePhpZipEntries($zipPath);
+            $this->assertTrue($parsed['ok']);
+            $this->assertCount(2, $parsed['entries']);
+            $this->assertSame($entries['data.json'], extractPurePhpZipEntry($zipPath, $parsed['entries'][0], 1024));
+            $this->assertSame($entries['assets/sample.txt'], extractPurePhpZipEntry($zipPath, $parsed['entries'][1], 4096));
+
+            $exampleBundle = dirname(__DIR__, 2) . '/example_data/cumbria-lancashire-wing-squadrons-map-bundle.zip';
+            if (is_file($exampleBundle)) {
+                $inspect = inspectDataTransferZipBundle($exampleBundle, 'map_locations');
+                $this->assertTrue($inspect['ok']);
+                $this->assertSame(22, $inspect['bundled_images']);
+                $this->assertCount(31, $inspect['payload']['data']['locations']);
+            }
+        } finally {
+            $this->removeDirRecursive($dir);
+        }
+    }
+
+    public function testListAndResolveExampleDataFiles(): void {
+        $exampleDir = dirname(__DIR__, 2) . '/example_data';
+        if (!is_dir($exampleDir)) {
+            $this->markTestSkipped('example_data directory not present');
+        }
+
+        $mapFiles = listExampleDataFiles($exampleDir, 'map_locations');
+        $this->assertGreaterThanOrEqual(4, count($mapFiles));
+        $this->assertSame('zip', $mapFiles[0]['format']);
+        $filenames = array_column($mapFiles, 'filename');
+        $this->assertContains('cumbria-lancashire-wing-squadrons-map-bundle.zip', $filenames);
+        $this->assertContains('all-map-locations-bundle.json', $filenames);
+
+        $orgFiles = listExampleDataFiles($exampleDir, 'org_charts');
+        $this->assertCount(1, $orgFiles);
+        $this->assertSame('cumbria-lancashire-wing-staff-org-chart.json', $orgFiles[0]['filename']);
+        $this->assertSame('json', $orgFiles[0]['format']);
+
+        $this->assertSame([], listExampleDataFiles($exampleDir, 'flights'));
+
+        $this->assertNotNull(resolveExampleDataFile($exampleDir, 'cumbria-lancashire-wing-staff-org-chart.json'));
+        $this->assertNull(resolveExampleDataFile($exampleDir, '../api/config.php'));
+        $this->assertNull(resolveExampleDataFile($exampleDir, 'crests/sqn-2459.png'));
     }
 }

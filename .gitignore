@@ -41,3 +41,4 @@ uploads/*
 !uploads/.htaccess
 data/sessions/
 data/reset_token.json
+data/ratelimit/

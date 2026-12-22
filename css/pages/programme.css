@@ -258,6 +258,39 @@ body {
     }
 }
 
+.edit-mode .duty-col:hover .duty-controls,
+.edit-mode .duty-col:focus-within .duty-controls {
+    display: flex;
+}
+
+.duty-controls {
+    position: absolute;
+    right: 4px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: none;
+    align-items: center;
+    z-index: 5;
+}
+
+.duty-controls button {
+    padding: 2px;
+    border: 1px solid var(--color-border);
+    background: var(--raf-white);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 0.25rem;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+.duty-controls button:hover {
+    background: var(--color-surface-soft);
+}
+
 
 .table-container {
     width: 100%;

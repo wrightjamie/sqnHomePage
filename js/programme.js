@@ -275,7 +275,7 @@ document.addEventListener('DOMContentLoaded', () => {
         else if (d % 10 === 3 && d !== 13) ext = 'rd';
         const mShort = dateObj.toLocaleString('default', { month: 'short' });
         const mLong = dateObj.toLocaleString('default', { month: 'long' });
-        return `<span class="date-day text-sm line-height-tight font-normal">${days[dateObj.getDay()]}</span><br class="date-break"><span class="date-num text-lg">${d}<sup class="date-superscript">${ext}</sup></span> <span class="date-month"><span class="month-short">${mShort}</span><span class="month-long">${mLong}</span></span>`;
+        return `<span class="date-day text-sm line-height-tight font-normal">${days[dateObj.getDay()]}</span><br class="date-break"><span class="date-num text-lg">${d}<sup class="date-superscript">${ext}</sup></span> <span class="date-month"><span class="month-short">${escapeHtml(mShort)}</span><span class="month-long">${escapeHtml(mLong)}</span></span>`;
     }
     
     /**
@@ -564,6 +564,14 @@ document.addEventListener('DOMContentLoaded', () => {
         let unifObj = config.uniforms.find(u => u.name === rowData.uniform);
         if (unifObj) unifColor = sanitizeCssColor(unifObj.color);
         
+        let dutyControlsHtml = '';
+        if (isEditMode) {
+            dutyControlsHtml = `
+                <div class="duty-controls no-print">
+                    <button type="button" class="btn-clear-duty" title="Clear Duties" aria-label="Clear Duties"><span class="material-symbols-outlined btn-icon-md text-error">delete</span></button>
+                </div>
+            `;
+        }
         let dutyHtml = `<div class="duty-indicators text-xs text-muted mt-xs">NCO: ${escapeHtml(rowData.duty_nco || '-')}<br>Cdt: ${escapeHtml(rowData.duty_cadet || '-')}</div>`;
 
         let styleStr = '';
@@ -574,7 +582,7 @@ document.addEventListener('DOMContentLoaded', () => {
         let html = `
             <td class="date-col" data-label="Date">
                 ${controlsHtml}
-                ${escapeHtml(formatDateShort(dateObj))}
+                ${formatDateShort(dateObj)}
             </td>
             <td class="uniform-col editable-cell" data-type="uniform" data-label="Uniform"${styleStr}>
                 ${escapeHtml(unifText)}
@@ -611,6 +619,7 @@ document.addEventListener('DOMContentLoaded', () => {
         
         html += `
             <td class="duty-col editable-cell" data-type="duty" data-label="Duties">
+                ${dutyControlsHtml}
                 ${dutyHtml}
             </td>
             <td class="notes-col editable-cell" data-type="notes" data-label="Notes">
@@ -662,6 +671,22 @@ document.addEventListener('DOMContentLoaded', () => {
                     autoSave(monthType);
                 });
             }
+        }
+
+        const btnClearDuty = tr.querySelector('.btn-clear-duty');
+        if (btnClearDuty) {
+            btnClearDuty.addEventListener('click', (e) => {
+                e.stopPropagation();
+                rowData.duty_nco = '';
+                rowData.duty_cadet = '';
+
+                let monthType = 'curr';
+                if (tr.classList.contains('prev-month')) monthType = 'prev';
+                else if (tr.classList.contains('next-month')) monthType = 'next';
+
+                refreshRow(tr, rowData);
+                autoSave(monthType);
+            });
         }
         
         return tr;
@@ -1107,13 +1132,13 @@ window.openActivityPopover = function(e, cell, rowData, tr, monthType) {
     popover.showPopover();
 };
 
+let dragSrcEl = null;
+let dragMode = ''; // 'swap' or 'copy'
+
 window.setupDragAndDrop = function() {
     const rows = document.querySelectorAll('.prog-row');
     const swapBtns = document.querySelectorAll('.btn-swap-row');
     const copyBtns = document.querySelectorAll('.btn-copy-row');
-
-    let dragSrcEl = null;
-    let dragMode = ''; // 'swap' or 'copy'
 
     function handleDragStart(e, mode) {
         dragMode = mode;
@@ -1144,80 +1169,89 @@ window.setupDragAndDrop = function() {
         let targetTr = e.target.closest('tr');
         if (targetTr) targetTr.classList.remove('drag-over');
 
-        if (dragSrcEl !== targetTr) {
-            let srcIdx = dragSrcEl.dataset.index;
-            let tgtIdx = targetTr.dataset.index;
+        if (!dragSrcEl || !targetTr || dragSrcEl === targetTr) return false;
 
-            let srcData = null;
-            if (dragSrcEl.classList.contains('current-month')) srcData = window.ProgState.programmeData.parade_nights[srcIdx];
-            else if (dragSrcEl.classList.contains('prev-month')) srcData = window.ProgState.prevMonthData[srcIdx];
-            else if (dragSrcEl.classList.contains('next-month')) srcData = window.ProgState.nextMonthData[srcIdx];
+        let srcIdx = dragSrcEl.dataset.index;
+        let tgtIdx = targetTr.dataset.index;
 
-            let tgtData = null;
-            if (targetTr.classList.contains('current-month')) tgtData = window.ProgState.programmeData.parade_nights[tgtIdx];
-            else if (targetTr.classList.contains('prev-month')) tgtData = window.ProgState.prevMonthData[tgtIdx];
-            else if (targetTr.classList.contains('next-month')) tgtData = window.ProgState.nextMonthData[tgtIdx];
+        let srcData = null;
+        if (dragSrcEl.classList.contains('current-month')) srcData = window.ProgState.programmeData.parade_nights[srcIdx];
+        else if (dragSrcEl.classList.contains('prev-month')) srcData = window.ProgState.prevMonthData[srcIdx];
+        else if (dragSrcEl.classList.contains('next-month')) srcData = window.ProgState.nextMonthData[srcIdx];
 
-            if (!srcData || !tgtData) return;
+        let tgtData = null;
+        if (targetTr.classList.contains('current-month')) tgtData = window.ProgState.programmeData.parade_nights[tgtIdx];
+        else if (targetTr.classList.contains('prev-month')) tgtData = window.ProgState.prevMonthData[tgtIdx];
+        else if (targetTr.classList.contains('next-month')) tgtData = window.ProgState.nextMonthData[tgtIdx];
 
-            let srcMonthType = 'curr';
-            if (dragSrcEl.classList.contains('prev-month')) srcMonthType = 'prev';
-            else if (dragSrcEl.classList.contains('next-month')) srcMonthType = 'next';
+        if (!srcData || !tgtData) return false;
 
-            let tgtMonthType = 'curr';
-            if (targetTr.classList.contains('prev-month')) tgtMonthType = 'prev';
-            else if (targetTr.classList.contains('next-month')) tgtMonthType = 'next';
+        let srcMonthType = 'curr';
+        if (dragSrcEl.classList.contains('prev-month')) srcMonthType = 'prev';
+        else if (dragSrcEl.classList.contains('next-month')) srcMonthType = 'next';
 
-            if (dragMode === 'swap') {
-                // Swap contents (excluding duties)
-                let tempUniform = srcData.uniform;
-                let tempNotes = srcData.notes;
-                let tempActs = srcData.activities;
+        let tgtMonthType = 'curr';
+        if (targetTr.classList.contains('prev-month')) tgtMonthType = 'prev';
+        else if (targetTr.classList.contains('next-month')) tgtMonthType = 'next';
 
-                srcData.uniform = tgtData.uniform;
-                srcData.notes = tgtData.notes;
-                srcData.activities = tgtData.activities;
+        if (dragMode === 'swap') {
+            // Swap contents (excluding duties)
+            let tempUniform = srcData.uniform;
+            let tempNotes = srcData.notes;
+            let tempActs = srcData.activities;
 
-                tgtData.uniform = tempUniform;
-                tgtData.notes = tempNotes;
-                tgtData.activities = tempActs;
+            srcData.uniform = tgtData.uniform;
+            srcData.notes = tgtData.notes;
+            srcData.activities = tgtData.activities;
 
-                window.ProgState.refreshRow(dragSrcEl, srcData);
-                if (srcMonthType !== tgtMonthType) window.ProgState.autoSave(srcMonthType);
-            } else if (dragMode === 'copy') {
-                // Copy contents (excluding duties)
-                tgtData.uniform = srcData.uniform;
-                tgtData.notes = JSON.parse(JSON.stringify(srcData.notes || []));
-                tgtData.activities = JSON.parse(JSON.stringify(srcData.activities || []));
-            }
+            tgtData.uniform = tempUniform;
+            tgtData.notes = tempNotes;
+            tgtData.activities = tempActs;
 
-            window.ProgState.refreshRow(targetTr, tgtData);
-            window.ProgState.autoSave(tgtMonthType);
+            window.ProgState.refreshRow(dragSrcEl, srcData);
+            if (srcMonthType !== tgtMonthType) window.ProgState.autoSave(srcMonthType);
+        } else if (dragMode === 'copy') {
+            // Copy contents (excluding duties)
+            tgtData.uniform = srcData.uniform;
+            tgtData.notes = JSON.parse(JSON.stringify(srcData.notes || []));
+            tgtData.activities = JSON.parse(JSON.stringify(srcData.activities || []));
         }
+
+        window.ProgState.refreshRow(targetTr, tgtData);
+        window.ProgState.autoSave(tgtMonthType);
         return false;
     }
 
-    function handleDragEnd(e) {
-        dragSrcEl.style.opacity = '1';
+    function handleDragEnd() {
+        if (dragSrcEl) {
+            dragSrcEl.style.opacity = '1';
+            dragSrcEl = null;
+        }
+        dragMode = '';
     }
 
     swapBtns.forEach(btn => {
+        if (btn.dataset.dndBound === 'true') return;
+        btn.dataset.dndBound = 'true';
         btn.draggable = true;
         btn.addEventListener('dragstart', (e) => { e.stopPropagation(); handleDragStart(e, 'swap'); });
-        btn.addEventListener('dragend', handleDragEnd);
+        btn.addEventListener('dragend', (e) => { e.stopPropagation(); handleDragEnd(); });
     });
 
     copyBtns.forEach(btn => {
+        if (btn.dataset.dndBound === 'true') return;
+        btn.dataset.dndBound = 'true';
         btn.draggable = true;
         btn.addEventListener('dragstart', (e) => { e.stopPropagation(); handleDragStart(e, 'copy'); });
-        btn.addEventListener('dragend', handleDragEnd);
+        btn.addEventListener('dragend', (e) => { e.stopPropagation(); handleDragEnd(); });
     });
 
     rows.forEach(row => {
-        if (document.body.classList.contains('edit-mode') && window.HasEditProgramme) {
+        if (document.body.classList.contains('edit-mode') && window.HasEditProgramme && row.dataset.dndDragBound !== 'true') {
+            row.dataset.dndDragBound = 'true';
             row.draggable = true;
             row.addEventListener('dragstart', (e) => {
-                if (['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(e.target.tagName)) {
+                if (e.target.closest('input, textarea, select, button')) {
                     e.preventDefault();
                     return;
                 }
@@ -1226,9 +1260,12 @@ window.setupDragAndDrop = function() {
             row.addEventListener('dragend', handleDragEnd);
         }
 
-        row.addEventListener('dragover', handleDragOver);
-        row.addEventListener('dragenter', handleDragEnter);
-        row.addEventListener('dragleave', handleDragLeave);
-        row.addEventListener('drop', handleDrop);
+        if (row.dataset.dndDropBound !== 'true') {
+            row.dataset.dndDropBound = 'true';
+            row.addEventListener('dragover', handleDragOver);
+            row.addEventListener('dragenter', handleDragEnter);
+            row.addEventListener('dragleave', handleDragLeave);
+            row.addEventListener('drop', handleDrop);
+        }
     });
 };

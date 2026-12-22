@@ -824,6 +824,14 @@ require_once 'api/utils.php';
                 <input type="file" id="data-import-file" accept=".json,.zip,application/json,application/zip" class="m-0">
             </div>
 
+            <div id="data-import-examples" class="data-import-examples hidden">
+                <div class="data-import-examples-header">
+                    <span class="text-sm font-bold">Or choose an example file</span>
+                    <span class="text-xs text-muted">from <code>example_data/</code></span>
+                </div>
+                <div id="data-import-examples-list" class="data-import-examples-list" role="list"></div>
+            </div>
+
             <div id="data-import-preview" class="data-import-preview hidden"></div>
             <div id="data-import-error" class="data-import-error hidden" role="alert"></div>
 

@@ -10,7 +10,6 @@ const TYPE_LABELS = {
     programme: 'Programme Data'
 };
 
-let dialogBound = false;
 let activeImportContext = null;
 let parsedImportPayload = null;
 let selectedBundleFile = null;
@@ -316,6 +315,8 @@ function getDialogEls() {
         title: document.getElementById('data-import-dialog-title'),
         desc: document.getElementById('data-import-dialog-desc'),
         fileInput: document.getElementById('data-import-file'),
+        examplesWrap: document.getElementById('data-import-examples'),
+        examplesList: document.getElementById('data-import-examples-list'),
         preview: document.getElementById('data-import-preview'),
         error: document.getElementById('data-import-error'),
         progSectionsWrap: document.getElementById('data-import-programme-sections'),
@@ -358,11 +359,191 @@ function updateReplaceWarning() {
     els.replaceWarning.classList.toggle('hidden', !isReplace);
 }
 
-function bindDialogOnce() {
-    if (dialogBound) return;
+function clearActiveExampleSelection() {
     const els = getDialogEls();
-    if (!els.dialog) return;
-    dialogBound = true;
+    els.examplesList?.querySelectorAll('.data-import-example-item').forEach((btn) => {
+        btn.classList.remove('active');
+        btn.setAttribute('aria-pressed', 'false');
+    });
+}
+
+function readFileText(file) {
+    if (typeof file.text === 'function') {
+        return file.text();
+    }
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(reader.error || new Error('Failed to read file'));
+        reader.readAsText(file);
+    });
+}
+
+async function inspectImportFile(file) {
+    const els = getDialogEls();
+    parsedImportPayload = null;
+    selectedBundleFile = null;
+    els.preview?.classList.add('hidden');
+    els.error?.classList.add('hidden');
+    if (els.preview) els.preview.innerHTML = '';
+    if (els.error) els.error.textContent = '';
+
+    if (!file || !activeImportContext) {
+        updateConfirmButtonState();
+        return;
+    }
+
+    const isZip = file.name.toLowerCase().endsWith('.zip') || file.type === 'application/zip' || file.type === 'application/x-zip-compressed';
+    if (isZip) {
+        if (!activeImportContext.acceptBundles) {
+            if (els.error) {
+                els.error.textContent = 'Please select a valid exported .json file for this element.';
+                els.error.classList.remove('hidden');
+            }
+            updateConfirmButtonState();
+            return;
+        }
+
+        if (els.preview) {
+            els.preview.innerHTML = '<strong>Inspecting bundle&hellip;</strong>';
+            els.preview.classList.remove('hidden');
+        }
+        updateConfirmButtonState();
+
+        const fd = new FormData();
+        fd.append('bundle_file', file);
+        fd.append('preview', '1');
+
+        let previewRes;
+        try {
+            previewRes = await apiFetch(activeImportContext.endpoint, 'POST', fd, { silent: true });
+        } catch (err) {
+            els.preview?.classList.add('hidden');
+            if (els.error) {
+                els.error.textContent = err.message || 'Could not inspect ZIP bundle.';
+                els.error.classList.remove('hidden');
+            }
+            updateConfirmButtonState();
+            return;
+        }
+
+        const validation = validateAndSummarizeImport(previewRes?.payload, activeImportContext.type, {
+            bundledImages: previewRes?.bundled_images ?? 0
+        });
+        if (!validation.ok) {
+            els.preview?.classList.add('hidden');
+            if (els.error) {
+                els.error.textContent = validation.error;
+                els.error.classList.remove('hidden');
+            }
+            updateConfirmButtonState();
+            return;
+        }
+
+        selectedBundleFile = file;
+        parsedImportPayload = previewRes.payload;
+        if (els.preview) {
+            const itemsHtml = validation.summaryLines
+                .map((line) => `<li>${escapeHtml(line)}</li>`)
+                .join('');
+            els.preview.innerHTML = `<strong>Ready to import:</strong><ul class="m-0 mt-xs">${itemsHtml}</ul>`;
+            els.preview.classList.remove('hidden');
+        }
+        updateConfirmButtonState();
+        return;
+    }
+
+    let parsed;
+    try {
+        const text = await readFileText(file);
+        parsed = JSON.parse(text);
+    } catch (err) {
+        if (els.error) {
+            els.error.textContent = 'Could not read JSON file. Please select a valid exported .json file.';
+            els.error.classList.remove('hidden');
+        }
+        updateConfirmButtonState();
+        return;
+    }
+
+    const validation = validateAndSummarizeImport(parsed, activeImportContext.type);
+    if (!validation.ok) {
+        if (els.error) {
+            els.error.textContent = validation.error;
+            els.error.classList.remove('hidden');
+        }
+        updateConfirmButtonState();
+        return;
+    }
+
+    parsedImportPayload = parsed;
+    if (els.preview) {
+        const itemsHtml = validation.summaryLines
+            .map((line) => `<li>${escapeHtml(line)}</li>`)
+            .join('');
+        els.preview.innerHTML = `<strong>Ready to import:</strong><ul class="m-0 mt-xs">${itemsHtml}</ul>`;
+        els.preview.classList.remove('hidden');
+    }
+
+    if (activeImportContext.type === 'programme' && validation.meta) {
+        const { hasConfig, hasNcos, hasMonths } = validation.meta;
+        if (els.secConfig) {
+            els.secConfig.disabled = !hasConfig;
+            els.secConfig.checked = hasConfig;
+        }
+        if (els.secNcos) {
+            els.secNcos.disabled = !hasNcos;
+            els.secNcos.checked = hasNcos;
+        }
+        if (els.secMonths) {
+            els.secMonths.disabled = !hasMonths;
+            els.secMonths.checked = hasMonths;
+        }
+    }
+
+    updateConfirmButtonState();
+}
+
+async function loadExampleFilesForDialog(expectedType) {
+    const els = getDialogEls();
+    if (!els.examplesWrap || !els.examplesList) return;
+
+    try {
+        const res = await apiFetch(`api/example_data.php?action=list&type=${encodeURIComponent(expectedType)}`, 'GET', null, { silent: true });
+        if (!activeImportContext || activeImportContext.type !== expectedType) return;
+
+        const files = Array.isArray(res?.files) ? res.files : [];
+        if (files.length === 0) {
+            els.examplesWrap.classList.add('hidden');
+            els.examplesList.innerHTML = '';
+            return;
+        }
+
+        els.examplesList.innerHTML = files.map((item) => {
+            const isZip = item.format === 'zip';
+            const badgeClass = isZip ? 'data-import-example-badge is-zip' : 'data-import-example-badge';
+            const badgeLabel = isZip ? 'ZIP' : 'JSON';
+            const subLine = item.summary ? `${item.filename} · ${item.summary}` : item.filename;
+            return `
+                <button type="button" class="data-import-example-item" data-example-file="${escapeHtml(item.filename)}" aria-pressed="false">
+                    <span class="data-import-example-meta">
+                        <span class="data-import-example-title">${escapeHtml(item.label || item.filename)}</span>
+                        <span class="data-import-example-sub">${escapeHtml(subLine)}</span>
+                    </span>
+                    <span class="${badgeClass}">${badgeLabel}</span>
+                </button>
+            `;
+        }).join('');
+        els.examplesWrap.classList.remove('hidden');
+    } catch (err) {
+        els.examplesWrap.classList.add('hidden');
+    }
+}
+
+function bindDialogOnce() {
+    const els = getDialogEls();
+    if (!els.dialog || els.dialog.dataset.bound === 'true') return;
+    els.dialog.dataset.bound = 'true';
 
     els.modeSelect?.addEventListener('change', updateReplaceWarning);
 
@@ -374,129 +555,49 @@ function bindDialogOnce() {
         els.dialog.close('cancel');
     });
 
-    els.fileInput?.addEventListener('change', async () => {
-        parsedImportPayload = null;
-        selectedBundleFile = null;
-        els.preview?.classList.add('hidden');
+    els.examplesList?.addEventListener('click', async (e) => {
+        const btn = e.target.closest('.data-import-example-item');
+        if (!btn || !activeImportContext) return;
+
+        const filename = btn.getAttribute('data-example-file');
+        if (!filename) return;
+        const expectedType = activeImportContext.type;
+
+        clearActiveExampleSelection();
+        btn.classList.add('active');
+        btn.setAttribute('aria-pressed', 'true');
+        if (els.fileInput) els.fileInput.value = '';
         els.error?.classList.add('hidden');
-        if (els.preview) els.preview.innerHTML = '';
         if (els.error) els.error.textContent = '';
-
-        const file = els.fileInput.files?.[0];
-        if (!file || !activeImportContext) {
-            updateConfirmButtonState();
-            return;
-        }
-
-        const isZip = file.name.toLowerCase().endsWith('.zip') || file.type === 'application/zip' || file.type === 'application/x-zip-compressed';
-        if (isZip) {
-            if (!activeImportContext.acceptBundles) {
-                if (els.error) {
-                    els.error.textContent = 'Please select a valid exported .json file for this element.';
-                    els.error.classList.remove('hidden');
-                }
-                updateConfirmButtonState();
-                return;
-            }
-
-            if (els.preview) {
-                els.preview.innerHTML = '<strong>Inspecting bundle&hellip;</strong>';
-                els.preview.classList.remove('hidden');
-            }
-            updateConfirmButtonState();
-
-            const fd = new FormData();
-            fd.append('bundle_file', file);
-            fd.append('preview', '1');
-
-            let previewRes;
-            try {
-                previewRes = await apiFetch(activeImportContext.endpoint, 'POST', fd, { silent: true });
-            } catch (err) {
-                els.preview?.classList.add('hidden');
-                if (els.error) {
-                    els.error.textContent = err.message || 'Could not inspect ZIP bundle.';
-                    els.error.classList.remove('hidden');
-                }
-                updateConfirmButtonState();
-                return;
-            }
-
-            const validation = validateAndSummarizeImport(previewRes?.payload, activeImportContext.type, {
-                bundledImages: previewRes?.bundled_images ?? 0
-            });
-            if (!validation.ok) {
-                els.preview?.classList.add('hidden');
-                if (els.error) {
-                    els.error.textContent = validation.error;
-                    els.error.classList.remove('hidden');
-                }
-                updateConfirmButtonState();
-                return;
-            }
-
-            selectedBundleFile = file;
-            parsedImportPayload = previewRes.payload;
-            if (els.preview) {
-                const itemsHtml = validation.summaryLines
-                    .map((line) => `<li>${escapeHtml(line)}</li>`)
-                    .join('');
-                els.preview.innerHTML = `<strong>Ready to import:</strong><ul class="m-0 mt-xs">${itemsHtml}</ul>`;
-                els.preview.classList.remove('hidden');
-            }
-            updateConfirmButtonState();
-            return;
-        }
-
-        let parsed;
-        try {
-            const text = await file.text();
-            parsed = JSON.parse(text);
-        } catch (err) {
-            if (els.error) {
-                els.error.textContent = 'Could not read JSON file. Please select a valid exported .json file.';
-                els.error.classList.remove('hidden');
-            }
-            updateConfirmButtonState();
-            return;
-        }
-
-        const validation = validateAndSummarizeImport(parsed, activeImportContext.type);
-        if (!validation.ok) {
-            if (els.error) {
-                els.error.textContent = validation.error;
-                els.error.classList.remove('hidden');
-            }
-            updateConfirmButtonState();
-            return;
-        }
-
-        parsedImportPayload = parsed;
         if (els.preview) {
-            const itemsHtml = validation.summaryLines
-                .map((line) => `<li>${escapeHtml(line)}</li>`)
-                .join('');
-            els.preview.innerHTML = `<strong>Ready to import:</strong><ul class="m-0 mt-xs">${itemsHtml}</ul>`;
+            els.preview.innerHTML = '<strong>Loading example file&hellip;</strong>';
             els.preview.classList.remove('hidden');
         }
-
-        if (activeImportContext.type === 'programme' && validation.meta) {
-            const { hasConfig, hasNcos, hasMonths } = validation.meta;
-            if (els.secConfig) {
-                els.secConfig.disabled = !hasConfig;
-                els.secConfig.checked = hasConfig;
-            }
-            if (els.secNcos) {
-                els.secNcos.disabled = !hasNcos;
-                els.secNcos.checked = hasNcos;
-            }
-            if (els.secMonths) {
-                els.secMonths.disabled = !hasMonths;
-                els.secMonths.checked = hasMonths;
-            }
-        }
-
+        parsedImportPayload = null;
+        selectedBundleFile = null;
         updateConfirmButtonState();
+
+        try {
+            const url = `api/example_data.php?action=fetch&type=${encodeURIComponent(expectedType)}&file=${encodeURIComponent(filename)}`;
+            const { blob } = await apiFetch(url, 'GET', null, { responseType: 'blob', silent: true });
+            if (!activeImportContext || activeImportContext.type !== expectedType) return;
+            const mime = filename.toLowerCase().endsWith('.zip') ? 'application/zip' : 'application/json';
+            const file = new File([blob], filename, { type: mime });
+            await inspectImportFile(file);
+        } catch (err) {
+            els.preview?.classList.add('hidden');
+            if (els.error) {
+                els.error.textContent = err.message || 'Could not load example file.';
+                els.error.classList.remove('hidden');
+            }
+            updateConfirmButtonState();
+        }
+    });
+
+    els.fileInput?.addEventListener('change', async () => {
+        clearActiveExampleSelection();
+        const file = els.fileInput.files?.[0];
+        await inspectImportFile(file);
     });
 
     els.confirmBtn?.addEventListener('click', async () => {
@@ -580,6 +681,12 @@ export function openDataImportDialog({ type, title, endpoint, allowAppend = fals
             ? '.zip,.json,application/zip,application/json'
             : '.json,application/json';
     }
+    if (els.examplesWrap) {
+        els.examplesWrap.classList.add('hidden');
+    }
+    if (els.examplesList) {
+        els.examplesList.innerHTML = '';
+    }
     if (els.preview) {
         els.preview.innerHTML = '';
         els.preview.classList.add('hidden');
@@ -620,4 +727,5 @@ export function openDataImportDialog({ type, title, endpoint, allowAppend = fals
     if (!els.dialog.open) {
         els.dialog.showModal();
     }
+    loadExampleFilesForDialog(type);
 }

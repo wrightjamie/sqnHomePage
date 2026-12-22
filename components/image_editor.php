@@ -11,9 +11,9 @@
         </div>
 
         <!-- Edit State -->
-        <div id="uie-edit-view" class="hidden uie-edit-state" style="display: flex; flex-wrap: wrap;">
+        <div id="uie-edit-view" class="hidden uie-edit-state">
             <!-- Top: Preview & Focus -->
-            <div class="uie-preview-section" style="max-width: 60%;">
+            <div class="uie-preview-section">
                 <p class="mb-sm text-sm text-muted">Click on the image to set its central focus point. This prevents important details from being cropped out on the display board.</p>
                 <div class="focus-preview-container">
                     <div id="uie-focus-container" style="position: relative; display: inline-block;">
@@ -27,25 +27,25 @@
             </div>
             
             <!-- Bottom: Metadata -->
-            <div class="uie-metadata-section mt-md">
+            <div class="uie-metadata-section">
                 <input type="hidden" id="uie-image-id">
                 <input type="hidden" id="uie-image-url">
                 <input type="hidden" id="uie-image-thumb-url">
                 
                 <label for="uie-title-input" class="mb-xs font-bold d-block">Title</label>
-                <input type="text" id="uie-title-input" class="w-full mb-md form-control" placeholder="Image Title">
+                <input type="text" id="uie-title-input" class="w-100 mb-md form-control" placeholder="Image Title">
                 
                 <label for="uie-desc-input" class="mb-xs font-bold d-block">Description</label>
-                <textarea id="uie-desc-input" class="w-full mb-md form-control" rows="3" placeholder="Description"></textarea>
+                <textarea id="uie-desc-input" class="w-100 mb-md form-control" rows="3" placeholder="Description"></textarea>
                 
                 <label class="mb-xs font-bold d-block">Tags</label>
                 <div style="position:relative;">
                     <div id="uie-tags-container" class="tag-input-container">
-                        <input type="text" id="uie-tag-input" class="w-full tag-input-field form-control" placeholder="Add tag...">
+                        <input type="text" id="uie-tag-input" class="tag-input-field" placeholder="Add tag...">
                     </div>
                     <div id="uie-tag-autocomplete" class="hidden tag-autocomplete-dropdown"></div>
                 </div>
-                <p class="text-sm text-muted mt-xs mb-lg">Press Space or Enter to add a tag.</p>
+                <p class="text-sm text-muted uie-tag-hint">Press Space or Enter to add a tag.</p>
             </div>
         </div>
         
